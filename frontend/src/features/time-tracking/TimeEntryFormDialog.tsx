@@ -22,7 +22,7 @@ export interface GoalOption {
 export interface TaskOption {
   id: string;
   title: string;
-  goalId: string | null;
+  goalId?: string | null;
 }
 
 function localDateInput(value?: string | null): string {
