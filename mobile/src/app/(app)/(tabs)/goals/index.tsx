@@ -151,24 +151,24 @@ export default function GoalsScreen() {
   return (
     <ScreenContainer>
       <ScreenHeader
-        title="Goals"
-        subtitle="Yearly targets and milestones"
+        title={t("Goals")}
+        subtitle={t("Yearly targets and milestones")}
         right={
           <IconButton
             icon="add"
             tone="brand"
-            accessibilityLabel="Create goal"
+            accessibilityLabel={t("Create goal")}
             onPress={() => router.push("/goal-form")}
           />
         }
       />
 
       {isPending ? (
-        <LoadingView label="Loading goals..." />
+        <LoadingView label={t("Loading goals...")} />
       ) : isError ? (
         <View style={styles.stateWrapper}>
           <ErrorView
-            title="Unable to load goals"
+            title={t("Unable to load goals")}
             message={getApiErrorMessage(error)}
             onRetry={() => void refetch()}
             isRetrying={isFetching}
@@ -189,13 +189,13 @@ export default function GoalsScreen() {
           {data.length === 0 ? (
             <EmptyView
               icon="flag-outline"
-              title="No goals yet"
-              description="Set a direction for 2027 by creating your first goal, then add milestones and tasks to track progress."
+              title={t("No goals yet")}
+              description={t("Set a direction for 2027 by creating your first goal, then add milestones and tasks to track progress.")}
               action={
                 <IconButton
                   icon="add"
                   tone="brand"
-                  accessibilityLabel="Create your first goal"
+                  accessibilityLabel={t("Create your first goal")}
                   onPress={() => router.push("/goal-form")}
                 />
               }
