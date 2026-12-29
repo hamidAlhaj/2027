@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useI18n } from "../i18n/I18nContext";
 
 export function AuthShell({
   title,
@@ -10,6 +11,7 @@ export function AuthShell({
   subtitle: string;
   children: ReactNode;
 }) {
+  const { t, language, setLanguage, isRTL } = useI18n();
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-app-bg px-4 py-10 text-text-primary">
       <div
@@ -22,7 +24,7 @@ export function AuthShell({
       />
 
       <div className="relative w-full max-w-md">
-        <div className="mb-6 flex justify-center">
+        <div className={`mb-6 flex items-center ${isRTL ? "flex-row-reverse" : ""} justify-between gap-3`}>
           <Link
             to="/"
             className="flex items-center gap-3 rounded-xl px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
@@ -37,10 +39,18 @@ export function AuthShell({
                 2027
               </span>
               <span className="block text-xs text-text-muted">
-                Personal Planner
+                {t("Personal Planner")}
               </span>
             </span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setLanguage(language === "en" ? "ar" : "en")}
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-text-secondary transition hover:bg-surface-hover hover:text-text-primary"
+            aria-label={t("Switch language")}
+          >
+            {language === "en" ? "العربية" : "English"}
+          </button>
         </div>
 
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-xl sm:p-8">
@@ -56,7 +66,7 @@ export function AuthShell({
             to="/"
             className="font-medium text-brand hover:underline"
           >
-            ← Back to home
+            ← {t("Back to home")}
           </Link>
         </p>
       </div>
