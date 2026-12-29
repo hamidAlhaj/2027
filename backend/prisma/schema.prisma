@@ -42,6 +42,12 @@ enum ScheduleStatus {
   CANCELLED
 }
 
+enum TimeEntrySource {
+  MANUAL
+  TIMER
+  POMODORO
+}
+
 // ---------- Authentication ----------
 
 model User {
@@ -89,9 +95,10 @@ model Goal {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  milestones Milestone[]
-  tasks      Task[]
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones  Milestone[]
+  tasks       Task[]
+  timeEntries TimeEntry[]
 
   @@index([userId])
   @@index([userId, status])
@@ -195,21 +202,30 @@ model Task {
 // ---------- Actual Time Tracking ----------
 
 model TimeEntry {
-  id              String    @id @default(cuid())
+  id              String           @id @default(cuid())
   userId          String
+  goalId          String?
   taskId          String?
   startAt         DateTime
   endAt           DateTime?
   durationMinutes Int?
-  note            String?   @db.Text
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  source          TimeEntrySource  @default(MANUAL)
+  activityDate    DateTime?
+  clientSessionId String?
+  note            String?          @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, clientSessionId])
   @@index([userId])
   @@index([userId, startAt])
+  @@index([userId, goalId])
+  @@index([userId, activityDate])
+  @@index([goalId])
   @@index([taskId])
   @@index([startAt])
 }
@@ -244,6 +260,7 @@ model Setting {
   id        String   @id @default(cuid())
   userId    String   @unique
   theme     String   @default("light")
+  language  String   @default("en")
   year      Int      @default(2027)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

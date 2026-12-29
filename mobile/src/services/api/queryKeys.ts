@@ -8,5 +8,6 @@ export const queryKeys = {
   task: (id: string) => ["tasks", id] as const,
   calendar: (from: string, to: string) => ["calendar", from, to] as const,
   timeEntries: ["time-entries"] as const,
+  dailyActivity: (date: string) => ["time-entries", "daily", date] as const,
   settings: ["settings"] as const,
 };

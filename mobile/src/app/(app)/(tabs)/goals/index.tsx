@@ -20,7 +20,12 @@ import {
   ErrorView,
   LoadingView,
 } from "../../../../components/ui/States";
-import { formatDateOnly, formatMinutes } from "../../../../lib/dates";
+import { useI18n } from "../../../../features/i18n/I18nContext";
+import {
+  formatDateOnly,
+  formatMinutes,
+  formatPercent,
+} from "../../../../lib/dates";
 import { getApiErrorMessage } from "../../../../services/api/client";
 import { getGoals } from "../../../../services/api/goals";
 import { queryKeys } from "../../../../services/api/queryKeys";
@@ -29,16 +34,19 @@ import type { Goal } from "../../../../types/api";
 
 function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const percent =
-    goal.targetMinutes && goal.targetMinutes > 0
-      ? Math.min(100, Math.round((goal.loggedMinutes / goal.targetMinutes) * 100))
-      : null;
+    goal.progressPercent ??
+    (goal.targetMinutes && goal.targetMinutes > 0
+      ? (goal.loggedMinutes / goal.targetMinutes) * 100
+      : null);
+  const barPercent = percent === null ? null : Math.min(100, Math.max(0, percent));
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Open goal ${goal.title}`}
+      accessibilityLabel={`${t("Open goal")} ${goal.title}`}
       style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
     >
       <Card style={styles.goalCard}>
@@ -76,25 +84,25 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
         ) : null}
 
         <View style={styles.progressBlock}>
-          {percent !== null && goal.targetMinutes ? (
+          {barPercent !== null && goal.targetMinutes ? (
             <>
               <View style={styles.progressLabels}>
                 <Text
                   style={[styles.progressText, { color: colors.textSecondary }]}
                 >
-                  {formatMinutes(goal.loggedMinutes)} of{" "}
-                  {formatMinutes(goal.targetMinutes)} tracked
+                  {formatMinutes(goal.loggedMinutes)} {t("of")}{" "}
+                  {formatMinutes(goal.targetMinutes)} {t("tracked")}
                 </Text>
                 <Text style={[styles.progressPercent, { color: colors.brand }]}>
-                  {percent}%
+                  {formatPercent(percent)}
                 </Text>
               </View>
-              <ProgressBar percent={percent} height={7} />
+              <ProgressBar percent={barPercent} height={7} />
             </>
           ) : (
             <Text style={[styles.progressText, { color: colors.textSecondary }]}>
-              {formatMinutes(goal.loggedMinutes)} tracked
-              {goal.targetMinutes ? " · no target set" : ""}
+              {formatMinutes(goal.loggedMinutes)} {t("tracked")}
+              {goal.targetMinutes ? ` · ${t("no target set")}` : ""}
             </Text>
           )}
         </View>
@@ -108,7 +116,7 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
             />
             <Text style={[styles.countText, { color: colors.textSecondary }]}>
               {goal._count.milestones}{" "}
-              {goal._count.milestones === 1 ? "milestone" : "milestones"}
+              {goal._count.milestones === 1 ? t("milestone") : t("milestones")}
             </Text>
           </View>
           <View style={styles.countItem}>
@@ -118,7 +126,7 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
               color={colors.textSecondary}
             />
             <Text style={[styles.countText, { color: colors.textSecondary }]}>
-              {goal._count.tasks} {goal._count.tasks === 1 ? "task" : "tasks"}
+              {goal._count.tasks} {goal._count.tasks === 1 ? t("task") : t("tasks")}
             </Text>
           </View>
           <Ionicons

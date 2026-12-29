@@ -36,6 +36,7 @@ import {
   formatMinutes,
 } from "../../../lib/dates";
 import { useAuth } from "../../../features/auth/AuthContext";
+import { useI18n } from "../../../features/i18n/I18nContext";
 import { getApiErrorMessage } from "../../../services/api/client";
 import { getDashboard } from "../../../services/api/dashboard";
 import { queryKeys } from "../../../services/api/queryKeys";
@@ -87,18 +88,19 @@ function StatCard({
   children?: ReactNode;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${detail}`}
+      accessibilityLabel={`${t(label)}: ${t(detail)}`}
       style={({ pressed }) => [{ opacity: pressed ? 0.85 : 1 }]}
     >
       <Card style={styles.statCard}>
         <View style={styles.statHeader}>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-            {label}
+            {t(label)}
           </Text>
           <View
             style={[
@@ -114,7 +116,7 @@ function StatCard({
         </Text>
         {children}
         <Text style={[styles.statDetail, { color: colors.textMuted }]}>
-          {detail}
+          {t(detail)}
         </Text>
       </Card>
     </Pressable>
@@ -131,16 +133,17 @@ function SectionTitle({
   onAction?: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <View style={styles.sectionTitleRow}>
       <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-        {title}
+        {t(title)}
       </Text>
       {actionLabel && onAction ? (
         <Pressable onPress={onAction} hitSlop={8} accessibilityRole="button">
           <Text style={[styles.sectionAction, { color: colors.brand }]}>
-            {actionLabel}
+            {t(actionLabel)}
           </Text>
         </Pressable>
       ) : null}
@@ -151,6 +154,7 @@ function SectionTitle({
 export default function DashboardScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const { user } = useAuth();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: queryKeys.dashboard,
@@ -229,7 +233,7 @@ export default function DashboardScreen() {
             label="Tasks"
             icon="checkbox-outline"
             value={`${overview.completedTasks} / ${overview.totalTasks}`}
-            detail={`${overview.completionRate}% complete`}
+            detail={`${overview.completionRate}% ${t("complete")}`}
             onPress={() => router.push("/tasks")}
           >
             <View style={styles.statProgress}>
@@ -240,7 +244,7 @@ export default function DashboardScreen() {
             label="Tracked time"
             icon="time-outline"
             value={formatMinutes(timeTracking.totalMinutes)}
-            detail={`${formatMinutes(timeTracking.loggedMinutes)} logged`}
+            detail={`${formatMinutes(timeTracking.loggedMinutes)} ${t("logged")}`}
             onPress={() => router.push("/time-tracking")}
           />
         </View>
@@ -366,7 +370,7 @@ export default function DashboardScreen() {
                   <Text
                     style={[styles.statusLabel, { color: colors.textSecondary }]}
                   >
-                    {TASK_STATUS_LABELS[status]}
+                    {t(TASK_STATUS_LABELS[status])}
                   </Text>
                   <Text
                     style={[styles.statusCount, { color: colors.textPrimary }]}
@@ -388,7 +392,7 @@ export default function DashboardScreen() {
           <Card style={styles.timeCard}>
             <View style={styles.timeRow}>
               <Text style={[styles.timeLabel, { color: colors.textSecondary }]}>
-                Logged time
+                {t("Logged time")}
               </Text>
               <Text style={[styles.timeValue, { color: colors.textPrimary }]}>
                 {formatMinutes(timeTracking.loggedMinutes)}
@@ -396,7 +400,15 @@ export default function DashboardScreen() {
             </View>
             <View style={styles.timeRow}>
               <Text style={[styles.timeLabel, { color: colors.textSecondary }]}>
-                Active timer
+                {t("Today's time")}
+              </Text>
+              <Text style={[styles.timeValue, { color: colors.textPrimary }]}>
+                {formatMinutes(timeTracking.todayMinutes)}
+              </Text>
+            </View>
+            <View style={styles.timeRow}>
+              <Text style={[styles.timeLabel, { color: colors.textSecondary }]}>
+                {t("Active timer")}
               </Text>
               <Text style={[styles.timeValue, { color: colors.textPrimary }]}>
                 {formatMinutes(timeTracking.activeMinutes)}
@@ -410,7 +422,7 @@ export default function DashboardScreen() {
               ]}
             >
               <Text style={[styles.timeTotalLabel, { color: colors.textPrimary }]}>
-                Total tracked
+                {t("Total tracked")}
               </Text>
               <Text style={[styles.timeTotalValue, { color: colors.textPrimary }]}>
                 {formatMinutes(timeTracking.totalMinutes)}
@@ -434,14 +446,14 @@ export default function DashboardScreen() {
                   style={[styles.activeTimerTitle, { color: colors.textPrimary }]}
                   numberOfLines={1}
                 >
-                  {timeTracking.activeEntry.task
-                    ? timeTracking.activeEntry.task.title
-                    : "Unassigned time entry"}
+                  {timeTracking.activeEntry.goal?.title ??
+                    timeTracking.activeEntry.task?.title ??
+                    t("Unassigned time entry")}
                 </Text>
                 <Text
                   style={[styles.activeTimerMeta, { color: colors.textSecondary }]}
                 >
-                  Started {formatDateTime(timeTracking.activeEntry.startAt)}
+                  {t("Started")} {formatDateTime(timeTracking.activeEntry.startAt)}
                 </Text>
               </View>
             ) : (
@@ -470,18 +482,18 @@ export default function DashboardScreen() {
             style={[styles.title, { color: colors.textPrimary }]}
             numberOfLines={1}
           >
-            Dashboard
+            {t("Dashboard")}
           </Text>
           <Text
             style={[styles.subtitle, { color: colors.textSecondary }]}
             numberOfLines={1}
           >
-            {user ? user.email : "Your productivity plan"}
+            {user ? user.email : t("Your productivity plan")}
           </Text>
         </View>
         <IconButton
           icon="settings-outline"
-          accessibilityLabel="Open settings"
+          accessibilityLabel={t("Open settings")}
           onPress={() => router.push("/settings")}
         />
       </View>

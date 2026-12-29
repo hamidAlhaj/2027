@@ -10,6 +10,10 @@ export type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
 
 export type ThemePreference = "light" | "dark";
 
+export type Language = "en" | "ar";
+
+export type TimeEntrySource = "MANUAL" | "TIMER" | "POMODORO";
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -54,6 +58,7 @@ export interface TaskStatusCount {
 export interface ActiveTimeEntry {
   id: string;
   startAt: string;
+  goal?: GoalSummary | null;
   task: {
     id: string;
     title: string;
@@ -64,6 +69,7 @@ export interface DashboardTimeTracking {
   loggedMinutes: number;
   activeMinutes: number;
   totalMinutes: number;
+  todayMinutes: number;
   activeEntry: ActiveTimeEntry | null;
 }
 
@@ -97,6 +103,7 @@ export interface DashboardSummary {
 export interface Settings {
   id: string;
   theme: ThemePreference;
+  language: Language;
   year: number;
   createdAt: string;
   updatedAt: string;
@@ -124,6 +131,7 @@ export interface Goal {
   updatedAt: string;
   loggedMinutes: number;
   remainingMinutes: number | null;
+  progressPercent: number | null;
   _count: {
     tasks: number;
     milestones: number;
@@ -179,18 +187,46 @@ export interface Task {
 
 export interface TimeEntry {
   id: string;
+  goalId: string | null;
   taskId: string | null;
   startAt: string;
   endAt: string | null;
   durationMinutes: number | null;
+  source?: TimeEntrySource;
+  activityDate?: string | null;
+  clientSessionId?: string | null;
   note: string | null;
   createdAt: string;
   updatedAt: string;
+  goal?: GoalSummary | null;
   task?: {
     id: string;
     title: string;
     status?: TaskStatus;
   } | null;
+}
+
+export interface DailyGoalTotal {
+  goalId: string | null;
+  goalTitle: string | null;
+  totalMinutes: number;
+  entryCount: number;
+}
+
+export interface DailyTimeEntry extends TimeEntry {
+  goal: GoalSummary | null;
+  isRunning: boolean;
+  elapsedMinutes: number | null;
+  minutes: number;
+}
+
+export interface DailyActivity {
+  date: string;
+  totalMinutes: number;
+  completedMinutes: number;
+  activeMinutes: number;
+  entries: DailyTimeEntry[];
+  byGoal: DailyGoalTotal[];
 }
 
 export interface Schedule {
@@ -254,15 +290,24 @@ export interface TaskPayload {
 }
 
 export interface CreateTimeEntryPayload {
-  startAt: string;
+  startAt?: string;
   endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
   taskId?: string | null;
   note?: string | null;
+  source?: TimeEntrySource;
+  clientSessionId?: string | null;
 }
 
 export interface UpdateTimeEntryPayload {
   startAt?: string;
   endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
   taskId?: string | null;
   note?: string | null;
+  source?: TimeEntrySource;
 }

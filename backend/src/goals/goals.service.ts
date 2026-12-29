@@ -27,47 +27,40 @@ export class GoalsService {
     targetMinutes: number | null,
   ) {
     const now = new Date();
-
-    const tasks = await this.prisma.task.findMany({
-      where: {
-        userId,
-        OR: [
-          { goalId },
-          {
-            goalId: null,
-            milestone: {
-              goalId,
-            },
+    const goalMatch = {
+      OR: [
+        { goalId },
+        {
+          goalId: null,
+          task: {
+            OR: [
+              { goalId },
+              {
+                goalId: null,
+                milestone: {
+                  goalId,
+                },
+              },
+            ],
           },
-        ],
-      },
-      select: { id: true },
-    });
-
-    const taskIds = tasks.map((task) => task.id);
-
-    if (taskIds.length === 0) {
-      return {
-        loggedMinutes: 0,
-        remainingMinutes:
-          targetMinutes === null ? null : Math.max(targetMinutes, 0),
-      };
-    }
+        },
+      ],
+    };
 
     const [completed, activeEntries] = await Promise.all([
       this.prisma.timeEntry.aggregate({
         where: {
           userId,
-          taskId: { in: taskIds },
           durationMinutes: { not: null },
+          ...goalMatch,
         },
         _sum: { durationMinutes: true },
       }),
       this.prisma.timeEntry.findMany({
         where: {
           userId,
-          taskId: { in: taskIds },
           endAt: null,
+          ...goalMatch,
         },
         select: { startAt: true },
       }),
@@ -85,13 +78,19 @@ export class GoalsService {
     );
 
     const loggedMinutes = completedMinutes + activeMinutes;
+    const remainingMinutes =
+      targetMinutes === null
+        ? null
+        : Math.max(targetMinutes - loggedMinutes, 0);
+    const progressPercent =
+      targetMinutes === null || targetMinutes <= 0
+        ? null
+        : (loggedMinutes / targetMinutes) * 100;
 
     return {
       loggedMinutes,
-      remainingMinutes:
-        targetMinutes === null
-          ? null
-          : Math.max(targetMinutes - loggedMinutes, 0),
+      remainingMinutes,
+      progressPercent,
     };
   }
 

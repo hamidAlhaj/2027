@@ -3,27 +3,29 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Button } from "./Button";
 import { Card } from "./Card";
 
 export type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
-export function LoadingView({ label = "Loading..." }: { label?: string }) {
+export function LoadingView({ label }: { label?: string }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <View style={styles.center} accessibilityRole="progressbar">
       <ActivityIndicator size="large" color={colors.brand} />
       <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-        {label}
+        {t(label ?? "Loading...")}
       </Text>
     </View>
   );
 }
 
 export function ErrorView({
-  title = "Unable to load data",
+  title,
   message,
   onRetry,
   isRetrying = false,
@@ -34,6 +36,7 @@ export function ErrorView({
   isRetrying?: boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <Card style={styles.stateCard}>
@@ -50,14 +53,14 @@ export function ErrorView({
         />
       </View>
       <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
-        {title}
+        {t(title ?? "Unable to load data")}
       </Text>
       <Text style={[styles.stateText, { color: colors.textSecondary }]}>
         {message}
       </Text>
       {onRetry ? (
         <Button
-          label={isRetrying ? "Retrying..." : "Retry"}
+          label={isRetrying ? t("Retrying...") : t("Retry")}
           onPress={onRetry}
           loading={isRetrying}
           variant="secondary"
@@ -82,6 +85,7 @@ export function EmptyView({
   action?: ReactNode;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <Card style={styles.stateCard}>
@@ -91,10 +95,10 @@ export function EmptyView({
         <Ionicons name={icon} size={24} color={colors.textSecondary} />
       </View>
       <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
-        {title}
+        {t(title)}
       </Text>
       <Text style={[styles.stateText, { color: colors.textSecondary }]}>
-        {description}
+        {t(description)}
       </Text>
       {action ? <View style={styles.action}>{action}</View> : null}
     </Card>

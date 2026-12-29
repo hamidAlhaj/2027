@@ -29,16 +29,27 @@ export class TimeEntriesController {
     return this.timeEntriesService.create(user.id, dto);
   }
 
+  @Get("daily")
+  getDaily(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("date") date?: string,
+    @Query("tzOffsetMinutes") tzOffsetMinutes?: string,
+  ) {
+    return this.timeEntriesService.getDaily(user.id, date, tzOffsetMinutes);
+  }
+
   @Get()
   findAll(
     @CurrentUser() user: AuthenticatedUser,
     @Query("taskId") taskId?: string,
+    @Query("goalId") goalId?: string,
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("active") active?: string,
   ) {
     return this.timeEntriesService.findAll(user.id, {
       taskId,
+      goalId,
       from,
       to,
       active,

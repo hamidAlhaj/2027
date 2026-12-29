@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { IconButton } from "../ui/IconButton";
 
@@ -15,13 +16,14 @@ export function StackHeader({
   right?: ReactNode;
 }) {
   const { colors } = useAppTheme();
+  const { t, isRTL } = useI18n();
   const router = useRouter();
 
   return (
     <View style={styles.header}>
       <IconButton
-        icon="chevron-back"
-        accessibilityLabel="Go back"
+        icon={isRTL ? "chevron-forward" : "chevron-back"}
+        accessibilityLabel={t("Go back")}
         onPress={() => {
           if (router.canGoBack()) {
             router.back();
@@ -35,14 +37,14 @@ export function StackHeader({
           style={[styles.title, { color: colors.textPrimary }]}
           numberOfLines={1}
         >
-          {title}
+          {t(title)}
         </Text>
         {subtitle ? (
           <Text
             style={[styles.subtitle, { color: colors.textSecondary }]}
             numberOfLines={1}
           >
-            {subtitle}
+            {t(subtitle)}
           </Text>
         ) : null}
       </View>

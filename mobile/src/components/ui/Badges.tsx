@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 import {
   GOAL_STATUS_LABELS,
@@ -31,6 +32,7 @@ function Pill({
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const palette =
     status === "DONE"
       ? { color: colors.brand, backgroundColor: colors.brandSoft }
@@ -41,12 +43,13 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
           : { color: colors.textSecondary, backgroundColor: colors.surfaceMuted };
 
   return (
-    <Pill label={TASK_STATUS_LABELS[status]} {...palette} />
+    <Pill label={t(TASK_STATUS_LABELS[status])} {...palette} />
   );
 }
 
 export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const palette =
     priority === "URGENT"
       ? { color: colors.crimson, backgroundColor: colors.crimsonSoft }
@@ -56,11 +59,12 @@ export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
           ? { color: colors.info, backgroundColor: colors.infoSoft }
           : { color: colors.textSecondary, backgroundColor: colors.surfaceMuted };
 
-  return <Pill label={TASK_PRIORITY_LABELS[priority]} {...palette} />;
+  return <Pill label={t(TASK_PRIORITY_LABELS[priority])} {...palette} />;
 }
 
 export function GoalStatusBadge({ status }: { status: GoalStatus }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const palette =
     status === "COMPLETED"
       ? { color: colors.brand, backgroundColor: colors.brandSoft }
@@ -70,11 +74,12 @@ export function GoalStatusBadge({ status }: { status: GoalStatus }) {
           ? { color: colors.warning, backgroundColor: colors.warningSoft }
           : { color: colors.textSecondary, backgroundColor: colors.surfaceMuted };
 
-  return <Pill label={GOAL_STATUS_LABELS[status]} {...palette} />;
+  return <Pill label={t(GOAL_STATUS_LABELS[status])} {...palette} />;
 }
 
 export function ScheduleStatusBadge({ status }: { status: ScheduleStatus }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const label =
     status === "COMPLETED"
       ? "Completed"
@@ -88,7 +93,7 @@ export function ScheduleStatusBadge({ status }: { status: ScheduleStatus }) {
         ? { color: colors.textMuted, backgroundColor: colors.surfaceMuted }
         : { color: colors.info, backgroundColor: colors.infoSoft };
 
-  return <Pill label={label} {...palette} />;
+  return <Pill label={t(label)} {...palette} />;
 }
 
 export function SimplePill({
@@ -99,6 +104,7 @@ export function SimplePill({
   tone?: "neutral" | "brand" | "info" | "warning";
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const palette =
     tone === "brand"
       ? { color: colors.brand, backgroundColor: colors.brandSoft }
@@ -108,7 +114,7 @@ export function SimplePill({
           ? { color: colors.warning, backgroundColor: colors.warningSoft }
           : { color: colors.textSecondary, backgroundColor: colors.surfaceMuted };
 
-  return <Pill label={label} {...palette} />;
+  return <Pill label={t(label)} {...palette} />;
 }
 
 const styles = StyleSheet.create({

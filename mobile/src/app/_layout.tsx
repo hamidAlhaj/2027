@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "../features/auth/AuthContext";
+import { I18nProvider } from "../features/i18n/I18nContext";
 import { ThemeProvider, useAppTheme } from "../theme/ThemeContext";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -69,9 +70,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthProvider>
-            <RootNavigator />
-          </AuthProvider>
+          <I18nProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </I18nProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

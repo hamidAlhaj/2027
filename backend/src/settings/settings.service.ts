@@ -13,6 +13,7 @@ export class SettingsService {
       create: {
         userId,
         theme: "light",
+        language: "en",
         year: 2027,
       },
     });
@@ -23,11 +24,13 @@ export class SettingsService {
       where: { userId },
       update: {
         ...(dto.theme !== undefined && { theme: dto.theme }),
+        ...(dto.language !== undefined && { language: dto.language }),
         ...(dto.year !== undefined && { year: dto.year }),
       },
       create: {
         userId,
         theme: dto.theme ?? "light",
+        language: dto.language ?? "en",
         year: dto.year ?? 2027,
       },
     });

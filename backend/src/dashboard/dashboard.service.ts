@@ -7,6 +7,20 @@ export class DashboardService {
 
   async getSummary(userId: string) {
     const now = new Date();
+    const todayUtcStart = new Date(
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
+    );
+    const todayUtcEnd = new Date(todayUtcStart.getTime() + 24 * 60 * 60 * 1000);
+    const localDayStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const localDayEnd = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+    );
 
     const [
       totalGoals,
@@ -15,6 +29,7 @@ export class DashboardService {
       tasksByStatus,
       trackedTime,
       activeEntry,
+      todayEntries,
       upcomingTasks,
       upcomingMilestones,
     ] = await Promise.all([
@@ -41,12 +56,36 @@ export class DashboardService {
         select: {
           id: true,
           startAt: true,
+          goal: {
+            select: {
+              id: true,
+              title: true,
+            },
+          },
           task: {
             select: {
               id: true,
               title: true,
             },
           },
+        },
+      }),
+
+      this.prisma.timeEntry.findMany({
+        where: {
+          userId,
+          OR: [
+            { activityDate: { gte: todayUtcStart, lt: todayUtcEnd } },
+            {
+              activityDate: null,
+              startAt: { gte: localDayStart, lt: localDayEnd },
+            },
+          ],
+        },
+        select: {
+          startAt: true,
+          endAt: true,
+          durationMinutes: true,
         },
       }),
 
@@ -102,6 +141,20 @@ export class DashboardService {
         )
       : 0;
 
+    const todayMinutes = todayEntries.reduce((total, entry) => {
+      if (entry.endAt === null) {
+        return (
+          total +
+          Math.max(
+            0,
+            Math.floor((now.getTime() - entry.startAt.getTime()) / 60000),
+          )
+        );
+      }
+
+      return total + (entry.durationMinutes ?? 0);
+    }, 0);
+
     return {
       year: 2027,
       overview: {
@@ -120,6 +173,7 @@ export class DashboardService {
         loggedMinutes,
         activeMinutes,
         totalMinutes: loggedMinutes + activeMinutes,
+        todayMinutes,
         activeEntry,
       },
       upcomingTasks,

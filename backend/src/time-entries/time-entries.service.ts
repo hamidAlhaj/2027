@@ -3,11 +3,32 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma, TimeEntrySource } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
 import { UpdateTimeEntryDto } from "./dto/update-time-entry.dto";
+
+const GOAL_SUMMARY_SELECT = { id: true, title: true } as const;
+
+const ENTRY_INCLUDE = {
+  goal: { select: GOAL_SUMMARY_SELECT },
+  task: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      goal: { select: GOAL_SUMMARY_SELECT },
+      milestone: {
+        select: {
+          goal: { select: GOAL_SUMMARY_SELECT },
+        },
+      },
+    },
+  },
+} satisfies Prisma.TimeEntryInclude;
+
+const MAX_MANUAL_MINUTES = 24 * 60;
 
 @Injectable()
 export class TimeEntriesService {
@@ -28,7 +49,7 @@ export class TimeEntriesService {
     return Math.max(1, Math.ceil(difference / 60000));
   }
 
-  private isActiveTimerConflict(error: unknown): boolean {
+  private isUniqueConstraintError(error: unknown): boolean {
     return (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
@@ -41,28 +62,181 @@ export class TimeEntriesService {
     );
   }
 
-  private async validateTask(userId: string, taskId?: string | null) {
-    if (!taskId) return;
+  private parseActivityDate(value: string): Date {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 
-    const task = await this.prisma.task.findFirst({
-      where: { id: taskId, userId },
+    if (!match) {
+      throw new BadRequestException(
+        "activityDate must use the YYYY-MM-DD format",
+      );
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) {
+      throw new BadRequestException("Invalid activityDate");
+    }
+
+    return date;
+  }
+
+  private validateManualDuration(durationMinutes: number | undefined): number {
+    if (
+      durationMinutes === undefined ||
+      !Number.isInteger(durationMinutes) ||
+      durationMinutes < 1 ||
+      durationMinutes > MAX_MANUAL_MINUTES
+    ) {
+      throw new BadRequestException(
+        `durationMinutes must be between 1 and ${MAX_MANUAL_MINUTES}`,
+      );
+    }
+
+    return durationMinutes;
+  }
+
+  private async validateGoal(userId: string, goalId: string) {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id: goalId, userId },
       select: { id: true },
     });
 
-    if (!task) {
-      throw new NotFoundException("Task not found");
+    if (!goal) {
+      throw new NotFoundException("Goal not found");
     }
   }
 
-  async create(userId: string, dto: CreateTimeEntryDto) {
-    const startAt = new Date(dto.startAt);
-    const endAt = dto.endAt ? new Date(dto.endAt) : null;
+  private async resolveGoalAndTask(
+    userId: string,
+    taskIdInput: string | null,
+    goalIdInput: string | null,
+    options: { enforceGoalMatch?: boolean } = {},
+  ): Promise<{ taskId: string | null; goalId: string | null }> {
+    const taskId = taskIdInput || null;
+    const requestedGoalId = goalIdInput || null;
+    let resolvedGoalId = requestedGoalId;
+    let taskGoalId: string | null = null;
 
-    if (endAt && endAt <= startAt) {
-      throw new BadRequestException("endAt must be after startAt");
+    if (requestedGoalId) {
+      await this.validateGoal(userId, requestedGoalId);
     }
 
-    await this.validateTask(userId, dto.taskId);
+    if (taskId) {
+      const task = await this.prisma.task.findFirst({
+        where: { id: taskId, userId },
+        select: {
+          id: true,
+          goalId: true,
+          milestone: { select: { goalId: true } },
+        },
+      });
+
+      if (!task) {
+        throw new NotFoundException("Task not found");
+      }
+
+      taskGoalId = task.goalId ?? task.milestone?.goalId ?? null;
+    }
+
+    if (
+      requestedGoalId &&
+      taskGoalId &&
+      requestedGoalId !== taskGoalId &&
+      options.enforceGoalMatch !== false
+    ) {
+      throw new BadRequestException(
+        "Task does not belong to the selected goal",
+      );
+    }
+
+    if (!resolvedGoalId && taskGoalId) {
+      resolvedGoalId = taskGoalId;
+    }
+
+    return { taskId, goalId: resolvedGoalId };
+  }
+
+  private async findExistingSession(
+    userId: string,
+    clientSessionId: string,
+  ) {
+    return this.prisma.timeEntry.findFirst({
+      where: { userId, clientSessionId },
+      include: ENTRY_INCLUDE,
+    });
+  }
+
+  async create(userId: string, dto: CreateTimeEntryDto) {
+    const clientSessionId = dto.clientSessionId?.trim() || null;
+
+    if (clientSessionId) {
+      const existing = await this.findExistingSession(
+        userId,
+        clientSessionId,
+      );
+
+      if (existing) {
+        return existing;
+      }
+    }
+
+    let startAt: Date;
+    let endAt: Date | null;
+    let durationMinutes: number | null;
+    let activityDate: Date | null;
+    let source: TimeEntrySource;
+
+    if (dto.durationMinutes !== undefined || dto.activityDate !== undefined) {
+      if (!dto.activityDate) {
+        throw new BadRequestException(
+          "activityDate is required for manual entries",
+        );
+      }
+
+      const duration = this.validateManualDuration(dto.durationMinutes);
+      const day = this.parseActivityDate(dto.activityDate);
+      startAt = new Date(day.getTime() + 12 * 60 * 60 * 1000);
+      endAt = new Date(startAt.getTime() + duration * 60 * 1000);
+      durationMinutes = duration;
+      activityDate = day;
+      source = dto.source ?? TimeEntrySource.MANUAL;
+    } else {
+      if (!dto.startAt) {
+        throw new BadRequestException(
+          "startAt is required when durationMinutes is not provided",
+        );
+      }
+
+      startAt = new Date(dto.startAt);
+
+      if (Number.isNaN(startAt.getTime())) {
+        throw new BadRequestException("Invalid startAt");
+      }
+
+      endAt = dto.endAt ? new Date(dto.endAt) : null;
+
+      if (endAt && (Number.isNaN(endAt.getTime()) || endAt <= startAt)) {
+        throw new BadRequestException("endAt must be after startAt");
+      }
+
+      durationMinutes = endAt ? this.calculateDuration(startAt, endAt) : null;
+      activityDate = null;
+      source =
+        dto.source ?? (endAt ? TimeEntrySource.MANUAL : TimeEntrySource.TIMER);
+    }
+
+    const { taskId, goalId } = await this.resolveGoalAndTask(
+      userId,
+      dto.taskId ?? null,
+      dto.goalId ?? null,
+    );
 
     if (!endAt) {
       const activeEntry = await this.prisma.timeEntry.findFirst({
@@ -79,26 +253,31 @@ export class TimeEntriesService {
       return await this.prisma.timeEntry.create({
         data: {
           userId,
+          goalId,
+          taskId,
           startAt,
           endAt,
-          durationMinutes: endAt
-            ? this.calculateDuration(startAt, endAt)
-            : null,
-          taskId: dto.taskId || null,
-          note: dto.note,
+          durationMinutes,
+          source,
+          activityDate,
+          clientSessionId,
+          note: dto.note ?? null,
         },
-        include: {
-          task: {
-            select: {
-              id: true,
-              title: true,
-              status: true,
-            },
-          },
-        },
+        include: ENTRY_INCLUDE,
       });
     } catch (error) {
-      if (!endAt && this.isActiveTimerConflict(error)) {
+      if (clientSessionId) {
+        const existing = await this.findExistingSession(
+          userId,
+          clientSessionId,
+        );
+
+        if (existing) {
+          return existing;
+        }
+      }
+
+      if (!endAt && this.isUniqueConstraintError(error)) {
         throw this.activeTimerConflictError();
       }
 
@@ -110,21 +289,30 @@ export class TimeEntriesService {
     userId: string,
     filters: {
       taskId?: string;
+      goalId?: string;
       from?: string;
       to?: string;
       active?: string;
     },
   ) {
-    const where: {
-      userId: string;
-      taskId?: string;
-      startAt?: { gte?: Date; lte?: Date };
-      endAt?: null;
-    } = { userId };
+    const where: Prisma.TimeEntryWhereInput = { userId };
 
     if (filters.taskId) {
-      await this.validateTask(userId, filters.taskId);
+      const task = await this.prisma.task.findFirst({
+        where: { id: filters.taskId, userId },
+        select: { id: true },
+      });
+
+      if (!task) {
+        throw new NotFoundException("Task not found");
+      }
+
       where.taskId = filters.taskId;
+    }
+
+    if (filters.goalId) {
+      await this.validateGoal(userId, filters.goalId);
+      where.goalId = filters.goalId;
     }
 
     if (filters.from || filters.to) {
@@ -166,21 +354,130 @@ export class TimeEntriesService {
     return this.prisma.timeEntry.findMany({
       where,
       orderBy: { startAt: "desc" },
-      include: {
-        task: {
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-      },
+      include: ENTRY_INCLUDE,
     });
+  }
+
+  async getDaily(
+    userId: string,
+    dateValue?: string,
+    tzOffsetMinutesValue?: string,
+  ) {
+    const date = (dateValue || new Date().toISOString().slice(0, 10)).trim();
+    const dayStart = this.parseActivityDate(date);
+
+    let tzOffsetMinutes = 0;
+    if (tzOffsetMinutesValue !== undefined && tzOffsetMinutesValue !== "") {
+      tzOffsetMinutes = Number(tzOffsetMinutesValue);
+
+      if (
+        !Number.isFinite(tzOffsetMinutes) ||
+        Math.abs(tzOffsetMinutes) > 14 * 60
+      ) {
+        throw new BadRequestException("Invalid tzOffsetMinutes");
+      }
+    }
+
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    const localDayStart = new Date(
+      dayStart.getTime() + tzOffsetMinutes * 60 * 1000,
+    );
+    const localDayEnd = new Date(localDayStart.getTime() + 24 * 60 * 60 * 1000);
+
+    const entries = await this.prisma.timeEntry.findMany({
+      where: {
+        userId,
+        OR: [
+          { activityDate: { gte: dayStart, lt: dayEnd } },
+          {
+            activityDate: null,
+            startAt: { gte: localDayStart, lt: localDayEnd },
+          },
+        ],
+      },
+      orderBy: { startAt: "desc" },
+      include: ENTRY_INCLUDE,
+    });
+
+    const nowMs = Date.now();
+    let completedMinutes = 0;
+    let activeMinutes = 0;
+    const byGoalMap = new Map<
+      string,
+      {
+        goalId: string | null;
+        goalTitle: string | null;
+        totalMinutes: number;
+        entryCount: number;
+      }
+    >();
+
+    const mappedEntries = entries.map((entry) => {
+      const isRunning = entry.endAt === null;
+      const elapsedMinutes = isRunning
+        ? Math.max(
+            0,
+            Math.floor((nowMs - entry.startAt.getTime()) / 60000),
+          )
+        : 0;
+      const minutes = isRunning
+        ? elapsedMinutes
+        : (entry.durationMinutes ?? 0);
+      const effectiveGoal =
+        entry.goal ??
+        entry.task?.goal ??
+        entry.task?.milestone?.goal ??
+        null;
+
+      if (isRunning) {
+        activeMinutes += elapsedMinutes;
+      } else {
+        completedMinutes += minutes;
+      }
+
+      const bucketKey = effectiveGoal?.id ?? "__none__";
+      const bucket = byGoalMap.get(bucketKey) ?? {
+        goalId: effectiveGoal?.id ?? null,
+        goalTitle: effectiveGoal?.title ?? null,
+        totalMinutes: 0,
+        entryCount: 0,
+      };
+      bucket.totalMinutes += minutes;
+      bucket.entryCount += 1;
+      byGoalMap.set(bucketKey, bucket);
+
+      return {
+        ...entry,
+        goal: effectiveGoal,
+        isRunning,
+        elapsedMinutes: isRunning ? elapsedMinutes : null,
+        minutes,
+      };
+    });
+
+    const byGoal = Array.from(byGoalMap.values()).sort(
+      (a, b) =>
+        b.totalMinutes - a.totalMinutes ||
+        (a.goalTitle ?? "").localeCompare(b.goalTitle ?? ""),
+    );
+
+    return {
+      date,
+      totalMinutes: completedMinutes + activeMinutes,
+      completedMinutes,
+      activeMinutes,
+      entries: mappedEntries,
+      byGoal,
+    };
   }
 
   async findOne(userId: string, id: string) {
     const entry = await this.prisma.timeEntry.findFirst({
       where: { id, userId },
-      include: { task: true },
+      include: {
+        goal: { select: GOAL_SUMMARY_SELECT },
+        task: true,
+      },
     });
 
     if (!entry) {
@@ -199,23 +496,79 @@ export class TimeEntriesService {
       throw new NotFoundException("Time entry not found");
     }
 
-    const startAt =
-      dto.startAt !== undefined ? new Date(dto.startAt) : existing.startAt;
+    const manualMode =
+      dto.durationMinutes !== undefined || dto.activityDate !== undefined;
 
-    const endAt =
-      dto.endAt !== undefined
-        ? dto.endAt
-          ? new Date(dto.endAt)
-          : null
-        : existing.endAt;
+    let startAt: Date;
+    let endAt: Date | null;
+    let durationMinutes: number | null;
+    let activityDate: Date | null;
+    let source: TimeEntrySource;
 
-    if (endAt && endAt <= startAt) {
-      throw new BadRequestException("endAt must be after startAt");
+    if (manualMode) {
+      const duration = this.validateManualDuration(
+        dto.durationMinutes ?? existing.durationMinutes ?? undefined,
+      );
+      const dateValue =
+        dto.activityDate ??
+        (existing.activityDate
+          ? existing.activityDate.toISOString().slice(0, 10)
+          : null);
+
+      if (!dateValue) {
+        throw new BadRequestException(
+          "activityDate is required for manual entries",
+        );
+      }
+
+      const day = this.parseActivityDate(dateValue);
+      startAt = new Date(day.getTime() + 12 * 60 * 60 * 1000);
+      endAt = new Date(startAt.getTime() + duration * 60 * 1000);
+      durationMinutes = duration;
+      activityDate = day;
+      source = dto.source ?? existing.source;
+    } else {
+      startAt =
+        dto.startAt !== undefined ? new Date(dto.startAt) : existing.startAt;
+
+      if (Number.isNaN(startAt.getTime())) {
+        throw new BadRequestException("Invalid startAt");
+      }
+
+      endAt =
+        dto.endAt !== undefined
+          ? dto.endAt
+            ? new Date(dto.endAt)
+            : null
+          : existing.endAt;
+
+      if (endAt && (Number.isNaN(endAt.getTime()) || endAt <= startAt)) {
+        throw new BadRequestException("endAt must be after startAt");
+      }
+
+      durationMinutes = endAt
+        ? this.calculateDuration(startAt, endAt)
+        : null;
+      const timeChanged =
+        dto.startAt !== undefined || dto.endAt !== undefined;
+      activityDate = timeChanged ? null : existing.activityDate;
+      source = dto.source ?? existing.source;
     }
 
-    const taskId = dto.taskId !== undefined ? dto.taskId : existing.taskId;
+    const taskIdInput =
+      dto.taskId !== undefined ? dto.taskId : existing.taskId;
+    const goalIdInput =
+      dto.goalId !== undefined ? dto.goalId : existing.goalId;
 
-    await this.validateTask(userId, taskId);
+    const { taskId, goalId } = await this.resolveGoalAndTask(
+      userId,
+      taskIdInput,
+      goalIdInput,
+      {
+        enforceGoalMatch:
+          dto.taskId !== undefined || dto.goalId !== undefined,
+      },
+    );
 
     if (endAt === null && existing.endAt !== null) {
       const activeEntry = await this.prisma.timeEntry.findFirst({
@@ -236,25 +589,19 @@ export class TimeEntriesService {
       return await this.prisma.timeEntry.update({
         where: { id, userId },
         data: {
-          ...(dto.startAt !== undefined && { startAt }),
-          ...(dto.endAt !== undefined && { endAt }),
-          ...(dto.taskId !== undefined && { taskId }),
+          startAt,
+          endAt,
+          durationMinutes,
+          activityDate,
+          goalId,
+          taskId,
+          source,
           ...(dto.note !== undefined && { note: dto.note }),
-          durationMinutes: endAt
-            ? this.calculateDuration(startAt, endAt)
-            : null,
         },
-        include: {
-          task: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-        },
+        include: ENTRY_INCLUDE,
       });
     } catch (error) {
-      if (endAt === null && this.isActiveTimerConflict(error)) {
+      if (endAt === null && this.isUniqueConstraintError(error)) {
         throw this.activeTimerConflictError();
       }
 

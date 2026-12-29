@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 
 const appIcon = require("../../../assets/icon.png");
@@ -24,6 +25,7 @@ export function AuthScreen({
   children: ReactNode;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <SafeAreaView
@@ -48,7 +50,7 @@ export function AuthScreen({
                 2027
               </Text>
               <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
-                Personal Planner
+                {t("Personal Planner")}
               </Text>
             </View>
           </View>
@@ -63,10 +65,10 @@ export function AuthScreen({
             ]}
           >
             <Text style={[styles.title, { color: colors.textPrimary }]}>
-              {title}
+              {t(title)}
             </Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {subtitle}
+              {t(subtitle)}
             </Text>
             <View style={styles.form}>{children}</View>
           </View>

@@ -6,6 +6,10 @@ export class UpdateSettingsDto {
   theme?: string;
 
   @IsOptional()
+  @IsIn(["en", "ar"])
+  language?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(2027)
   @Max(2100)

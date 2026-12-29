@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerGhost";
@@ -35,7 +36,9 @@ export function Button({
   fullWidth?: boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const isDisabled = disabled || loading;
+  const displayedLabel = t(label);
 
   const backgroundColor =
     variant === "primary"
@@ -71,7 +74,7 @@ export function Button({
       onPress={onPress}
       disabled={isDisabled}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={displayedLabel}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.base,
@@ -97,7 +100,7 @@ export function Button({
           { color: textColor },
         ]}
       >
-        {label}
+        {displayedLabel}
       </Text>
     </Pressable>
   );

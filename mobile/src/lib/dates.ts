@@ -71,6 +71,23 @@ export function todayDateOnly(): string {
   return format(new Date(), "yyyy-MM-dd");
 }
 
+export function shiftDateOnly(value: string, days: number): string {
+  if (!isValidDateInputValue(value)) return todayDateOnly();
+
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day + days);
+  return format(date, "yyyy-MM-dd");
+}
+
+export function formatPercent(percent?: number | null): string {
+  if (percent === null || percent === undefined || Number.isNaN(percent)) {
+    return "—";
+  }
+
+  const rounded = Math.round(Math.max(0, percent) * 1000) / 1000;
+  return `${rounded}%`;
+}
+
 export function formatDateTime(
   value?: string | null,
   fallback = "Not available",

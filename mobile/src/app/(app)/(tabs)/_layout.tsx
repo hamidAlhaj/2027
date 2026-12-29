@@ -1,10 +1,12 @@
 import { Tabs } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
+import { useI18n } from "../../../features/i18n/I18nContext";
 import { useAppTheme } from "../../../theme/ThemeContext";
 
 export default function TabsLayout() {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const iconColor = (focused: boolean) =>
     focused ? colors.brand : colors.textMuted;
 
@@ -28,7 +30,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: t("Home"),
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "home" : "home-outline"}
@@ -41,7 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="goals/index"
         options={{
-          title: "Goals",
+          title: t("Goals"),
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "flag" : "flag-outline"}
@@ -54,7 +56,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="tasks/index"
         options={{
-          title: "Tasks",
+          title: t("Tasks"),
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "checkbox" : "checkbox-outline"}
@@ -67,7 +69,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="calendar"
         options={{
-          title: "Calendar",
+          title: t("Calendar"),
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "calendar" : "calendar-outline"}
@@ -80,7 +82,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="time-tracking"
         options={{
-          title: "Time",
+          title: t("Time"),
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "time" : "time-outline"}

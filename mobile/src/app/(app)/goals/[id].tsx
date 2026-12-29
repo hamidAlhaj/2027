@@ -27,9 +27,11 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { ProgressBar } from "../../../components/ui/ProgressBar";
 import { ErrorView, LoadingView } from "../../../components/ui/States";
 import { TextField } from "../../../components/ui/TextField";
+import { useI18n } from "../../../features/i18n/I18nContext";
 import {
   formatDateOnly,
   formatMinutes,
+  formatPercent,
   fromDateInputValue,
   isValidDateInputValue,
 } from "../../../lib/dates";
@@ -47,6 +49,7 @@ import type { Milestone, Task } from "../../../types/api";
 export default function GoalDetailScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id?: string }>();
   const goalId = typeof params.id === "string" ? params.id : "";
@@ -165,12 +168,12 @@ export default function GoalDetailScreen() {
     }
 
     const percent =
-      goal.targetMinutes && goal.targetMinutes > 0
-        ? Math.min(
-            100,
-            Math.round((goal.loggedMinutes / goal.targetMinutes) * 100),
-          )
-        : null;
+      goal.progressPercent ??
+      (goal.targetMinutes && goal.targetMinutes > 0
+        ? (goal.loggedMinutes / goal.targetMinutes) * 100
+        : null);
+    const barPercent =
+      percent === null ? null : Math.min(100, Math.max(0, percent));
 
     return (
       <ScrollView contentContainerStyle={styles.content}>
@@ -178,7 +181,7 @@ export default function GoalDetailScreen() {
           <View style={styles.summaryTop}>
             <GoalStatusBadge status={goal.status} />
             <Text style={[styles.goalId, { color: colors.textMuted }]}>
-              Updated {formatDateOnly(goal.updatedAt)}
+              {t("Updated")} {formatDateOnly(goal.updatedAt)}
             </Text>
           </View>
 
@@ -191,18 +194,18 @@ export default function GoalDetailScreen() {
           <View style={styles.dateGrid}>
             <View style={styles.dateItem}>
               <Text style={[styles.metaLabel, { color: colors.textMuted }]}>
-                START
+                {t("START")}
               </Text>
               <Text style={[styles.metaValue, { color: colors.textPrimary }]}>
-                {formatDateOnly(goal.startDate, "Not set")}
+                {formatDateOnly(goal.startDate, t("Not set"))}
               </Text>
             </View>
             <View style={styles.dateItem}>
               <Text style={[styles.metaLabel, { color: colors.textMuted }]}>
-                TARGET
+                {t("TARGET")}
               </Text>
               <Text style={[styles.metaValue, { color: colors.textPrimary }]}>
-                {formatDateOnly(goal.targetDate, "Not set")}
+                {formatDateOnly(goal.targetDate, t("Not set"))}
               </Text>
             </View>
           </View>
@@ -210,30 +213,31 @@ export default function GoalDetailScreen() {
           <View style={[styles.timeBlock, { borderTopColor: colors.border }]}>
             <View style={styles.timeHeader}>
               <Text style={[styles.timeTitle, { color: colors.textPrimary }]}>
-                Time progress
+                {t("Time progress")}
               </Text>
               {percent !== null ? (
                 <Text style={[styles.percent, { color: colors.brand }]}>
-                  {percent}%
+                  {formatPercent(percent)}
                 </Text>
               ) : null}
             </View>
-            {percent !== null && goal.targetMinutes ? (
+            {barPercent !== null && goal.targetMinutes ? (
               <>
-                <ProgressBar percent={percent} height={8} />
+                <ProgressBar percent={barPercent} height={8} />
                 <Text
                   style={[styles.timeDetail, { color: colors.textSecondary }]}
                 >
-                  {formatMinutes(goal.loggedMinutes)} of{" "}
-                  {formatMinutes(goal.targetMinutes)} tracked ·{" "}
-                  {formatMinutes(goal.remainingMinutes ?? 0)} remaining
+                  {formatMinutes(goal.loggedMinutes)} {t("of")}{" "}
+                  {formatMinutes(goal.targetMinutes)} {t("tracked")} ·{" "}
+                  {formatMinutes(goal.remainingMinutes ?? 0)} {t("remaining")}
                 </Text>
               </>
             ) : (
               <Text
                 style={[styles.timeDetail, { color: colors.textSecondary }]}
               >
-                {formatMinutes(goal.loggedMinutes)} tracked · no time target set
+                {formatMinutes(goal.loggedMinutes)} {t("tracked")} ·{" "}
+                {t("no time target set")}
               </Text>
             )}
           </View>
@@ -249,7 +253,7 @@ export default function GoalDetailScreen() {
                 {goal._count.milestones}
               </Text>
               <Text style={[styles.countLabel, { color: colors.textSecondary }]}>
-                Milestones
+                {t("Milestones")}
               </Text>
             </View>
             <View
@@ -262,7 +266,7 @@ export default function GoalDetailScreen() {
                 {goal._count.tasks}
               </Text>
               <Text style={[styles.countLabel, { color: colors.textSecondary }]}>
-                Tasks
+                {t("Tasks")}
               </Text>
             </View>
           </View>
@@ -287,7 +291,7 @@ export default function GoalDetailScreen() {
         <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Milestones
+              {t("Milestones")}
             </Text>
             <Button
               label="Add milestone"
@@ -361,8 +365,8 @@ export default function GoalDetailScreen() {
                       ]}
                     >
                       {milestone.dueDate
-                        ? `Due ${formatDateOnly(milestone.dueDate)}`
-                        : "No due date"}
+                        ? `${t("Due")} ${formatDateOnly(milestone.dueDate)}`
+                        : t("No due date")}
                     </Text>
                   </View>
                   <Ionicons
@@ -379,7 +383,7 @@ export default function GoalDetailScreen() {
         <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Tasks
+              {t("Tasks")}
             </Text>
             <Button
               label="Add task"
@@ -428,8 +432,8 @@ export default function GoalDetailScreen() {
                       style={[styles.taskMeta, { color: colors.textSecondary }]}
                     >
                       {task.dueDate
-                        ? `Due ${formatDateOnly(task.dueDate)}`
-                        : "No due date"}
+                        ? `${t("Due")} ${formatDateOnly(task.dueDate)}`
+                        : t("No due date")}
                     </Text>
                   </View>
                   <View style={styles.badgeRow}>

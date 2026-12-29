@@ -138,4 +138,147 @@ describe("TimeEntriesService (integration)", () => {
     });
     expect(activeCount).toBe(2);
   });
+
+  it("records goal-linked manual time and groups daily activity by date", async () => {
+    const goal = await prisma.goal.create({
+      data: { userId, title: "Learn Arabic", targetMinutes: 600 },
+    });
+    const task = await prisma.task.create({
+      data: { userId, goalId: goal.id, title: "Vocabulary practice" },
+    });
+
+    const manual = await service.create(userId, {
+      goalId: goal.id,
+      durationMinutes: 45,
+      activityDate: "2027-01-10",
+      note: "Morning study",
+    });
+    await service.create(userId, {
+      goalId: goal.id,
+      taskId: task.id,
+      durationMinutes: 30,
+      activityDate: "2027-01-10",
+      note: "With task",
+    });
+    await service.create(userId, {
+      taskId: task.id,
+      startAt: "2027-01-10T10:00:00.000Z",
+      endAt: "2027-01-10T10:30:00.000Z",
+      note: "Timer entry",
+    });
+
+    const day = await service.getDaily(userId, "2027-01-10", "0");
+    expect(day.date).toBe("2027-01-10");
+    expect(day.totalMinutes).toBe(105);
+    expect(day.entries).toHaveLength(3);
+    expect(day.byGoal).toHaveLength(1);
+    expect(day.byGoal[0]).toMatchObject({
+      goalId: goal.id,
+      goalTitle: "Learn Arabic",
+      totalMinutes: 105,
+      entryCount: 3,
+    });
+
+    const emptyDay = await service.getDaily(userId, "2027-01-09", "0");
+    expect(emptyDay.totalMinutes).toBe(0);
+    expect(emptyDay.entries).toHaveLength(0);
+
+    await service.update(userId, manual.id, {
+      durationMinutes: 60,
+      activityDate: "2027-01-11",
+    });
+    const oldDay = await service.getDaily(userId, "2027-01-10", "0");
+    const newDay = await service.getDaily(userId, "2027-01-11", "0");
+    expect(oldDay.totalMinutes).toBe(60);
+    expect(newDay.totalMinutes).toBe(60);
+
+    await service.remove(userId, manual.id);
+    const afterDelete = await service.getDaily(userId, "2027-01-11", "0");
+    expect(afterDelete.totalMinutes).toBe(0);
+  });
+
+  it("saves Pomodoro work sessions exactly once and never counts breaks", async () => {
+    const goal = await prisma.goal.create({
+      data: { userId, title: "Pomodoro goal" },
+    });
+
+    const first = await service.create(userId, {
+      goalId: goal.id,
+      durationMinutes: 25,
+      activityDate: "2027-01-12",
+      source: "POMODORO",
+      clientSessionId: "pomodoro-session-1",
+    });
+    const retry = await service.create(userId, {
+      goalId: goal.id,
+      durationMinutes: 25,
+      activityDate: "2027-01-12",
+      source: "POMODORO",
+      clientSessionId: "pomodoro-session-1",
+    });
+
+    expect(retry.id).toBe(first.id);
+    expect(await prisma.timeEntry.count({ where: { userId } })).toBe(1);
+
+    const day = await service.getDaily(userId, "2027-01-12", "0");
+    expect(day.totalMinutes).toBe(25);
+    expect(day.byGoal[0].totalMinutes).toBe(25);
+    expect(day.entries[0].source).toBe("POMODORO");
+
+    // A 5 minute break is never submitted, so it cannot appear in totals.
+    const otherUser = await createTestUser(prisma, "pomodoro-other@test.local");
+    const otherGoal = await prisma.goal.create({
+      data: { userId: otherUser.id, title: "Other user goal" },
+    });
+    const otherEntry = await service.create(otherUser.id, {
+      goalId: otherGoal.id,
+      durationMinutes: 25,
+      activityDate: "2027-01-12",
+      source: "POMODORO",
+      clientSessionId: "pomodoro-session-1",
+    });
+    expect(otherEntry.id).not.toBe(first.id);
+  });
+
+  it("rejects cross-user goals and tasks from a different goal", async () => {
+    const goal = await prisma.goal.create({
+      data: { userId, title: "Goal A" },
+    });
+    const otherGoal = await prisma.goal.create({
+      data: { userId, title: "Goal B" },
+    });
+    const otherTask = await prisma.task.create({
+      data: { userId, goalId: otherGoal.id, title: "Task B" },
+    });
+    const otherUser = await createTestUser(prisma, "cross-goal@test.local");
+    const foreignGoal = await prisma.goal.create({
+      data: { userId: otherUser.id, title: "Foreign goal" },
+    });
+
+    await expect(
+      service.create(userId, {
+        goalId: goal.id,
+        taskId: otherTask.id,
+        durationMinutes: 15,
+        activityDate: "2027-01-13",
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      service.create(userId, {
+        goalId: foreignGoal.id,
+        durationMinutes: 15,
+        activityDate: "2027-01-13",
+      }),
+    ).rejects.toThrow("Goal not found");
+
+    const manual = await service.create(userId, {
+      goalId: goal.id,
+      durationMinutes: 15,
+      activityDate: "2027-01-13",
+    });
+    await expect(
+      service.findOne(otherUser.id, manual.id),
+    ).rejects.toThrow("Time entry not found");
+  });
 });

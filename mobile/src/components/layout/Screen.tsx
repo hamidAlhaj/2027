@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 
 export function ScreenContainer({
@@ -33,16 +34,17 @@ export function ScreenHeader({
   right?: ReactNode;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
 
   return (
     <View style={styles.header}>
       <View style={styles.headerText}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>
-          {title}
+          {t(title)}
         </Text>
         {subtitle ? (
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {subtitle}
+            {t(subtitle)}
           </Text>
         ) : null}
       </View>

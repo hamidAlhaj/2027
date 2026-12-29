@@ -104,12 +104,64 @@ describe("GoalsService and DashboardService time accounting (integration)", () =
     expect(summary.overview.totalTasks).toBe(2);
   });
 
+  it("tracks manual goal time without tasks and updates progress on edit/delete", async () => {
+    // 400h target; 30 minutes logged = 0.125% progress and 399h 30m remaining.
+    const goal = await goalsService.create(userId, {
+      title: "400 hour goal",
+      targetMinutes: 400 * 60,
+    });
+
+    const manual = await timeEntriesService.create(userId, {
+      goalId: goal.id,
+      durationMinutes: 30,
+      activityDate: "2027-01-10",
+      note: "Direct manual work",
+    });
+
+    expect(manual.goalId).toBe(goal.id);
+    expect(manual.source).toBe("MANUAL");
+    expect(manual.durationMinutes).toBe(30);
+
+    let detail = await goalsService.findOne(userId, goal.id);
+    expect(detail.loggedMinutes).toBe(30);
+    expect(detail.remainingMinutes).toBe(399 * 60 + 30);
+    expect(detail.progressPercent).toBeCloseTo(0.125, 6);
+
+    // Completing a task never adds progress; only recorded time does.
+    const task = await tasksService.create(userId, {
+      title: "Unrelated completion",
+      goalId: goal.id,
+      status: "DONE",
+    });
+    expect(task.status).toBe("DONE");
+
+    await timeEntriesService.update(userId, manual.id, {
+      durationMinutes: 60,
+      activityDate: "2027-01-11",
+    });
+
+    detail = await goalsService.findOne(userId, goal.id);
+    expect(detail.loggedMinutes).toBe(60);
+    expect(detail.remainingMinutes).toBe(399 * 60);
+    expect(detail.progressPercent).toBeCloseTo(0.25, 6);
+
+    await timeEntriesService.remove(userId, manual.id);
+    detail = await goalsService.findOne(userId, goal.id);
+    expect(detail.loggedMinutes).toBe(0);
+    expect(detail.progressPercent).toBe(0);
+
+    const summary = await dashboardService.getSummary(userId);
+    expect(summary.timeTracking.loggedMinutes).toBe(0);
+    expect(summary.timeTracking.totalMinutes).toBe(0);
+  });
+
   it("reports no remaining target when a goal has no target", async () => {
     const goal = await goalsService.create(userId, { title: "No target goal" });
 
     expect(goal.targetMinutes).toBeNull();
     expect(goal.loggedMinutes).toBe(0);
     expect(goal.remainingMinutes).toBeNull();
+    expect(goal.progressPercent).toBeNull();
   });
 
   it("rejects target date before start date and supports clearing target minutes", async () => {

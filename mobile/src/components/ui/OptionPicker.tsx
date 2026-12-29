@@ -9,6 +9,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 
 export interface PickerOption {
@@ -24,7 +25,7 @@ export function OptionPicker({
   selectedValue,
   onSelect,
   onClose,
-  emptyLabel = "No options available",
+  emptyLabel,
 }: {
   visible: boolean;
   title: string;
@@ -35,6 +36,7 @@ export function OptionPicker({
   emptyLabel?: string;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
   return (
@@ -48,7 +50,7 @@ export function OptionPicker({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
-          accessibilityLabel="Close picker"
+          accessibilityLabel={t("Close")}
         />
         <View
           style={[
@@ -66,12 +68,12 @@ export function OptionPicker({
           />
           <View style={styles.header}>
             <Text style={[styles.title, { color: colors.textPrimary }]}>
-              {title}
+              {t(title)}
             </Text>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t("Close")}
               hitSlop={8}
             >
               <Ionicons name="close" size={22} color={colors.textSecondary} />
@@ -81,7 +83,7 @@ export function OptionPicker({
           <ScrollView contentContainerStyle={styles.list}>
             {options.length === 0 ? (
               <Text style={[styles.empty, { color: colors.textMuted }]}>
-                {emptyLabel}
+                {t(emptyLabel ?? "No options available")}
               </Text>
             ) : (
               options.map((option) => {
@@ -119,7 +121,7 @@ export function OptionPicker({
                           },
                         ]}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </Text>
                       {option.description ? (
                         <Text

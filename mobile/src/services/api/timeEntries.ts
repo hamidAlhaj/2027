@@ -1,12 +1,39 @@
 import { apiClient } from "./client";
 import type {
   CreateTimeEntryPayload,
+  DailyActivity,
   TimeEntry,
   UpdateTimeEntryPayload,
 } from "../../types/api";
 
-export async function getTimeEntries(): Promise<TimeEntry[]> {
-  const { data } = await apiClient.get<TimeEntry[]>("/time-entries");
+export interface TimeEntryFilters {
+  goalId?: string;
+  taskId?: string;
+  active?: boolean;
+}
+
+export async function getTimeEntries(
+  filters?: TimeEntryFilters,
+): Promise<TimeEntry[]> {
+  const params: Record<string, string> = {};
+
+  if (filters?.goalId) params.goalId = filters.goalId;
+  if (filters?.taskId) params.taskId = filters.taskId;
+  if (filters?.active) params.active = "true";
+
+  const { data } = await apiClient.get<TimeEntry[]>("/time-entries", {
+    params,
+  });
+  return data;
+}
+
+export async function getDailyActivity(
+  date: string,
+  tzOffsetMinutes = new Date().getTimezoneOffset(),
+): Promise<DailyActivity> {
+  const { data } = await apiClient.get<DailyActivity>("/time-entries/daily", {
+    params: { date, tzOffsetMinutes },
+  });
   return data;
 }
 

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
+import { useI18n } from "../../features/i18n/I18nContext";
 import { useAppTheme } from "../../theme/ThemeContext";
 
 interface TextFieldProps extends Omit<TextInputProps, "style"> {
@@ -29,6 +30,7 @@ export function TextField({
   ...props
 }: TextFieldProps) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const [showSecure, setShowSecure] = useState(false);
   const isSecure = Boolean(secureTextEntry);
 
@@ -36,7 +38,7 @@ export function TextField({
     <View style={styles.field}>
       {label ? (
         <Text style={[styles.label, { color: colors.textPrimary }]}>
-          {label}
+          {t(label)}
           {required ? <Text style={{ color: colors.crimson }}> *</Text> : null}
         </Text>
       ) : null}
@@ -70,7 +72,7 @@ export function TextField({
           <Pressable
             onPress={() => setShowSecure((current) => !current)}
             accessibilityRole="button"
-            accessibilityLabel={showSecure ? "Hide password" : "Show password"}
+            accessibilityLabel={showSecure ? t("Hide password") : t("Show password")}
             hitSlop={8}
             style={styles.eyeButton}
           >
@@ -83,9 +85,9 @@ export function TextField({
         ) : null}
       </View>
       {error ? (
-        <Text style={[styles.error, { color: colors.crimson }]}>{error}</Text>
+        <Text style={[styles.error, { color: colors.crimson }]}>{t(error)}</Text>
       ) : hint ? (
-        <Text style={[styles.hint, { color: colors.textMuted }]}>{hint}</Text>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>{t(hint)}</Text>
       ) : null}
     </View>
   );
