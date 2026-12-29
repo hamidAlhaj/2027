@@ -1,37 +1,49 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "../../components/ui/Button";
 import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
-import {
-  fromDateTimeLocalValue,
-  toDateTimeLocalFromDate,
-  toDateTimeLocalValue,
-} from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
 import { invalidateTimeEntryRelated } from "../../services/api/invalidation";
 import {
   createTimeEntry,
   updateTimeEntry,
 } from "../../services/api/timeEntries";
+import { useI18n } from "../i18n/I18nContext";
 import type { TimeEntry } from "../../types/api";
+
+export interface GoalOption {
+  id: string;
+  title: string;
+}
 
 export interface TaskOption {
   id: string;
   title: string;
+  goalId: string | null;
+}
+
+function localDateInput(value?: string | null): string {
+  const date = value ? new Date(value) : new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function TimeEntryFormDialog({
   open,
   onClose,
   entry,
+  goalOptions,
   taskOptions,
 }: {
   open: boolean;
   onClose: () => void;
   entry?: TimeEntry | null;
+  goalOptions: GoalOption[];
   taskOptions: TaskOption[];
 }) {
   if (!open) return null;
@@ -41,6 +53,7 @@ export function TimeEntryFormDialog({
       open={open}
       onClose={onClose}
       entry={entry}
+      goalOptions={goalOptions}
       taskOptions={taskOptions}
     />
   );
@@ -50,55 +63,59 @@ function TimeEntryFormDialogContent({
   open,
   onClose,
   entry,
+  goalOptions,
   taskOptions,
 }: {
   open: boolean;
   onClose: () => void;
   entry?: TimeEntry | null;
+  goalOptions: GoalOption[];
   taskOptions: TaskOption[];
 }) {
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
-  const now = new Date();
-  const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-
+  const initialMinutes = Math.max(1, entry?.durationMinutes ?? 30);
+  const [goalId, setGoalId] = useState(entry?.goalId ?? entry?.goal?.id ?? "");
   const [taskId, setTaskId] = useState(entry?.taskId ?? "");
-  const [startLocal, setStartLocal] = useState(
-    entry
-      ? toDateTimeLocalValue(entry.startAt)
-      : toDateTimeLocalFromDate(oneHourAgo),
-  );
-  const [endLocal, setEndLocal] = useState(
-    entry
-      ? toDateTimeLocalValue(entry.endAt)
-      : toDateTimeLocalFromDate(now),
+  const [hours, setHours] = useState(String(Math.floor(initialMinutes / 60)));
+  const [minutes, setMinutes] = useState(String(initialMinutes % 60));
+  const [activityDate, setActivityDate] = useState(
+    localDateInput(entry?.activityDate ?? entry?.startAt),
   );
   const [note, setNote] = useState(entry?.note ?? "");
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const editingActiveEntry = Boolean(entry && entry.endAt === null);
+  const availableTasks = useMemo(
+    () => taskOptions.filter((task) => task.goalId === goalId),
+    [goalId, taskOptions],
+  );
 
   const mutation = useMutation({
     mutationFn: (payload: {
-      startAt: string;
-      endAt?: string | null;
+      goalId: string;
       taskId: string | null;
+      durationMinutes: number;
+      activityDate: string;
       note: string | null;
-    }) =>
-      entry
-        ? updateTimeEntry(entry.id, payload)
-        : createTimeEntry({
-            startAt: payload.startAt,
-            endAt: payload.endAt ?? undefined,
-            taskId: payload.taskId,
-            note: payload.note,
-          }),
+    }) => {
+      const data = {
+        goalId: payload.goalId,
+        taskId: payload.taskId,
+        durationMinutes: payload.durationMinutes,
+        activityDate: payload.activityDate,
+        note: payload.note,
+      };
+      return entry
+        ? updateTimeEntry(entry.id, data)
+        : createTimeEntry({ ...data, source: "MANUAL" });
+    },
     onSuccess: async () => {
       await invalidateTimeEntryRelated(queryClient);
-      notify(entry ? "Time entry updated." : "Manual time entry added.");
+      notify(t(entry ? "Time entry updated." : "Manual time entry added."));
       onClose();
     },
     onError: (error) => setFormError(getApiErrorMessage(error)),
@@ -109,43 +126,57 @@ function TimeEntryFormDialogContent({
     setFormError(null);
 
     const errors: Record<string, string> = {};
-    const startIso = fromDateTimeLocalValue(startLocal);
-    const startDate = startIso ? new Date(startIso) : null;
-    const endIso = fromDateTimeLocalValue(endLocal);
-    const endDate = endIso ? new Date(endIso) : null;
+    const hoursText = hours.trim();
+    const minutesText = minutes.trim();
 
-    if (!startLocal || !startIso || !startDate) {
-      errors.startAt = "Start date and time are required.";
+    if (!goalId) errors.goalId = t("Goal is required.");
+    if (!/^\\d+$/.test(hoursText)) {
+      errors.hours = t("Hours must be a whole number between 0 and 24.");
+    }
+    if (!/^\\d+$/.test(minutesText)) {
+      errors.minutes = t("Minutes must be a whole number between 0 and 59.");
     }
 
-    const allowEmptyEnd = editingActiveEntry;
-    if (!endLocal && !allowEmptyEnd) {
-      errors.endAt = "End date and time are required.";
+    const hoursValue = Number(hoursText);
+    const minutesValue = Number(minutesText);
+
+    if (Number.isInteger(hoursValue) && (hoursValue < 0 || hoursValue > 24)) {
+      errors.hours = t("Hours must be a whole number between 0 and 24.");
+    }
+    if (
+      Number.isInteger(minutesValue) &&
+      (minutesValue < 0 || minutesValue > 59)
+    ) {
+      errors.minutes = t("Minutes must be a whole number between 0 and 59.");
     }
 
-    if (endLocal && (!endIso || !endDate)) {
-      errors.endAt = "Enter a valid end date and time.";
+    const totalMinutes = hoursValue * 60 + minutesValue;
+    if (
+      !errors.hours &&
+      !errors.minutes &&
+      (!Number.isInteger(totalMinutes) ||
+        totalMinutes < 1 ||
+        totalMinutes > 1440)
+    ) {
+      errors.minutes = t("Duration must be between 1 minute and 24 hours.");
     }
 
-    if (startDate && endDate && endDate.getTime() <= startDate.getTime()) {
-      errors.endAt = "End time must be after start time.";
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(activityDate)) {
+      errors.activityDate = t("Use the format YYYY-MM-DD.");
     }
-
     if (note.length > 5000) {
-      errors.note = "Note must be 5000 characters or fewer.";
+      errors.note = t("Description must be 5000 characters or fewer.");
     }
 
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
-    setFieldErrors({});
     mutation.mutate({
-      startAt: startIso!,
-      endAt: endIso ?? null,
+      goalId,
       taskId: taskId || null,
-      note: note.trim() ? note.trim() : null,
+      durationMinutes: totalMinutes,
+      activityDate,
+      note: note.trim() || null,
     });
   };
 
@@ -155,12 +186,8 @@ function TimeEntryFormDialogContent({
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title={entry ? "Edit time entry" : "Add manual time entry"}
-      description={
-        entry
-          ? "Update the task, start or end time and note. Duration is recalculated from the timestamps."
-          : "Record work you already completed. Duration is calculated from the start and end timestamps."
-      }
+      title={t(entry ? "Edit time entry" : "Add manual time entry")}
+      description={t("Duration is saved immediately as actual tracked time.")}
       footer={
         <>
           <Button
@@ -168,23 +195,43 @@ function TimeEntryFormDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
-            {entry ? "Save changes" : "Add entry"}
+            {t(entry ? "Save changes" : "Save time")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
-        <FormField label="Task" htmlFor={`${formId}-task`}>
+        <FormField label={t("Goal")} htmlFor={`${formId}-goal`} required error={fieldErrors.goalId}>
+          <Select
+            id={`${formId}-goal`}
+            value={goalId}
+            onChange={(event) => {
+              setGoalId(event.target.value);
+              setTaskId("");
+            }}
+            required
+          >
+            <option value="">{t("Select goal")}</option>
+            {goalOptions.map((goal) => (
+              <option key={goal.id} value={goal.id}>
+                {goal.title}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+
+        <FormField label={t("Task (optional)")} htmlFor={`${formId}-task`}>
           <Select
             id={`${formId}-task`}
             value={taskId}
+            disabled={!goalId}
             onChange={(event) => setTaskId(event.target.value)}
           >
-            <option value="">No task (unassigned)</option>
-            {taskOptions.map((task) => (
+            <option value="">{t("No task (unassigned)")}</option>
+            {availableTasks.map((task) => (
               <option key={task.id} value={task.id}>
                 {task.title}
               </option>
@@ -193,44 +240,48 @@ function TimeEntryFormDialogContent({
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label="Start"
-            htmlFor={`${formId}-start`}
-            required
-            error={fieldErrors.startAt}
-          >
+          <FormField label={t("Hours")} htmlFor={`${formId}-hours`} error={fieldErrors.hours}>
             <Input
-              id={`${formId}-start`}
-              type="datetime-local"
-              value={startLocal}
-              step={60}
-              onChange={(event) => setStartLocal(event.target.value)}
+              id={`${formId}-hours`}
+              type="number"
+              min={0}
+              max={24}
+              step={1}
+              inputMode="numeric"
+              value={hours}
+              onChange={(event) => setHours(event.target.value)}
             />
           </FormField>
-
-          <FormField
-            label="End"
-            htmlFor={`${formId}-end`}
-            required={!editingActiveEntry}
-            hint={
-              editingActiveEntry
-                ? "Leave blank to keep this timer running, or set an end time to stop it."
-                : "Must be after the start time."
-            }
-            error={fieldErrors.endAt}
-          >
+          <FormField label={t("Minutes")} htmlFor={`${formId}-minutes`} error={fieldErrors.minutes}>
             <Input
-              id={`${formId}-end`}
-              type="datetime-local"
-              value={endLocal}
-              step={60}
-              onChange={(event) => setEndLocal(event.target.value)}
+              id={`${formId}-minutes`}
+              type="number"
+              min={0}
+              max={59}
+              step={1}
+              inputMode="numeric"
+              value={minutes}
+              onChange={(event) => setMinutes(event.target.value)}
             />
           </FormField>
         </div>
 
         <FormField
-          label="Note"
+          label={t("Activity date")}
+          htmlFor={`${formId}-activity-date`}
+          required
+          error={fieldErrors.activityDate}
+        >
+          <Input
+            id={`${formId}-activity-date`}
+            type="date"
+            value={activityDate}
+            onChange={(event) => setActivityDate(event.target.value)}
+          />
+        </FormField>
+
+        <FormField
+          label={t("Description (optional)")}
           htmlFor={`${formId}-note`}
           error={fieldErrors.note}
         >
@@ -239,7 +290,7 @@ function TimeEntryFormDialogContent({
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={3}
-            placeholder="Optional note about what you worked on"
+            placeholder={t("Optional note about what you worked on")}
           />
         </FormField>
 
