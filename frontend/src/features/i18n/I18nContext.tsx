@@ -264,6 +264,21 @@ const AR: Record<string, string> = {
   "Milestone due date updated.": "تم تحديث تاريخ المرحلة.",
   "Select or click a time slot to add a schedule. Drag schedules, task due dates or milestones to reschedule; drag a schedule’s edge to resize it. Times use your local timezone; all-day due dates are date-only and never shift a day.": "اختر فترة زمنية أو اضغط عليها لإضافة موعد. اسحب المواعيد أو تواريخ استحقاق المهام أو المراحل لإعادة جدولتها، واسحب حافة الموعد لتغيير مدته. تستخدم الأوقات منطقتك الزمنية، أما تواريخ اليوم الكامل فلا تتغير باختلاف المنطقة الزمنية."
 
+  "To do": "للتنفيذ",
+  "In progress": "قيد التنفيذ",
+  Done: "منجز",
+  "Not started": "لم يبدأ",
+  "On hold": "معلّق",
+  "Task completion rate": "نسبة إنجاز المهام",
+  total: "الإجمالي",
+  "Live summary of your productivity plan.": "ملخص مباشر لخطة إنتاجيتك.",
+  "Refreshing...": "جارٍ التحديث...",
+  Refresh: "تحديث",
+  "No goals, tasks, milestones or time entries yet. Start by creating a goal or a task, and this dashboard will show your real progress.": "لا توجد أهداف أو مهام أو مراحل أو سجلات وقت بعد. ابدأ بإنشاء هدف أو مهمة وستعرض لوحة التحكم تقدمك الفعلي.",
+  "No timer is currently running.": "لا يوجد مؤقت يعمل حالياً.",
+  "No time has been tracked yet.": "لم يتم تسجيل أي وقت بعد.",
+  "Unassigned time entry": "سجل وقت غير مرتبط"
+
 };
  
 interface I18nContextValue {
