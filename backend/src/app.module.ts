@@ -11,7 +11,7 @@ import { SchedulesModule } from "./schedules/schedules.module";
 import { CalendarModule } from "./calendar/calendar.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { SettingsModule } from "./settings/settings.module";
-
+import { RecurringTasksModule } from "./recurring-tasks/recurring-tasks.module";
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -24,6 +24,7 @@ import { SettingsModule } from "./settings/settings.module";
     CalendarModule,
     DashboardModule,
     SettingsModule,
+    RecurringTasksModule,
   ],
   controllers: [HealthController],
 })
