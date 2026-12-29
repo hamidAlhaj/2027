@@ -624,6 +624,18 @@ const AR: Record<string, string> = {
   "Interval": "الفاصل الزمني",
   "Optional": "اختياري",
   "Close": "إغلاق",
+  "Time entry deleted.": "تم حذف سجل الوقت.",
+  "From date must be on or before To date.": "يجب أن يكون تاريخ البداية قبل تاريخ النهاية أو مطابقاً له.",
+  "Start a live timer or record manual work. Actual tracked time feeds the dashboard and goal totals; scheduled calendar blocks are never counted here.": "شغّل مؤقتاً مباشراً أو سجّل وقت العمل يدوياً. يُستخدم الوقت الفعلي في لوحة التحكم وإجماليات الأهداف، ولا تُحتسب فترات التقويم المخططة.",
+  "Only one timer can run at a time. Elapsed time is calculated from the saved start time and updates live.": "يمكن تشغيل مؤقت واحد فقط في كل مرة. يُحسب الوقت المنقضي من وقت البدء المحفوظ ويتحدث مباشرة.",
+  "Time totals": "إجماليات الوقت",
+  "History filters": "عوامل تصفية السجل",
+  "Filter history by task": "تصفية السجل حسب المهمة",
+  "Try choosing another task or clearing the date filters.": "جرّب اختيار مهمة أخرى أو مسح عوامل تصفية التاريخ.",
+  "Tasks linked directly to this goal or through its milestones.": "المهام المرتبطة بهذا الهدف مباشرة أو عبر مراحله.",
+  "Delete goal": "حذف الهدف",
+  "logged": "منجز",
+  "remaining": "متبقٍ",
 };
  
 interface I18nContextValue {
