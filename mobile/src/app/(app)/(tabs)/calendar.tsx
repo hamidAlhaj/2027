@@ -398,7 +398,7 @@ export default function CalendarScreen() {
           </View>
 
           <View style={styles.weekdayRow}>
-            {(language === "ar" ? ["اثن", "ثلا", "أرب", "خمي", "جمع", "سبت", "أحد"] : WEEKDAY_LABELS).map((label) => (
+            {(language === "ar" ? ARABIC_WEEKDAYS_SHORT.slice(1).concat(ARABIC_WEEKDAYS_SHORT[0]) : WEEKDAY_LABELS).map((label) => (
               <Text
                 key={label}
                 style={[styles.weekdayLabel, { color: colors.textMuted }]}
@@ -547,7 +547,7 @@ export default function CalendarScreen() {
             ]}
           >
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-              Add schedule
+              {t("Add schedule")}
             </Text>
             <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
               {formatCalendarDate(selectedDate, language, true)}
