@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer } from "../../components/layout/Screen";
+import { useI18n } from "../../features/i18n/I18nContext";
 import { StackHeader } from "../../components/layout/StackHeader";
 import { Button } from "../../components/ui/Button";
 import { OptionPicker } from "../../components/ui/OptionPicker";
@@ -49,6 +50,7 @@ type PickerKind = "status" | "priority" | "goal" | "milestone" | "parent";
 export default function TaskFormScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{
     id?: string;
@@ -166,18 +168,18 @@ export default function TaskFormScreen() {
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 200) {
-      errors.title = "Title must be 200 characters or fewer.";
+      errors.title = t("Title must be 200 characters or fewer.");
     }
 
     if (description.trim().length > 5000) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     const trimmedDue = dueDate.trim();
     if (trimmedDue && !isValidDateInputValue(trimmedDue)) {
-      errors.dueDate = "Use the format YYYY-MM-DD.";
+      errors.dueDate = t("Use the format YYYY-MM-DD.");
     }
 
     let parsedEstimate: number | null = null;
@@ -185,7 +187,7 @@ export default function TaskFormScreen() {
       const value = Number(estimatedMinutes);
       if (!Number.isInteger(value) || value < 0 || value > 100_000) {
         errors.estimatedMinutes =
-          "Estimate must be a whole number of minutes (0 or more).";
+          t("Estimate must be a whole number of minutes (0 or more).");
       } else {
         parsedEstimate = value;
       }
@@ -196,7 +198,7 @@ export default function TaskFormScreen() {
         (milestone) => milestone.id === milestoneId,
       );
       if (!found) {
-        errors.milestone = "Select a milestone belonging to the chosen goal.";
+        errors.milestone = t("Select a milestone belonging to the chosen goal.");
       }
     }
 
@@ -317,11 +319,11 @@ export default function TaskFormScreen() {
 
   const formTitle = taskId
     ? editingSubtask
-      ? "Edit subtask"
-      : "Edit task"
+      ? t("Edit subtask")
+      : t("Edit task")
     : isSubtaskCreate
-      ? "New subtask"
-      : "New task";
+      ? t("New subtask")
+      : t("New task");
 
   return (
     <ScreenContainer>
@@ -329,14 +331,14 @@ export default function TaskFormScreen() {
         title={formTitle}
         subtitle={
           isSubtaskCreate && parentTaskQuery.data
-            ? `Under "${parentTaskQuery.data.title}"`
-            : "Set details, schedule and estimate"
+            ? `${t("Under")} "${parentTaskQuery.data.title}"`
+            : t("Set details, schedule and estimate")
         }
       />
 
       {editing && taskQuery.isPending ? (
         <View style={styles.center}>
-          <Text style={{ color: colors.textSecondary }}>Loading task...</Text>
+          <Text style={{ color: colors.textSecondary }}>{t("Loading task...")}</Text>
         </View>
       ) : editing && taskQuery.isError ? (
         <View style={styles.stateWrapper}>
@@ -371,7 +373,7 @@ export default function TaskFormScreen() {
                 <Text
                   style={[styles.contextText, { color: colors.textPrimary }]}
                 >
-                  This task will be created as a subtask
+                  {t("This task will be created as a subtask")}
                   {parentTaskQuery.data
                     ? ` of "${parentTaskQuery.data.title}"`
                     : ""}
@@ -381,10 +383,10 @@ export default function TaskFormScreen() {
             ) : null}
 
             <TextField
-              label="Title"
+              label={t("Title")}
               value={title}
               onChangeText={setTitle}
-              placeholder="e.g. Draft project outline"
+              placeholder={t("e.g. Draft project outline")}
               maxLength={200}
               error={fieldErrors.title}
               editable={!mutation.isPending}
@@ -392,10 +394,10 @@ export default function TaskFormScreen() {
             />
 
             <TextField
-              label="Description"
+              label={t("Description")}
               value={description}
               onChangeText={setDescription}
-              placeholder="Optional details or next steps"
+              placeholder={t("Optional details or next steps")}
               multiline
               error={fieldErrors.description}
               editable={!mutation.isPending}
@@ -407,7 +409,7 @@ export default function TaskFormScreen() {
                   Status
                 </Text>
                 <Button
-                  label={statusLabel}
+                  label={t(statusLabel)}
                   variant="secondary"
                   onPress={() => setActivePicker("status")}
                   disabled={mutation.isPending}
@@ -425,7 +427,7 @@ export default function TaskFormScreen() {
                   Priority
                 </Text>
                 <Button
-                  label={priorityLabel}
+                  label={t(priorityLabel)}
                   variant="secondary"
                   onPress={() => setActivePicker("priority")}
                   disabled={mutation.isPending}
@@ -443,10 +445,10 @@ export default function TaskFormScreen() {
             <View style={styles.row}>
               <View style={styles.rowItem}>
                 <TextField
-                  label="Due date"
+                  label={t("Due date")}
                   value={dueDate}
                   onChangeText={setDueDate}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={t("Use the format YYYY-MM-DD.")}
                   autoCapitalize="none"
                   error={fieldErrors.dueDate}
                   editable={!mutation.isPending}
@@ -454,10 +456,10 @@ export default function TaskFormScreen() {
               </View>
               <View style={styles.rowItem}>
                 <TextField
-                  label="Estimate (min)"
+                  label={t("Estimate (min)")}
                   value={estimatedMinutes}
                   onChangeText={setEstimatedMinutes}
-                  placeholder="e.g. 60"
+                  placeholder={t("e.g. 60")}
                   keyboardType="number-pad"
                   error={fieldErrors.estimatedMinutes}
                   editable={!mutation.isPending}
@@ -478,8 +480,8 @@ export default function TaskFormScreen() {
                       selectedGoal
                         ? selectedGoal.title
                         : goalId
-                          ? "Loading goal..."
-                          : "No goal"
+                          ? t("Loading goal...")
+                          : t("No goal")
                     }
                     variant="secondary"
                     onPress={() => setActivePicker("goal")}
@@ -505,8 +507,8 @@ export default function TaskFormScreen() {
                       selectedMilestone
                         ? selectedMilestone.title
                         : selectedGoalQuery.isPending && goalId
-                          ? "Loading milestones..."
-                          : "No milestone"
+                          ? t("Loading milestones...")
+                          : t("No milestone")
                     }
                     variant="secondary"
                     onPress={() => setActivePicker("milestone")}
@@ -527,7 +529,7 @@ export default function TaskFormScreen() {
                     </Text>
                   ) : !goalId ? (
                     <Text style={[styles.hint, { color: colors.textMuted }]}>
-                      Select a goal first to choose a milestone.
+                      {t("Select a goal first to choose a milestone.")}
                     </Text>
                   ) : null}
                 </View>
@@ -546,8 +548,8 @@ export default function TaskFormScreen() {
                     selectedParent
                       ? selectedParent.title
                       : parentId
-                        ? "Loading task..."
-                        : "None (top-level task)"
+                        ? t("Loading task...")
+                        : t("None (top-level task)")
                   }
                   variant="secondary"
                   onPress={() => setActivePicker("parent")}
@@ -561,8 +563,7 @@ export default function TaskFormScreen() {
                   }
                 />
                 <Text style={[styles.hint, { color: colors.textMuted }]}>
-                  Leave as top-level, or choose a parent to make this a
-                  subtask.
+                  {t("Leave as top-level task, or choose a parent to make this a subtask.")}
                 </Text>
               </View>
             ) : null}
@@ -592,12 +593,12 @@ export default function TaskFormScreen() {
             <Button
               label={
                 mutation.isPending
-                  ? "Saving..."
+                  ? t("Saving...")
                   : taskId
-                    ? "Save changes"
+                    ? t("Save changes")
                     : isSubtaskCreate
-                      ? "Add subtask"
-                      : "Create task"
+                      ? t("Add subtask")
+                      : t("Create task")
               }
               onPress={handleSubmit}
               loading={mutation.isPending}
@@ -618,7 +619,7 @@ export default function TaskFormScreen() {
         emptyLabel={
           "emptyLabel" in pickerConfig
             ? pickerConfig.emptyLabel
-            : "No options available"
+            : t("No options available")
         }
       />
     </ScreenContainer>
