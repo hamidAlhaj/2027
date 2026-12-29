@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
@@ -15,11 +16,29 @@ export class TimeEntriesService {
   private calculateDuration(startAt: Date, endAt: Date): number {
     const difference = endAt.getTime() - startAt.getTime();
 
-    if (difference <= 0) {
+    if (
+      Number.isNaN(startAt.getTime()) ||
+      Number.isNaN(endAt.getTime()) ||
+      difference <= 0
+    ) {
       throw new BadRequestException("endAt must be after startAt");
     }
 
-    return Math.floor(difference / 60000);
+    // Completed entries must have a positive duration; round partial minutes up.
+    return Math.max(1, Math.ceil(difference / 60000));
+  }
+
+  private isActiveTimerConflict(error: unknown): boolean {
+    return (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    );
+  }
+
+  private activeTimerConflictError() {
+    return new BadRequestException(
+      "Another time entry is already running. Stop it first.",
+    );
   }
 
   private async validateTask(taskId?: string | null) {
@@ -52,30 +71,38 @@ export class TimeEntriesService {
       });
 
       if (activeEntry) {
-        throw new BadRequestException(
-          "Another time entry is already running. Stop it first.",
-        );
+        throw this.activeTimerConflictError();
       }
     }
 
-    return this.prisma.timeEntry.create({
-      data: {
-        startAt,
-        endAt,
-        durationMinutes: endAt ? this.calculateDuration(startAt, endAt) : null,
-        taskId: dto.taskId || null,
-        note: dto.note,
-      },
-      include: {
-        task: {
-          select: {
-            id: true,
-            title: true,
-            status: true,
+    try {
+      return await this.prisma.timeEntry.create({
+        data: {
+          startAt,
+          endAt,
+          durationMinutes: endAt
+            ? this.calculateDuration(startAt, endAt)
+            : null,
+          taskId: dto.taskId || null,
+          note: dto.note,
+        },
+        include: {
+          task: {
+            select: {
+              id: true,
+              title: true,
+              status: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      if (!endAt && this.isActiveTimerConflict(error)) {
+        throw this.activeTimerConflictError();
+      }
+
+      throw error;
+    }
   }
 
   async findAll(filters: {
@@ -199,28 +226,38 @@ export class TimeEntriesService {
       });
 
       if (activeEntry) {
-        throw new BadRequestException("Another time entry is already running");
+        throw this.activeTimerConflictError();
       }
     }
 
-    return this.prisma.timeEntry.update({
-      where: { id },
-      data: {
-        ...(dto.startAt !== undefined && { startAt }),
-        ...(dto.endAt !== undefined && { endAt }),
-        ...(dto.taskId !== undefined && { taskId }),
-        ...(dto.note !== undefined && { note: dto.note }),
-        durationMinutes: endAt ? this.calculateDuration(startAt, endAt) : null,
-      },
-      include: {
-        task: {
-          select: {
-            id: true,
-            title: true,
+    try {
+      return await this.prisma.timeEntry.update({
+        where: { id },
+        data: {
+          ...(dto.startAt !== undefined && { startAt }),
+          ...(dto.endAt !== undefined && { endAt }),
+          ...(dto.taskId !== undefined && { taskId }),
+          ...(dto.note !== undefined && { note: dto.note }),
+          durationMinutes: endAt
+            ? this.calculateDuration(startAt, endAt)
+            : null,
+        },
+        include: {
+          task: {
+            select: {
+              id: true,
+              title: true,
+            },
           },
         },
-      },
-    });
+      });
+    } catch (error) {
+      if (endAt === null && this.isActiveTimerConflict(error)) {
+        throw this.activeTimerConflictError();
+      }
+
+      throw error;
+    }
   }
 
   async remove(id: string) {

@@ -4,11 +4,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { RecurrenceFrequency, TaskPriority } from "@prisma/client";
+import { TaskPriority } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateRecurringTaskDto } from "./dto/create-recurring-task.dto";
 import { UpdateRecurringTaskDto } from "./dto/update-recurring-task.dto";
+import { generateOccurrenceDates } from "./recurrence";
 
 @Injectable()
 export class RecurringTasksService {
@@ -187,7 +188,12 @@ export class RecurringTasksService {
       : rangeEnd;
 
     if (start > end) {
-      return { created: 0, message: "No dates in the requested range" };
+      return {
+        created: 0,
+        requested: 0,
+        skipped: 0,
+        message: "No dates in the requested range",
+      };
     }
 
     const days = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
@@ -198,77 +204,25 @@ export class RecurringTasksService {
       );
     }
 
-    const startUtc = Date.UTC(
-      templateStart.getUTCFullYear(),
-      templateStart.getUTCMonth(),
-      templateStart.getUTCDate(),
+    const occurrences = generateOccurrenceDates(
+      {
+        frequency: template.frequency,
+        interval: template.interval,
+        weekdays: template.weekdays,
+        startDate: template.startDate,
+        endDate: template.endDate,
+      },
+      rangeStart,
+      rangeEnd,
     );
 
-    const startWeek = Math.floor(startUtc / 86400000 / 7);
-
-    const weekdays =
-      template.weekdays.length > 0
-        ? template.weekdays
-        : [templateStart.getUTCDay()];
-
-    const occurrences: Date[] = [];
-
-    for (let i = 0; i < days; i++) {
-      const date = new Date(start);
-      date.setUTCDate(date.getUTCDate() + i);
-
-      const dayUtc = Date.UTC(
-        date.getUTCFullYear(),
-        date.getUTCMonth(),
-        date.getUTCDate(),
-      );
-
-      const dayNumber = Math.floor(dayUtc / 86400000);
-      const dayDifference = dayNumber - Math.floor(startUtc / 86400000);
-
-      let matches = false;
-
-      if (template.frequency === RecurrenceFrequency.DAILY) {
-        matches = dayDifference % template.interval === 0;
-      }
-
-      if (template.frequency === RecurrenceFrequency.WEEKLY) {
-        const weekNumber = Math.floor(dayNumber / 7);
-        const weekDifference = weekNumber - startWeek;
-
-        matches =
-          weekDifference >= 0 &&
-          weekDifference % template.interval === 0 &&
-          weekdays.includes(date.getUTCDay());
-      }
-
-      if (template.frequency === RecurrenceFrequency.MONTHLY) {
-        const monthDifference =
-          (date.getUTCFullYear() - templateStart.getUTCFullYear()) * 12 +
-          date.getUTCMonth() -
-          templateStart.getUTCMonth();
-
-        matches =
-          monthDifference >= 0 &&
-          monthDifference % template.interval === 0 &&
-          date.getUTCDate() === templateStart.getUTCDate();
-      }
-
-      if (matches) {
-        occurrences.push(
-          new Date(
-            Date.UTC(
-              date.getUTCFullYear(),
-              date.getUTCMonth(),
-              date.getUTCDate(),
-            ),
-          ),
-        );
-      }
-    }
-
     if (occurrences.length === 0) {
-      return { created: 0, message: "No matching occurrences found" };
+      return {
+        created: 0,
+        requested: 0,
+        skipped: 0,
+        message: "No matching occurrences found",
+      };
     }
 
     const result = await this.prisma.task.createMany({
@@ -287,6 +241,7 @@ export class RecurringTasksService {
     return {
       created: result.count,
       requested: occurrences.length,
+      skipped: occurrences.length - result.count,
     };
   }
 }

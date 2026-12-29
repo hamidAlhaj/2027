@@ -1,14 +1,32 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
 @Injectable()
 export class CalendarService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getEvents(from?: string, to?: string) {
-    const start = from ? new Date(from) : new Date("2027-01-01T00:00:00.000Z");
+  private parseRangeBoundary(value: string, endOfDay: boolean): Date {
+    if (!DATE_ONLY_PATTERN.test(value)) {
+      return new Date(value);
+    }
 
-    const end = to ? new Date(to) : new Date("2027-12-31T23:59:59.999Z");
+    const [year, month, day] = value.split("-").map(Number);
+
+    return endOfDay
+      ? new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999))
+      : new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+  }
+
+  async getEvents(from?: string, to?: string) {
+    const start = from
+      ? this.parseRangeBoundary(from, false)
+      : new Date("2027-01-01T00:00:00.000Z");
+
+    const end = to
+      ? this.parseRangeBoundary(to, true)
+      : new Date("2027-12-31T23:59:59.999Z");
 
     if (
       Number.isNaN(start.getTime()) ||
@@ -65,33 +83,38 @@ export class CalendarService {
       ...schedules.map((item) => ({
         id: `schedule-${item.id}`,
         title: item.title,
-        start: item.startAt,
-        end: item.endAt,
+        start: item.startAt.toISOString(),
+        end: item.endAt.toISOString(),
         allDay: false,
         type: "schedule",
         status: item.status,
         taskId: item.taskId,
       })),
 
-      ...tasks.map((item) => ({
-        id: `task-${item.id}`,
-        title: item.title,
-        start: item.dueDate,
-        allDay: true,
-        type: "task",
-        status: item.status,
-        priority: item.priority,
-      })),
+      ...tasks
+        .filter((item) => item.dueDate !== null)
+        .map((item) => ({
+          id: `task-${item.id}`,
+          title: item.title,
+          // Date-only serialization prevents timezone shifts for all-day events.
+          start: item.dueDate!.toISOString().slice(0, 10),
+          allDay: true,
+          type: "task",
+          status: item.status,
+          priority: item.priority,
+        })),
 
-      ...milestones.map((item) => ({
-        id: `milestone-${item.id}`,
-        title: item.title,
-        start: item.dueDate,
-        allDay: true,
-        type: "milestone",
-        isCompleted: item.isCompleted,
-        goalId: item.goalId,
-      })),
+      ...milestones
+        .filter((item) => item.dueDate !== null)
+        .map((item) => ({
+          id: `milestone-${item.id}`,
+          title: item.title,
+          start: item.dueDate!.toISOString().slice(0, 10),
+          allDay: true,
+          type: "milestone",
+          isCompleted: item.isCompleted,
+          goalId: item.goalId,
+        })),
     ];
 
     return events.sort((a, b) => {

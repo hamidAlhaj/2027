@@ -1,9 +1,11 @@
 import {
   IsDateString,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   MaxLength,
+  Min,
   MinLength,
 } from "class-validator";
 
@@ -30,4 +32,9 @@ export class CreateGoalDto {
   @IsOptional()
   @IsDateString()
   targetDate?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  targetMinutes?: number | null;
 }

@@ -3,11 +3,18 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma, TaskStatus } from "@prisma/client";
+
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTaskDto } from "./dto/create-task.dto";
 import { UpdateTaskDto } from "./dto/update-task.dto";
 import { ReorderTasksDto } from "./dto/reorder-tasks.dto";
-import { TaskStatus } from "@prisma/client";
+
+const TASK_SUMMARY_INCLUDE = {
+  goal: { select: { id: true, title: true } },
+  milestone: { select: { id: true, title: true } },
+  _count: { select: { subtasks: true, timeEntries: true } },
+} as const;
 
 @Injectable()
 export class TasksService {
@@ -18,7 +25,9 @@ export class TasksService {
     milestoneId?: string | null,
     parentId?: string | null,
     currentTaskId?: string,
-  ) {
+  ): Promise<string | null> {
+    let effectiveGoalId = goalId ?? null;
+
     if (goalId) {
       const goal = await this.prisma.goal.findUnique({
         where: { id: goalId },
@@ -40,10 +49,14 @@ export class TasksService {
         throw new NotFoundException("Milestone not found");
       }
 
-      if (goalId && milestone.goalId !== goalId) {
+      if (effectiveGoalId && milestone.goalId !== effectiveGoalId) {
         throw new BadRequestException(
           "Milestone does not belong to the specified goal",
         );
+      }
+
+      if (!effectiveGoalId) {
+        effectiveGoalId = milestone.goalId;
       }
     }
 
@@ -52,25 +65,84 @@ export class TasksService {
         throw new BadRequestException("A task cannot be its own parent");
       }
 
-      const parent = await this.prisma.task.findUnique({
-        where: { id: parentId },
-        select: { id: true },
-      });
+      let parent: { id: string; parentId: string | null } | null =
+        await this.prisma.task.findUnique({
+          where: { id: parentId },
+          select: { id: true, parentId: true },
+        });
 
       if (!parent) {
         throw new NotFoundException("Parent task not found");
       }
+
+      if (currentTaskId) {
+        const visited = new Set<string>();
+
+        while (parent) {
+          if (parent.id === currentTaskId) {
+            throw new BadRequestException(
+              "A task cannot be moved under its own descendant",
+            );
+          }
+
+          if (visited.has(parent.id)) {
+            throw new BadRequestException("Parent hierarchy contains a cycle");
+          }
+
+          visited.add(parent.id);
+
+          if (!parent.parentId) {
+            break;
+          }
+
+          parent = await this.prisma.task.findUnique({
+            where: { id: parent.parentId },
+            select: { id: true, parentId: true },
+          });
+        }
+      }
     }
+
+    return effectiveGoalId;
+  }
+
+  private async normalizeOrder(
+    tx: Prisma.TransactionClient,
+    status: TaskStatus,
+    parentId: string | null,
+  ) {
+    const tasks = await tx.task.findMany({
+      where: { status, parentId },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+
+    await Promise.all(
+      tasks.map((task, index) =>
+        tx.task.update({
+          where: { id: task.id },
+          data: { sortOrder: index },
+        }),
+      ),
+    );
   }
 
   async create(dto: CreateTaskDto) {
-    await this.validateRelations(dto.goalId, dto.milestoneId, dto.parentId);
+    const effectiveGoalId = await this.validateRelations(
+      dto.goalId,
+      dto.milestoneId,
+      dto.parentId,
+    );
+
+    const status = dto.status ?? TaskStatus.TODO;
 
     let sortOrder = dto.sortOrder;
 
     if (sortOrder === undefined) {
       const result = await this.prisma.task.aggregate({
-        where: { status: dto.status ?? TaskStatus.TODO },
+        where: dto.parentId
+          ? { parentId: dto.parentId }
+          : { status, parentId: null },
         _max: { sortOrder: true },
       });
 
@@ -81,23 +153,19 @@ export class TasksService {
       data: {
         title: dto.title,
         description: dto.description,
-        status: dto.status ?? TaskStatus.TODO,
+        status,
         priority: dto.priority,
         dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
         estimatedMinutes: dto.estimatedMinutes,
-        goalId: dto.goalId,
+        goalId: effectiveGoalId,
         milestoneId: dto.milestoneId,
         parentId: dto.parentId,
         sortOrder,
+        ...(status === TaskStatus.DONE && { completedAt: new Date() }),
       },
       include: {
+        ...TASK_SUMMARY_INCLUDE,
         subtasks: true,
-        _count: {
-          select: {
-            subtasks: true,
-            timeEntries: true,
-          },
-        },
       },
     });
   }
@@ -118,14 +186,10 @@ export class TasksService {
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       include: {
+        ...TASK_SUMMARY_INCLUDE,
         subtasks: {
           orderBy: { sortOrder: "asc" },
-        },
-        _count: {
-          select: {
-            subtasks: true,
-            timeEntries: true,
-          },
+          include: TASK_SUMMARY_INCLUDE,
         },
       },
     });
@@ -164,52 +228,93 @@ export class TasksService {
       throw new NotFoundException("Task not found");
     }
 
-    const goalId = dto.goalId !== undefined ? dto.goalId : existing.goalId;
+    const goalIdInput =
+      dto.goalId !== undefined ? dto.goalId : existing.goalId;
 
-    const milestoneId =
+    const milestoneIdInput =
       dto.milestoneId !== undefined ? dto.milestoneId : existing.milestoneId;
 
-    const parentId =
+    const parentIdInput =
       dto.parentId !== undefined ? dto.parentId : existing.parentId;
 
-    await this.validateRelations(goalId, milestoneId, parentId, id);
+    const effectiveGoalId = await this.validateRelations(
+      goalIdInput,
+      milestoneIdInput,
+      parentIdInput,
+      id,
+    );
 
     const statusChanged =
       dto.status !== undefined && dto.status !== existing.status;
+    const targetStatus = dto.status ?? existing.status;
+    const isTopLevel = existing.parentId === null;
 
-    return this.prisma.task.update({
-      where: { id },
-      data: {
-        ...(dto.title !== undefined && { title: dto.title }),
-        ...(dto.description !== undefined && {
-          description: dto.description,
-        }),
-        ...(dto.priority !== undefined && {
-          priority: dto.priority,
-        }),
-        ...(dto.dueDate !== undefined && {
-          dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
-        }),
-        ...(dto.estimatedMinutes !== undefined && {
-          estimatedMinutes: dto.estimatedMinutes,
-        }),
-        ...(dto.goalId !== undefined && { goalId: dto.goalId }),
-        ...(dto.milestoneId !== undefined && {
-          milestoneId: dto.milestoneId,
-        }),
-        ...(dto.parentId !== undefined && {
-          parentId: dto.parentId,
-        }),
-        ...(dto.sortOrder !== undefined && {
-          sortOrder: dto.sortOrder,
-        }),
-        ...(dto.status !== undefined && {
-          status: dto.status,
-        }),
-        ...(statusChanged && {
-          completedAt: dto.status === TaskStatus.DONE ? new Date() : null,
-        }),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      let nextSortOrder = dto.sortOrder;
+
+      if (statusChanged && isTopLevel && nextSortOrder === undefined) {
+        const result = await tx.task.aggregate({
+          where: { status: targetStatus, parentId: null },
+          _max: { sortOrder: true },
+        });
+
+        nextSortOrder = (result._max.sortOrder ?? -1) + 1;
+      }
+
+      const updated = await tx.task.update({
+        where: { id },
+        data: {
+          ...(dto.title !== undefined && { title: dto.title }),
+          ...(dto.description !== undefined && {
+            description: dto.description,
+          }),
+          ...(dto.priority !== undefined && {
+            priority: dto.priority,
+          }),
+          ...(dto.dueDate !== undefined && {
+            dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+          }),
+          ...(dto.estimatedMinutes !== undefined && {
+            estimatedMinutes: dto.estimatedMinutes,
+          }),
+          goalId: effectiveGoalId,
+          ...(dto.milestoneId !== undefined && {
+            milestoneId: dto.milestoneId,
+          }),
+          ...(dto.parentId !== undefined && {
+            parentId: dto.parentId,
+          }),
+          ...(nextSortOrder !== undefined && {
+            sortOrder: nextSortOrder,
+          }),
+          ...(dto.status !== undefined && {
+            status: dto.status,
+          }),
+          ...(statusChanged && {
+            completedAt: dto.status === TaskStatus.DONE ? new Date() : null,
+          }),
+        },
+        include: {
+          ...TASK_SUMMARY_INCLUDE,
+          subtasks: {
+            orderBy: { sortOrder: "asc" },
+            include: TASK_SUMMARY_INCLUDE,
+          },
+        },
+      });
+
+      if (isTopLevel) {
+        if (statusChanged) {
+          await this.normalizeOrder(tx, existing.status, null);
+          await this.normalizeOrder(tx, targetStatus, null);
+        } else if (dto.sortOrder !== undefined) {
+          await this.normalizeOrder(tx, targetStatus, null);
+        }
+      } else if (dto.sortOrder !== undefined) {
+        await this.normalizeOrder(tx, targetStatus, existing.parentId);
+      }
+
+      return updated;
     });
   }
 
@@ -234,44 +339,57 @@ export class TasksService {
   }
 
   async reorder(dto: ReorderTasksDto) {
-    const [tasks, totalCount] = await Promise.all([
-      this.prisma.task.findMany({
-        where: {
-          id: { in: dto.taskIds },
-          status: dto.status,
-          parentId: null,
-        },
-        select: { id: true },
-      }),
-      this.prisma.task.count({
-        where: {
-          status: dto.status,
-          parentId: null,
-        },
-      }),
-    ]);
-
-    if (tasks.length !== dto.taskIds.length || tasks.length !== totalCount) {
-      throw new BadRequestException(
-        "taskIds must contain every top-level task in this status exactly once",
-      );
-    }
-
-    await this.prisma.$transaction(
-      dto.taskIds.map((id, index) =>
-        this.prisma.task.update({
-          where: { id },
-          data: { sortOrder: index },
+    return this.prisma.$transaction(async (tx) => {
+      const [tasks, totalCount] = await Promise.all([
+        tx.task.findMany({
+          where: {
+            id: { in: dto.taskIds },
+            status: dto.status,
+            parentId: null,
+          },
+          select: { id: true },
         }),
-      ),
-    );
+        tx.task.count({
+          where: {
+            status: dto.status,
+            parentId: null,
+          },
+        }),
+      ]);
 
-    return this.prisma.task.findMany({
-      where: {
-        status: dto.status,
-        parentId: null,
-      },
-      orderBy: { sortOrder: "asc" },
+      if (
+        tasks.length !== dto.taskIds.length ||
+        tasks.length !== totalCount ||
+        new Set(dto.taskIds).size !== dto.taskIds.length
+      ) {
+        throw new BadRequestException(
+          "taskIds must contain every top-level task in this status exactly once",
+        );
+      }
+
+      await Promise.all(
+        dto.taskIds.map((id, index) =>
+          tx.task.update({
+            where: { id },
+            data: { sortOrder: index },
+          }),
+        ),
+      );
+
+      return tx.task.findMany({
+        where: {
+          status: dto.status,
+          parentId: null,
+        },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        include: {
+          ...TASK_SUMMARY_INCLUDE,
+          subtasks: {
+            orderBy: { sortOrder: "asc" },
+            include: TASK_SUMMARY_INCLUDE,
+          },
+        },
+      });
     });
   }
 }

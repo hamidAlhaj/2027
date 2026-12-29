@@ -48,10 +48,11 @@ model Goal {
   id          String     @id @default(cuid())
   title       String
   description String?    @db.Text
-  status      GoalStatus @default(NOT_STARTED)
-  startDate   DateTime?
-  targetDate  DateTime?
-  createdAt   DateTime   @default(now())
+  status        GoalStatus @default(NOT_STARTED)
+  startDate     DateTime?
+  targetDate    DateTime?
+  targetMinutes Int?
+  createdAt     DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
   milestones Milestone[]

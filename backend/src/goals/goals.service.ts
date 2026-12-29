@@ -8,9 +8,96 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CreateGoalDto } from "./dto/create-goal.dto";
 import { UpdateGoalDto } from "./dto/update-goal.dto";
 
+const GOAL_COUNT_INCLUDE = {
+  _count: {
+    select: {
+      tasks: true,
+      milestones: true,
+    },
+  },
+} as const;
+
 @Injectable()
 export class GoalsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async getTimeSummary(goalId: string, targetMinutes: number | null) {
+    const now = new Date();
+
+    const tasks = await this.prisma.task.findMany({
+      where: {
+        OR: [
+          { goalId },
+          {
+            goalId: null,
+            milestone: {
+              goalId,
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+
+    const taskIds = tasks.map((task) => task.id);
+
+    if (taskIds.length === 0) {
+      return {
+        loggedMinutes: 0,
+        remainingMinutes:
+          targetMinutes === null ? null : Math.max(targetMinutes, 0),
+      };
+    }
+
+    const [completed, activeEntries] = await Promise.all([
+      this.prisma.timeEntry.aggregate({
+        where: {
+          taskId: { in: taskIds },
+          durationMinutes: { not: null },
+        },
+        _sum: { durationMinutes: true },
+      }),
+      this.prisma.timeEntry.findMany({
+        where: {
+          taskId: { in: taskIds },
+          endAt: null,
+        },
+        select: { startAt: true },
+      }),
+    ]);
+
+    const completedMinutes = completed._sum.durationMinutes ?? 0;
+    const activeMinutes = activeEntries.reduce(
+      (total, entry) =>
+        total +
+        Math.max(
+          0,
+          Math.floor((now.getTime() - entry.startAt.getTime()) / 60000),
+        ),
+      0,
+    );
+
+    const loggedMinutes = completedMinutes + activeMinutes;
+
+    return {
+      loggedMinutes,
+      remainingMinutes:
+        targetMinutes === null
+          ? null
+          : Math.max(targetMinutes - loggedMinutes, 0),
+    };
+  }
+
+  private async withTimeSummary<T extends { id: string; targetMinutes: number | null }>(
+    goal: T,
+  ) {
+    const summary = await this.getTimeSummary(goal.id, goal.targetMinutes);
+
+    return {
+      ...goal,
+      ...summary,
+    };
+  }
 
   async create(dto: CreateGoalDto) {
     if (
@@ -23,39 +110,30 @@ export class GoalsService {
       );
     }
 
-    return this.prisma.goal.create({
+    const goal = await this.prisma.goal.create({
       data: {
         title: dto.title,
         description: dto.description,
         status: dto.status,
         startDate: dto.startDate ? new Date(dto.startDate) : null,
         targetDate: dto.targetDate ? new Date(dto.targetDate) : null,
+        targetMinutes: dto.targetMinutes ?? null,
       },
-      include: {
-        _count: {
-          select: {
-            tasks: true,
-            milestones: true,
-          },
-        },
-      },
+      include: GOAL_COUNT_INCLUDE,
     });
+
+    return this.withTimeSummary(goal);
   }
 
   async findAll() {
-    return this.prisma.goal.findMany({
+    const goals = await this.prisma.goal.findMany({
       orderBy: {
         createdAt: "desc",
       },
-      include: {
-        _count: {
-          select: {
-            tasks: true,
-            milestones: true,
-          },
-        },
-      },
+      include: GOAL_COUNT_INCLUDE,
     });
+
+    return Promise.all(goals.map((goal) => this.withTimeSummary(goal)));
   }
 
   async findOne(id: string) {
@@ -72,12 +150,7 @@ export class GoalsService {
             sortOrder: "asc",
           },
         },
-        _count: {
-          select: {
-            tasks: true,
-            milestones: true,
-          },
-        },
+        ...GOAL_COUNT_INCLUDE,
       },
     });
 
@@ -85,7 +158,7 @@ export class GoalsService {
       throw new NotFoundException(`Goal with ID ${id} not found`);
     }
 
-    return goal;
+    return this.withTimeSummary(goal);
   }
 
   async update(id: string, dto: UpdateGoalDto) {
@@ -117,7 +190,7 @@ export class GoalsService {
       );
     }
 
-    return this.prisma.goal.update({
+    const goal = await this.prisma.goal.update({
       where: { id },
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
@@ -127,16 +200,14 @@ export class GoalsService {
         ...(dto.status !== undefined && { status: dto.status }),
         ...(dto.startDate !== undefined && { startDate }),
         ...(dto.targetDate !== undefined && { targetDate }),
+        ...(dto.targetMinutes !== undefined && {
+          targetMinutes: dto.targetMinutes,
+        }),
       },
-      include: {
-        _count: {
-          select: {
-            tasks: true,
-            milestones: true,
-          },
-        },
-      },
+      include: GOAL_COUNT_INCLUDE,
     });
+
+    return this.withTimeSummary(goal);
   }
 
   async remove(id: string) {
