@@ -345,7 +345,7 @@ html[dir="ltr"] body {
   text-align: left;
 }
 
-html[dir="rtl"] .md\\:pl-64 {
+html[dir="rtl"] .md\:pl-64 {
   padding-left: 0;
   padding-right: 16rem;
 }
