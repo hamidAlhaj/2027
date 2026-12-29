@@ -439,7 +439,7 @@ export default function RoadmapPage() {
                                     ) : (
                                       <Target size={12} />
                                     )}
-                                    {item.label}
+                                    {t(item.label)}
                                   </Badge>
                                   <GoalStatusBadge status={item.goalStatus} />
                                   {item.kind === "milestone" ? (
