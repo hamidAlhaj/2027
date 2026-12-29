@@ -1,0 +1,131 @@
+import type { ReactNode } from "react";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { useAppTheme } from "../../theme/ThemeContext";
+
+const appIcon = require("../../../assets/icon.png");
+
+export function AuthScreen({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}) {
+  const { colors } = useAppTheme();
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: colors.background }]}
+    >
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.brand}>
+            <Image
+              source={appIcon}
+              style={[styles.logo, { borderColor: colors.border }]}
+              accessibilityLabel="2027 Planner logo"
+            />
+            <View>
+              <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>
+                2027
+              </Text>
+              <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
+                Personal Planner
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.title, { color: colors.textPrimary }]}>
+              {title}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              {subtitle}
+            </Text>
+            <View style={styles.form}>{children}</View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 28,
+    gap: 20,
+  },
+  brand: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  logo: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  brandTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  brandSubtitle: {
+    fontSize: 12,
+  },
+  card: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 22,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  form: {
+    marginTop: 20,
+    gap: 14,
+  },
+});

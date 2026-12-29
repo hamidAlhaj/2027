@@ -1,0 +1,12 @@
+export const queryKeys = {
+  dashboard: ["dashboard"] as const,
+  goals: ["goals"] as const,
+  goal: (id: string) => ["goals", id] as const,
+  milestones: (goalId: string) => ["goals", goalId, "milestones"] as const,
+  tasks: ["tasks"] as const,
+  tasksList: (status?: string) => ["tasks", status ?? "ALL"] as const,
+  task: (id: string) => ["tasks", id] as const,
+  calendar: (from: string, to: string) => ["calendar", from, to] as const,
+  timeEntries: ["time-entries"] as const,
+  settings: ["settings"] as const,
+};
