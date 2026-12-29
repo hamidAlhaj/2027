@@ -20,9 +20,12 @@ const TASK_SUMMARY_INCLUDE = {
 export class TasksService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async acquireOrderLock(tx: Prisma.TransactionClient) {
-    // Serialize task-order writes so concurrent requests cannot assign the same sortOrder.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(20270001)`;
+  private async acquireOrderLock(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ) {
+    // Serialize task-order writes per user without blocking unrelated accounts.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(20270001, hashtext(${userId}))`;
   }
 
 
@@ -145,7 +148,7 @@ export class TasksService {
     const status = dto.status ?? TaskStatus.TODO;
 
     return this.prisma.$transaction(async (tx) => {
-      await this.acquireOrderLock(tx);
+      await this.acquireOrderLock(tx, userId);
 
       let sortOrder = dto.sortOrder;
       if (sortOrder === undefined) {
@@ -254,7 +257,7 @@ export class TasksService {
 
   async update(userId: string, id: string, dto: UpdateTaskDto) {
     return this.prisma.$transaction(async (tx) => {
-      await this.acquireOrderLock(tx);
+      await this.acquireOrderLock(tx, userId);
 
       const existing = await tx.task.findFirst({ where: { id, userId } });
       if (!existing) {
@@ -345,7 +348,7 @@ export class TasksService {
 
   async remove(userId: string, id: string) {
     return this.prisma.$transaction(async (tx) => {
-      await this.acquireOrderLock(tx);
+      await this.acquireOrderLock(tx, userId);
 
       const task = await tx.task.findFirst({
         where: { id, userId },
@@ -367,7 +370,7 @@ export class TasksService {
 
   async reorder(userId: string, dto: ReorderTasksDto) {
     return this.prisma.$transaction(async (tx) => {
-      await this.acquireOrderLock(tx);
+      await this.acquireOrderLock(tx, userId);
       const [tasks, totalCount] = await Promise.all([
         tx.task.findMany({
           where: {
