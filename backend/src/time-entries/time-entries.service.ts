@@ -1,0 +1,243 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
+import { UpdateTimeEntryDto } from "./dto/update-time-entry.dto";
+
+@Injectable()
+export class TimeEntriesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private calculateDuration(startAt: Date, endAt: Date): number {
+    const difference = endAt.getTime() - startAt.getTime();
+
+    if (difference <= 0) {
+      throw new BadRequestException("endAt must be after startAt");
+    }
+
+    return Math.floor(difference / 60000);
+  }
+
+  private async validateTask(taskId?: string | null) {
+    if (!taskId) return;
+
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true },
+    });
+
+    if (!task) {
+      throw new NotFoundException("Task not found");
+    }
+  }
+
+  async create(dto: CreateTimeEntryDto) {
+    const startAt = new Date(dto.startAt);
+    const endAt = dto.endAt ? new Date(dto.endAt) : null;
+
+    if (endAt && endAt <= startAt) {
+      throw new BadRequestException("endAt must be after startAt");
+    }
+
+    await this.validateTask(dto.taskId);
+
+    if (!endAt) {
+      const activeEntry = await this.prisma.timeEntry.findFirst({
+        where: { endAt: null },
+        select: { id: true },
+      });
+
+      if (activeEntry) {
+        throw new BadRequestException(
+          "Another time entry is already running. Stop it first.",
+        );
+      }
+    }
+
+    return this.prisma.timeEntry.create({
+      data: {
+        startAt,
+        endAt,
+        durationMinutes: endAt ? this.calculateDuration(startAt, endAt) : null,
+        taskId: dto.taskId || null,
+        note: dto.note,
+      },
+      include: {
+        task: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+          },
+        },
+      },
+    });
+  }
+
+  async findAll(filters: {
+    taskId?: string;
+    from?: string;
+    to?: string;
+    active?: string;
+  }) {
+    const where: {
+      taskId?: string;
+      startAt?: { gte?: Date; lte?: Date };
+      endAt?: null;
+    } = {};
+
+    if (filters.taskId) {
+      await this.validateTask(filters.taskId);
+      where.taskId = filters.taskId;
+    }
+
+    if (filters.from || filters.to) {
+      where.startAt = {};
+
+      if (filters.from) {
+        const from = new Date(filters.from);
+
+        if (Number.isNaN(from.getTime())) {
+          throw new BadRequestException("Invalid from date");
+        }
+
+        where.startAt.gte = from;
+      }
+
+      if (filters.to) {
+        const to = new Date(filters.to);
+
+        if (Number.isNaN(to.getTime())) {
+          throw new BadRequestException("Invalid to date");
+        }
+
+        where.startAt.lte = to;
+      }
+
+      if (
+        where.startAt.gte &&
+        where.startAt.lte &&
+        where.startAt.gte > where.startAt.lte
+      ) {
+        throw new BadRequestException("from must be before to");
+      }
+    }
+
+    if (filters.active === "true") {
+      where.endAt = null;
+    }
+
+    return this.prisma.timeEntry.findMany({
+      where,
+      orderBy: { startAt: "desc" },
+      include: {
+        task: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    });
+  }
+
+  async findOne(id: string) {
+    const entry = await this.prisma.timeEntry.findUnique({
+      where: { id },
+      include: { task: true },
+    });
+
+    if (!entry) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    return entry;
+  }
+
+  async update(id: string, dto: UpdateTimeEntryDto) {
+    const existing = await this.prisma.timeEntry.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    const startAt =
+      dto.startAt !== undefined ? new Date(dto.startAt) : existing.startAt;
+
+    const endAt =
+      dto.endAt !== undefined
+        ? dto.endAt
+          ? new Date(dto.endAt)
+          : null
+        : existing.endAt;
+
+    if (endAt && endAt <= startAt) {
+      throw new BadRequestException("endAt must be after startAt");
+    }
+
+    const taskId = dto.taskId !== undefined ? dto.taskId : existing.taskId;
+
+    await this.validateTask(taskId);
+
+    if (!existing.endAt && endAt === null && dto.startAt !== undefined) {
+      // Keep the active entry active when its start time is edited.
+    }
+
+    if (endAt === null && existing.endAt !== null) {
+      const activeEntry = await this.prisma.timeEntry.findFirst({
+        where: {
+          endAt: null,
+          id: { not: id },
+        },
+        select: { id: true },
+      });
+
+      if (activeEntry) {
+        throw new BadRequestException("Another time entry is already running");
+      }
+    }
+
+    return this.prisma.timeEntry.update({
+      where: { id },
+      data: {
+        ...(dto.startAt !== undefined && { startAt }),
+        ...(dto.endAt !== undefined && { endAt }),
+        ...(dto.taskId !== undefined && { taskId }),
+        ...(dto.note !== undefined && { note: dto.note }),
+        durationMinutes: endAt ? this.calculateDuration(startAt, endAt) : null,
+      },
+      include: {
+        task: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+    });
+  }
+
+  async remove(id: string) {
+    const entry = await this.prisma.timeEntry.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!entry) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    await this.prisma.timeEntry.delete({ where: { id } });
+
+    return {
+      message: "Time entry deleted successfully",
+      id,
+    };
+  }
+}

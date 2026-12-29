@@ -6,6 +6,8 @@ import { HealthController } from "./health.controller";
 import { GoalsModule } from "./goals/goals.module";
 import { MilestonesModule } from "./milestones/milestones.module";
 import { TasksModule } from "./tasks/tasks.module";
+import { TimeEntriesModule } from "./time-entries/time-entries.module";
+import { SchedulesModule } from "./schedules/schedules.module";
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { TasksModule } from "./tasks/tasks.module";
     GoalsModule,
     MilestonesModule,
     TasksModule,
+    TimeEntriesModule,
+    SchedulesModule,
   ],
   controllers: [HealthController],
 })

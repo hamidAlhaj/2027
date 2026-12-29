@@ -188,7 +188,7 @@ export class TasksService {
           priority: dto.priority,
         }),
         ...(dto.dueDate !== undefined && {
-          dueDate: new Date(dto.dueDate),
+          dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
         }),
         ...(dto.estimatedMinutes !== undefined && {
           estimatedMinutes: dto.estimatedMinutes,
