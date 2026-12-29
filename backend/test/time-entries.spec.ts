@@ -240,6 +240,28 @@ describe("TimeEntriesService (integration)", () => {
     expect(otherEntry.id).not.toBe(first.id);
   });
 
+  it("requires manual time entries to stay assigned to a goal", async () => {
+    const goal = await prisma.goal.create({
+      data: { userId, title: "Goal with time budget", targetMinutes: 400 * 60 },
+    });
+    const entry = await service.create(userId, {
+      goalId: goal.id,
+      durationMinutes: 30,
+      activityDate: "2027-01-14",
+    });
+
+    await expect(
+      service.create(userId, {
+        durationMinutes: 30,
+        activityDate: "2027-01-14",
+      }),
+    ).rejects.toThrow("A goal is required for manually recorded time");
+
+    await expect(
+      service.update(userId, entry.id, { goalId: null }),
+    ).rejects.toThrow("A goal is required for manually recorded time");
+  });
+
   it("rejects cross-user goals and tasks from a different goal", async () => {
     const goal = await prisma.goal.create({
       data: { userId, title: "Goal A" },
