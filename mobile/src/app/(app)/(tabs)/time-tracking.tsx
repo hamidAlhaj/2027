@@ -989,14 +989,14 @@ export default function TimeTrackingScreen() {
 
   const renderDailyTab = () => {
     if (dailyQuery.isPending) {
-      return <LoadingView label="Loading time entries..." />;
+      return <LoadingView label={t("Loading time entries...")} />;
     }
 
     if (dailyQuery.isError) {
       return (
         <View style={styles.stateWrapper}>
           <ErrorView
-            title="Unable to load time entries"
+            title={t("Unable to load time entries")}
             message={getApiErrorMessage(dailyQuery.error)}
             onRetry={() => void dailyQuery.refetch()}
             isRetrying={dailyQuery.isFetching}
@@ -1248,14 +1248,14 @@ export default function TimeTrackingScreen() {
     }
 
     if (entriesQuery.isPending || goalsQuery.isPending) {
-      return <LoadingView label="Loading time entries..." />;
+      return <LoadingView label={t("Loading time entries...")} />;
     }
 
     if (entriesQuery.isError) {
       return (
         <View style={styles.stateWrapper}>
           <ErrorView
-            title="Unable to load time entries"
+            title={t("Unable to load time entries")}
             message={getApiErrorMessage(entriesQuery.error)}
             onRetry={() => void entriesQuery.refetch()}
             isRetrying={entriesQuery.isFetching}
@@ -1274,8 +1274,8 @@ export default function TimeTrackingScreen() {
   return (
     <ScreenContainer>
       <ScreenHeader
-        title="Time Tracking"
-        subtitle="Live timers, manual entries and totals"
+        title={t("Time Tracking")}
+        subtitle={t("Live timers, manual entries and totals")}
         right={
           <IconButton
             icon="add"
@@ -1322,7 +1322,7 @@ export default function TimeTrackingScreen() {
 
       <OptionPicker
         visible={timerGoalPickerOpen}
-        title="Select goal for timer"
+        title={t("Select goal for timer")}
         options={goalPickerOptions}
         selectedValue={timerGoalId}
         onSelect={(value) => {
@@ -1334,7 +1334,7 @@ export default function TimeTrackingScreen() {
 
       <OptionPicker
         visible={timerTaskPickerOpen}
-        title="Select task"
+        title={t("Select task")}
         options={timerTaskPickerOptions}
         selectedValue={timerTaskId}
         onSelect={setTimerTaskId}
@@ -1343,7 +1343,7 @@ export default function TimeTrackingScreen() {
 
       <OptionPicker
         visible={formGoalPickerOpen}
-        title="Select goal for manual time"
+        title={t("Select goal for manual time")}
         options={goalPickerOptions}
         selectedValue={formGoalId}
         onSelect={(value) => {
@@ -1355,7 +1355,7 @@ export default function TimeTrackingScreen() {
 
       <OptionPicker
         visible={formTaskPickerOpen}
-        title="Select task (optional)"
+        title={t("Select task (optional)")}
         options={formTaskPickerOptions}
         selectedValue={formTaskId}
         onSelect={setFormTaskId}
@@ -1460,7 +1460,7 @@ export default function TimeTrackingScreen() {
               <View style={styles.timeRow}>
                 <View style={styles.timeField}>
                   <TextField
-                    label="Hours (0-24)"
+                    label={t("Hours (0-24)")}
                     value={formHours}
                     onChangeText={setFormHours}
                     placeholder="0"
@@ -1471,7 +1471,7 @@ export default function TimeTrackingScreen() {
                 </View>
                 <View style={styles.timeField}>
                   <TextField
-                    label="Minutes (0-59)"
+                    label={t("Minutes (0-59)")}
                     value={formMinutes}
                     onChangeText={setFormMinutes}
                     placeholder="30"
@@ -1483,10 +1483,10 @@ export default function TimeTrackingScreen() {
               </View>
 
               <TextField
-                label="Activity date"
+                label={t("Activity date")}
                 value={formDate}
                 onChangeText={setFormDate}
-                placeholder="YYYY-MM-DD"
+                placeholder={t("YYYY-MM-DD")}
                 autoCapitalize="none"
                 error={formErrors.date}
                 editable={!saveMutation.isPending}
@@ -1494,10 +1494,10 @@ export default function TimeTrackingScreen() {
               />
 
               <TextField
-                label="Description (optional)"
+                label={t("Description (optional)")}
                 value={formNote}
                 onChangeText={setFormNote}
-                placeholder="Optional note about what you worked on"
+                placeholder={t("Optional note about what you worked on")}
                 multiline
                 error={formErrors.note}
                 editable={!saveMutation.isPending}
