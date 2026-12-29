@@ -12,6 +12,17 @@ export interface TimeEntryFilters {
   active?: boolean;
 }
 
+
+export async function getDailyActivity(
+  date: string,
+  tzOffsetMinutes = new Date().getTimezoneOffset(),
+): Promise<DailyActivity> {
+  const { data } = await apiClient.get<DailyActivity>("/time-entries/daily", {
+    params: { date, tzOffsetMinutes },
+  });
+  return data;
+}
+
 export async function getTimeEntries(
   filters?: TimeEntryFilters,
 ): Promise<TimeEntry[]> {
