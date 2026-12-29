@@ -130,10 +130,10 @@ function TimeEntryFormDialogContent({
     const minutesText = minutes.trim();
 
     if (!goalId) errors.goalId = t("Goal is required.");
-    if (!/^\\d+$/.test(hoursText)) {
+    if (!/^\d+$/.test(hoursText)) {
       errors.hours = t("Hours must be a whole number between 0 and 24.");
     }
-    if (!/^\\d+$/.test(minutesText)) {
+    if (!/^\d+$/.test(minutesText)) {
       errors.minutes = t("Minutes must be a whole number between 0 and 59.");
     }
 
@@ -161,7 +161,7 @@ function TimeEntryFormDialogContent({
       errors.minutes = t("Duration must be between 1 minute and 24 hours.");
     }
 
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(activityDate)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(activityDate)) {
       errors.activityDate = t("Use the format YYYY-MM-DD.");
     }
     if (note.length > 5000) {
