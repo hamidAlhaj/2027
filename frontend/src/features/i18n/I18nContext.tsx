@@ -482,7 +482,6 @@ const AR: Record<string, string> = {
   "Already have an account?": "هل لديك حساب بالفعل؟",
   "Android": "أندرويد",
   "iPhone & iPad": "آيفون وآيباد",
-  "Sign in to your planner": "سجل الدخول إلى مخططك",
 };
  
 interface I18nContextValue {
