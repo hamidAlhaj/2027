@@ -176,7 +176,7 @@ export default function TimeTrackingPage() {
     return entries.filter((entry) => {
       if (taskFilter !== "ALL" && entry.taskId !== taskFilter) return false;
 
-      const localDate = toLocalDateInput(entry.startAt);
+      const localDate = entry.activityDate?.slice(0, 10) ?? toLocalDateInput(entry.startAt);
       if (fromDate && localDate < fromDate) return false;
       if (toDate && localDate > toDate) return false;
 
