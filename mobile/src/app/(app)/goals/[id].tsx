@@ -151,14 +151,14 @@ export default function GoalDetailScreen() {
 
   const renderContent = () => {
     if (isPending) {
-      return <LoadingView label="Loading goal..." />;
+      return <LoadingView label={t("Loading goal...")} />;
     }
 
     if (isError || !goal) {
       return (
         <View style={styles.stateWrapper}>
           <ErrorView
-            title="Unable to load goal"
+            title={t("Unable to load goal")}
             message={getApiErrorMessage(error)}
             onRetry={() => void refetch()}
             isRetrying={isFetching}
@@ -294,7 +294,7 @@ export default function GoalDetailScreen() {
               {t("Milestones")}
             </Text>
             <Button
-              label="Add milestone"
+              label={t("Add milestone")}
               variant="secondary"
               size="sm"
               fullWidth={false}
@@ -386,7 +386,7 @@ export default function GoalDetailScreen() {
               {t("Tasks")}
             </Text>
             <Button
-              label="Add task"
+              label={t("Add task")}
               variant="secondary"
               size="sm"
               fullWidth={false}
@@ -453,12 +453,12 @@ export default function GoalDetailScreen() {
     <ScreenContainer>
       <StackHeader
         title={goal ? goal.title : "Goal"}
-        subtitle="Goal details"
+        subtitle={t("Goal details")}
         right={
           goal ? (
             <IconButton
               icon="pencil-outline"
-              accessibilityLabel="Edit goal"
+              accessibilityLabel={t("Edit goal")}
               onPress={() => router.push(`/goal-form?id=${goal.id}`)}
             />
           ) : undefined
@@ -491,20 +491,20 @@ export default function GoalDetailScreen() {
               Add milestone
             </Text>
             <TextField
-              label="Title"
+              label={t("Title")}
               value={milestoneTitle}
               onChangeText={setMilestoneTitle}
-              placeholder="e.g. Finish first draft"
+              placeholder={t("e.g. Finish first draft")}
               maxLength={150}
               error={milestoneErrors.title}
               editable={!createMilestoneMutation.isPending}
               required
             />
             <TextField
-              label="Due date"
+              label={t("Due date")}
               value={milestoneDue}
               onChangeText={setMilestoneDue}
-              placeholder="YYYY-MM-DD"
+              placeholder={t("Use the format YYYY-MM-DD.")}
               autoCapitalize="none"
               hint="Optional"
               error={milestoneErrors.dueDate}
@@ -530,7 +530,7 @@ export default function GoalDetailScreen() {
             ) : null}
             <View style={styles.modalActions}>
               <Button
-                label="Cancel"
+                label={t("Cancel")}
                 variant="secondary"
                 onPress={() => setMilestoneModalOpen(false)}
                 disabled={createMilestoneMutation.isPending}
