@@ -147,17 +147,25 @@ export class MilestonesService {
       throw new NotFoundException(`Goal with ID ${goalId} not found`);
     }
 
-    const milestones = await this.prisma.milestone.findMany({
-      where: {
-        goalId,
-        id: { in: dto.milestoneIds },
-      },
-      select: { id: true },
-    });
+    const [milestones, totalCount] = await Promise.all([
+      this.prisma.milestone.findMany({
+        where: {
+          goalId,
+          id: { in: dto.milestoneIds },
+        },
+        select: { id: true },
+      }),
+      this.prisma.milestone.count({
+        where: { goalId },
+      }),
+    ]);
 
-    if (milestones.length !== dto.milestoneIds.length) {
+    if (
+      milestones.length !== dto.milestoneIds.length ||
+      milestones.length !== totalCount
+    ) {
       throw new BadRequestException(
-        "One or more milestone IDs are invalid or do not belong to this goal",
+        "milestoneIds must contain every milestone belonging to this goal exactly once",
       );
     }
 
@@ -172,7 +180,7 @@ export class MilestonesService {
 
     return this.prisma.milestone.findMany({
       where: { goalId },
-      orderBy: { sortOrder: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
   }
 }
