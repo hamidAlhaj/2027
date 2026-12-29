@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useI18n } from "../../features/i18n/I18nContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { AuthScreen } from "../../components/layout/AuthScreen";
@@ -15,6 +16,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function LoginScreen() {
   const { login } = useAuth();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,7 +59,7 @@ export default function LoginScreen() {
 
   return (
     <AuthScreen
-      title="Welcome back"
+      title={t("Welcome back")}
       subtitle="Sign in to access your goals, tasks, calendar and tracked time."
     >
       {formError ? (
@@ -83,7 +85,7 @@ export default function LoginScreen() {
       ) : null}
 
       <TextField
-        label="Email"
+        label={t("Email")}
         value={email}
         onChangeText={(value) => {
           setEmail(value);
@@ -91,7 +93,7 @@ export default function LoginScreen() {
             setFieldErrors((current) => ({ ...current, email: undefined }));
           }
         }}
-        placeholder="you@example.com"
+        placeholder={t("you@example.com")}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -103,7 +105,7 @@ export default function LoginScreen() {
       />
 
       <TextField
-        label="Password"
+        label={t("Password")}
         value={password}
         onChangeText={(value) => {
           setPassword(value);
