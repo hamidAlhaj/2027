@@ -636,6 +636,23 @@ const AR: Record<string, string> = {
   "Delete goal": "حذف الهدف",
   "logged": "منجز",
   "remaining": "متبقٍ",
+  "Filter by priority": "تصفية حسب الأولوية",
+  "Filter by goal": "تصفية حسب الهدف",
+  "Filter by milestone": "تصفية حسب المرحلة",
+  "Filter by due date": "تصفية حسب تاريخ الاستحقاق",
+  "Loading tasks...": "جارٍ تحميل المهام...",
+  "Unable to load tasks": "تعذر تحميل المهام",
+  "complete": "مكتمل",
+  "View goals": "عرض الأهداف",
+  "Time tracking": "تتبع الوقت",
+  "Open": "فتح",
+  "Total tracked": "إجمالي الوقت المسجل",
+  "Loading dashboard...": "جارٍ تحميل لوحة التحكم...",
+  "Unable to load dashboard": "تعذر تحميل لوحة التحكم",
+  "Your planner is ready": "مخططك جاهز",
+  "and restored from": "وتتم استعادتها من",
+  "on load.": "عند التحميل.",
+  "changing to other years is intentionally not exposed.": "لا يتوفر تغيير السنة إلى سنوات أخرى في هذا المخطط.",
 };
  
 interface I18nContextValue {
