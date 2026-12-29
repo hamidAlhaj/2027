@@ -13,6 +13,8 @@ import {
   X,
 } from "lucide-react";
 
+import { AccountMenu } from "./AccountMenu";
+
 const navigation = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/goals", label: "Goals", icon: Target },
@@ -23,6 +25,26 @@ const navigation = [
   { to: "/roadmap", label: "Roadmap", icon: Map },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
+
+function BrandMark({
+  size = "md",
+  alt = "2027 Planner logo",
+}: {
+  size?: "sm" | "md";
+  alt?: string;
+}) {
+  return (
+    <img
+      src="/logo-icon.png"
+      alt={alt}
+      className={`shrink-0 border border-border object-cover shadow-sm ${
+        size === "md"
+          ? "h-10 w-10 rounded-xl"
+          : "h-9 w-9 rounded-lg"
+      }`}
+    />
+  );
+}
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -69,10 +91,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-app-bg text-text-primary">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-surface px-4 py-6 md:flex">
         <div className="px-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-bold text-on-brand">
-              27
-            </span>
+          <div className="flex items-center gap-2.5">
+            <BrandMark />
             <div>
               <h1 className="text-xl font-bold tracking-tight text-text-primary">
                 2027
@@ -82,21 +102,22 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <div className="mt-8 flex-1">
+        <div className="mt-8 flex-1 overflow-y-auto">
           <NavigationLinks />
         </div>
 
-        <p className="px-3 text-xs text-text-muted">
-          Focused planning for 2027
-        </p>
+        <div className="mt-4 space-y-3 border-t border-border pt-4">
+          <p className="px-1 text-xs text-text-muted">
+            Focused planning for 2027
+          </p>
+          <AccountMenu />
+        </div>
       </aside>
 
       <div className="md:pl-64">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 md:hidden">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-xs font-bold text-on-brand">
-              27
-            </span>
+            <BrandMark size="sm" />
             <div>
               <p className="text-base font-bold leading-tight text-text-primary">
                 2027
@@ -137,9 +158,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           >
             <div className="flex items-center justify-between px-2 pb-4">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-xs font-bold text-on-brand">
-                  27
-                </span>
+                <BrandMark size="sm" />
                 <span className="text-lg font-bold text-text-primary">
                   2027
                 </span>
@@ -155,6 +174,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
             <div className="flex-1 overflow-y-auto">
               <NavigationLinks onNavigate={() => setMenuOpenPath(null)} />
+            </div>
+            <div className="mt-4 border-t border-border pt-4">
+              <AccountMenu onNavigate={() => setMenuOpenPath(null)} />
             </div>
           </div>
         </div>

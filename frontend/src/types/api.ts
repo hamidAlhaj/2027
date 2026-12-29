@@ -10,6 +10,27 @@ export type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
 
 export type ThemePreference = "light" | "dark";
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface AuthSessionResponse {
+  user: AuthUser;
+  accessToken: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+}
+
 export interface DashboardOverview {
   totalGoals: number;
   totalMilestones: number;
