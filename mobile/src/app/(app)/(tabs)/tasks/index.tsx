@@ -170,14 +170,14 @@ export default function TasksScreen() {
 
   const stateContent = () => {
     if (isPending) {
-      return <LoadingView label="Loading tasks..." />;
+      return <LoadingView label={t("Loading tasks...")} />;
     }
 
     if (isError) {
       return (
         <View style={styles.stateWrapper}>
           <ErrorView
-            title="Unable to load tasks"
+            title={t("Unable to load tasks")}
             message={getApiErrorMessage(error)}
             onRetry={() => void refetch()}
             isRetrying={isFetching}
@@ -206,13 +206,13 @@ export default function TasksScreen() {
                 <IconButton
                   icon="add"
                   tone="brand"
-                  accessibilityLabel="Create your first task"
+                  accessibilityLabel={t("Create your first task")}
                   onPress={() => router.push("/task-form")}
                 />
               ) : (
                 <IconButton
                   icon="close"
-                  accessibilityLabel="Clear status filter"
+                  accessibilityLabel={t("Clear status filter")}
                   onPress={() => setStatusFilter("ALL")}
                 />
               )
@@ -248,13 +248,13 @@ export default function TasksScreen() {
   return (
     <ScreenContainer>
       <ScreenHeader
-        title="Tasks"
-        subtitle="Plan, organise and complete your work"
+        title={t("Tasks")}
+        subtitle={t("Plan, organise and complete your work")}
         right={
           <IconButton
             icon="add"
             tone="brand"
-            accessibilityLabel="Create task"
+            accessibilityLabel={t("Create task")}
             onPress={() => router.push("/task-form")}
           />
         }
