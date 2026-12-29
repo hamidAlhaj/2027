@@ -163,13 +163,13 @@ export default function DashboardScreen() {
 
   const renderBody = () => {
     if (isPending) {
-      return <LoadingView label="Loading dashboard..." />;
+      return <LoadingView label={t("Loading dashboard...")} />;
     }
 
     if (isError) {
       return (
         <ErrorView
-          title="Unable to load dashboard"
+          title={t("Unable to load dashboard")}
           message={getApiErrorMessage(error)}
           onRetry={() => void refetch()}
           isRetrying={isFetching}
@@ -181,17 +181,17 @@ export default function DashboardScreen() {
       return (
         <EmptyView
           icon="rocket-outline"
-          title="Your planner is ready"
-          description="No goals, tasks, milestones or time entries yet. Start by creating a goal or a task and your dashboard will show real progress."
+          title={t("Your planner is ready")}
+          description={t("No goals, tasks, milestones or time entries yet. Start by creating a goal or a task and your dashboard will show real progress.")}
           action={
             <View style={styles.emptyActions}>
               <Button
-                label="Go to Goals"
+                label={t("Go to Goals")}
                 onPress={() => router.push("/goals")}
                 fullWidth={false}
               />
               <Button
-                label="Go to Tasks"
+                label={t("Go to Tasks")}
                 variant="secondary"
                 onPress={() => router.push("/tasks")}
                 fullWidth={false}
@@ -251,14 +251,14 @@ export default function DashboardScreen() {
 
         <View>
           <SectionTitle
-            title="Upcoming tasks"
+            title={t("Upcoming tasks")}
             actionLabel="View all"
             onAction={() => router.push("/tasks")}
           />
           <Card style={styles.listCard}>
             {upcomingTasks.length === 0 ? (
               <Text style={[styles.emptyRowText, { color: colors.textSecondary }]}>
-                No upcoming tasks with a due date.
+                {t("No upcoming tasks with a due date.")}
               </Text>
             ) : (
               upcomingTasks.map((task: UpcomingTask, index) => (
@@ -297,14 +297,14 @@ export default function DashboardScreen() {
 
         <View>
           <SectionTitle
-            title="Upcoming milestones"
+            title={t("Upcoming milestones")}
             actionLabel="View goals"
             onAction={() => router.push("/goals")}
           />
           <Card style={styles.listCard}>
             {upcomingMilestones.length === 0 ? (
               <Text style={[styles.emptyRowText, { color: colors.textSecondary }]}>
-                No upcoming milestones.
+                {t("No upcoming milestones.")}
               </Text>
             ) : (
               upcomingMilestones.map(
@@ -349,11 +349,11 @@ export default function DashboardScreen() {
         </View>
 
         <View>
-          <SectionTitle title="Task status" />
+          <SectionTitle title={t("Task status")} />
           <Card>
             {overview.totalTasks === 0 ? (
               <Text style={[styles.emptyRowText, { color: colors.textSecondary }]}>
-                No tasks yet. Add tasks to see their status breakdown.
+                {t("No tasks yet. Add tasks to see their status breakdown.")}
               </Text>
             ) : (
               TASK_STATUS_ORDER.map((status, index) => (
@@ -385,7 +385,7 @@ export default function DashboardScreen() {
 
         <View>
           <SectionTitle
-            title="Time tracking"
+            title={t("Time tracking")}
             actionLabel="Open"
             onAction={() => router.push("/time-tracking")}
           />
@@ -475,7 +475,7 @@ export default function DashboardScreen() {
         <Image
           source={appIcon}
           style={[styles.logo, { borderColor: colors.border }]}
-          accessibilityLabel="2027 Planner logo"
+          accessibilityLabel={t("2027 Planner logo")}
         />
         <View style={styles.headerText}>
           <Text
