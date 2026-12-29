@@ -324,9 +324,9 @@ export default function SettingsPage() {
             role="alert"
             className="mt-4 rounded-lg border border-crimson/30 bg-crimson-soft px-3 py-2 text-sm font-medium text-crimson"
           >
-            <p>{t("Could not save theme:")} {saveError}</p>
+            <p>{t("Could not save preference:")} {saveError}</p>
             <p className="mt-1 text-xs font-normal">
-              {t("Your previous theme was restored. Select a theme to try again.")}
+              {t("Your previous preference was kept. Please try again.")}
             </p>
           </div>
         ) : null}
