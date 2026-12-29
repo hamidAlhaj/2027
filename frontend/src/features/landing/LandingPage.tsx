@@ -14,6 +14,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { resolveMobileDownloads } from "../../lib/mobileDownloads";
+import { useI18n } from "../i18n/I18nContext";
 
 const FEATURES: Array<{
   icon: LucideIcon;
@@ -65,11 +66,12 @@ const HERO_HIGHLIGHTS = [
 ];
 
 export default function LandingPage() {
+  const { t, language, setLanguage, isRTL } = useI18n();
   const downloads = resolveMobileDownloads();
   const hasDownloads = Boolean(downloads.android || downloads.ios);
 
   return (
-    <div className="min-h-screen bg-app-bg text-text-primary">
+    <div dir={isRTL ? "rtl" : "ltr"} className="min-h-screen bg-app-bg text-text-primary">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-surface/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link
@@ -78,7 +80,7 @@ export default function LandingPage() {
           >
             <img
               src="/logo-icon.png"
-              alt="2027 Planner logo"
+              alt={t("2027 Planner logo")}
               className="h-9 w-9 rounded-lg border border-border object-cover shadow-sm"
             />
             <span>
@@ -86,37 +88,45 @@ export default function LandingPage() {
                 2027
               </span>
               <span className="block text-[11px] leading-tight text-text-muted">
-                Personal Planner
+                {t("Personal Planner")}
               </span>
             </span>
           </Link>
 
           <nav
-            aria-label="Landing navigation"
+            aria-label={t("Landing navigation")}
             className="hidden items-center gap-6 text-sm font-medium text-text-secondary md:flex"
           >
             <a href="#features" className="transition hover:text-text-primary">
-              Features
+              {t("Features")}
             </a>
             {hasDownloads ? (
               <a href="#mobile" className="transition hover:text-text-primary">
-                Mobile app
+                {t("Mobile app")}
               </a>
             ) : null}
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setLanguage(language === "en" ? "ar" : "en")}
+              className="rounded-lg border border-border px-2.5 py-2 text-xs font-semibold text-text-secondary transition hover:bg-surface-hover"
+              aria-label={t("Switch language")}
+            >
+              {language === "en" ? "العربية" : "English"}
+            </button>
             <Link
               to="/login"
               className="rounded-lg px-2.5 py-2 text-sm font-semibold text-text-secondary transition hover:bg-surface-hover hover:text-text-primary sm:px-3"
             >
-              Sign in
+              {t("Sign in")}
             </Link>
             <Link
               to="/register"
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-hover"
             >
-              Get started
+              {t("Get started")}
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
@@ -138,15 +148,13 @@ export default function LandingPage() {
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
                 <Target size={14} aria-hidden="true" />
-                Plan your year, one focused day at a time
+                {t("Plan your year, one focused day at a time")}
               </span>
               <h1 className="mt-5 text-4xl font-bold tracking-tight text-text-primary sm:text-5xl lg:text-6xl">
-                Own your <span className="text-brand">2027</span>.
+                {t("Own your")} <span className="text-brand">2027</span>.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
-                A focused productivity planner that brings your goals,
-                milestones, tasks, calendar and time tracking together — with a
-                private workspace for every account.
+                {t("A focused productivity planner that brings your goals, milestones, tasks, calendar and time tracking together — with a private workspace for every account.")}
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -154,14 +162,14 @@ export default function LandingPage() {
                   to="/register"
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-hover"
                 >
-                  Create your free account
+                  {t("Create your free account")}
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
                 <Link
                   to="/login"
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover"
                 >
-                  Sign in to your planner
+                  {t("Sign in to your planner")}
                 </Link>
               </div>
 
@@ -171,7 +179,7 @@ export default function LandingPage() {
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
                       <Check size={13} aria-hidden="true" />
                     </span>
-                    {highlight}
+                    {t(highlight)}
                   </li>
                 ))}
               </ul>
@@ -186,15 +194,14 @@ export default function LandingPage() {
                 <div className="flex flex-col items-center text-center">
                   <img
                     src="/logo-icon.png"
-                    alt="2027 Planner app icon"
+                    alt={t("2027 Planner app icon")}
                     className="h-28 w-28 rounded-3xl border border-border object-cover shadow-lg sm:h-32 sm:w-32"
                   />
                   <h2 className="mt-5 text-xl font-bold tracking-tight text-text-primary">
-                    A calmer way to plan 2027
+                    {t("A calmer way to plan 2027")}
                   </h2>
                   <p className="mt-2 max-w-sm text-sm text-text-secondary">
-                    Everything you need to set direction, plan the work and see
-                    where your time actually goes.
+                    {t("Everything you need to set direction, plan the work and see where your time actually goes.")}
                   </p>
                 </div>
 
@@ -212,14 +219,14 @@ export default function LandingPage() {
                         <Icon size={16} aria-hidden="true" />
                       </span>
                       <span className="text-sm font-medium text-text-primary">
-                        {label}
+                        {t(label)}
                       </span>
                     </div>
                   ))}
                 </div>
 
                 <p className="mt-5 text-center text-xs text-text-muted">
-                  Private by default · Light and dark themes
+                  {t("Private by default · Light and dark themes")}
                 </p>
               </div>
             </div>
@@ -233,15 +240,13 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand">
-                Everything in one planner
+                {t("Everything in one planner")}
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-                From yearly vision to daily focus
+                {t("From yearly vision to daily focus")}
               </h2>
               <p className="mt-3 text-base text-text-secondary">
-                Keep the big picture and the next action in the same place.
-                Progress stays connected from goals all the way down to tracked
-                minutes.
+                {t("Keep the big picture and the next action in the same place. Progress stays connected from goals all the way down to tracked minutes.")}
               </p>
             </div>
 
@@ -255,10 +260,10 @@ export default function LandingPage() {
                     <Icon size={19} aria-hidden="true" />
                   </span>
                   <h3 className="mt-4 text-base font-semibold text-text-primary">
-                    {title}
+                    {t(title)}
                   </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-text-secondary">
-                    {description}
+                    {t(description)}
                   </p>
                 </article>
               ))}
@@ -273,15 +278,13 @@ export default function LandingPage() {
                 <div>
                   <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
                     <Smartphone size={14} aria-hidden="true" />
-                    Mobile app
+                    {t("Mobile app")}
                   </span>
                   <h2 className="mt-3 text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-                    Take your 2027 planner with you
+                    {t("Take your 2027 planner with you")}
                   </h2>
                   <p className="mt-3 text-base text-text-secondary">
-                    The native mobile app uses the same secure API as the
-                    website, so your goals, tasks, calendar and tracked time
-                    stay in sync wherever you plan.
+                    {t("The native mobile app uses the same secure API as the website, so your goals, tasks, calendar and tracked time stay in sync wherever you plan.")}
                   </p>
                 </div>
 
@@ -292,7 +295,7 @@ export default function LandingPage() {
                         <Smartphone size={19} aria-hidden="true" />
                       </span>
                       <h3 className="mt-4 text-base font-semibold text-text-primary">
-                        Android
+                        {t("Android")}
                       </h3>
                       <p className="mt-1 flex-1 text-sm text-text-secondary">
                         {downloads.android.description}
@@ -315,7 +318,7 @@ export default function LandingPage() {
                         <Smartphone size={19} aria-hidden="true" />
                       </span>
                       <h3 className="mt-4 text-base font-semibold text-text-primary">
-                        iPhone & iPad
+                        {t("iPhone & iPad")}
                       </h3>
                       <p className="mt-1 flex-1 text-sm text-text-secondary">
                         {downloads.ios.description}
@@ -343,11 +346,10 @@ export default function LandingPage() {
               <div className="relative flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
                 <div>
                   <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                    Ready to plan your 2027?
+                    {t("Ready to plan your 2027?")}
                   </h2>
                   <p className="mt-2 max-w-xl text-sm opacity-90 sm:text-base">
-                    Create an account in seconds and start turning your goals
-                    into focused, trackable progress.
+                    {t("Create an account in seconds and start turning your goals into focused, trackable progress.")}
                   </p>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row">
@@ -355,14 +357,14 @@ export default function LandingPage() {
                     to="/register"
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover"
                   >
-                    Create your account
+                    {t("Create your account")}
                     <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                   <Link
                     to="/login"
                     className="inline-flex items-center justify-center rounded-lg border border-on-brand/40 px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-on-brand/10"
                   >
-                    Sign in
+                    {t("Sign in")}
                   </Link>
                 </div>
               </div>
@@ -383,13 +385,13 @@ export default function LandingPage() {
               2027 Planner
             </span>
           </div>
-          <p>Focused planning for 2027. Your data belongs to you.</p>
+          <p>{t("Focused planning for 2027. Your data belongs to you.")}</p>
           <div className="flex items-center gap-4">
             <Link to="/login" className="transition hover:text-text-primary">
-              Sign in
+              {t("Sign in")}
             </Link>
             <Link to="/register" className="transition hover:text-text-primary">
-              Create account
+              {t("Create account")}
             </Link>
           </div>
         </div>
