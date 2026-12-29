@@ -616,6 +616,14 @@ const AR: Record<string, string> = {
   "Schedule created.": "تم إنشاء الموعد.",
   "Edit schedule block": "تعديل الموعد",
   "Add schedule block": "إضافة موعد",
+  "Paused": "متوقف مؤقتاً",
+  "No end date": "بلا تاريخ نهاية",
+  "active": "نشط",
+  "Start date is required.": "تاريخ البدء مطلوب.",
+  "Title": "العنوان",
+  "Interval": "الفاصل الزمني",
+  "Optional": "اختياري",
+  "Close": "إغلاق",
 };
  
 interface I18nContextValue {
