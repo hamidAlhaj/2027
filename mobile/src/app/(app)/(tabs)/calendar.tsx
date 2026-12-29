@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { useI18n } from "../../../features/i18n/I18nContext";
 import {
   addMonths,
   eachDayOfInterval,
@@ -55,6 +56,31 @@ import type {
 } from "../../../types/api";
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const ARABIC_MONTHS = [
+  "كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران",
+  "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول",
+];
+const ARABIC_WEEKDAYS = [
+  "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت",
+];
+const ARABIC_WEEKDAYS_SHORT = [
+  "أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت",
+];
+
+function formatCalendarMonth(date: Date, language: "ar" | "en") {
+  return language === "ar"
+    ? `${ARABIC_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+    : format(date, "MMMM yyyy");
+}
+
+function formatCalendarDate(date: Date, language: "ar" | "en", includeYear = false) {
+  if (language === "ar") {
+    const weekday = ARABIC_WEEKDAYS[date.getDay()];
+    const base = `${weekday}، ${date.getDate()} ${ARABIC_MONTHS[date.getMonth()]}`;
+    return includeYear ? `${base} ${date.getFullYear()}` : base;
+  }
+  return format(date, includeYear ? "EEEE, MMMM d, yyyy" : "EEEE, MMM d");
+}
 
 function eventDate(event: CalendarEvent): Date | null {
   if (event.allDay) {
@@ -68,6 +94,7 @@ function eventDate(event: CalendarEvent): Date | null {
 export default function CalendarScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t, language } = useI18n();
   const queryClient = useQueryClient();
 
   const today = useMemo(() => new Date(), []);
@@ -168,24 +195,24 @@ export default function CalendarScreen() {
     const dateValue = toDateInput(selectedDate);
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 200) {
-      errors.title = "Title must be 200 characters or fewer.";
+      errors.title = t("Title must be 200 characters or fewer.");
     }
 
     const start = combineLocalDateTime(dateValue, scheduleStart);
     const end = combineLocalDateTime(dateValue, scheduleEnd);
 
     if (!start) {
-      errors.start = "Use the format HH:mm (24-hour).";
+      errors.start = t("Use the format HH:mm (24-hour).");
     }
 
     if (!end) {
-      errors.end = "Use the format HH:mm (24-hour).";
+      errors.end = t("Use the format HH:mm (24-hour).");
     }
 
     if (start && end && end.getTime() <= start.getTime()) {
-      errors.end = "End time must be after start time.";
+      errors.end = t("End time must be after start time.");
     }
 
     setScheduleErrors(errors);
@@ -212,13 +239,13 @@ export default function CalendarScreen() {
 
   const renderAgenda = () => {
     if (eventsQuery.isPending) {
-      return <LoadingView label="Loading calendar..." />;
+      return <LoadingView label={t("Loading calendar...")} />;
     }
 
     if (eventsQuery.isError) {
       return (
         <ErrorView
-          title="Unable to load calendar"
+          title={t("Unable to load calendar")}
           message={getApiErrorMessage(eventsQuery.error)}
           onRetry={() => void eventsQuery.refetch()}
           isRetrying={eventsQuery.isFetching}
@@ -235,10 +262,10 @@ export default function CalendarScreen() {
             color={colors.textMuted}
           />
           <Text style={[styles.emptyAgendaTitle, { color: colors.textPrimary }]}>
-            Nothing scheduled
+            {t("Nothing scheduled")}
           </Text>
           <Text style={[styles.emptyAgendaText, { color: colors.textSecondary }]}>
-            No tasks, milestones or schedules on this day.
+            {t("No tasks, milestones or schedules on this day.")}
           </Text>
         </Card>
       );
@@ -273,7 +300,7 @@ export default function CalendarScreen() {
                   style={[styles.agendaTimeText, { color: colors.textSecondary }]}
                 >
                   {event.allDay
-                    ? "All day"
+                    ? t("All day")
                     : start
                       ? formatTime(event.start)
                       : ""}
@@ -317,7 +344,7 @@ export default function CalendarScreen() {
                     <TaskStatusBadge status={event.status as TaskStatus} />
                   ) : (
                     <SimplePill
-                      label={event.isCompleted ? "Completed" : "Milestone"}
+                      label={event.isCompleted ? t("Completed") : t("Milestone")}
                       tone={event.isCompleted ? "brand" : "warning"}
                     />
                   )}
@@ -341,12 +368,12 @@ export default function CalendarScreen() {
   return (
     <ScreenContainer>
       <ScreenHeader
-        title="Calendar"
-        subtitle="Deadlines, milestones and schedules"
+        title={t("Calendar")}
+        subtitle={t("Deadlines, milestones and schedules")}
         right={
           <IconButton
             icon="today-outline"
-            accessibilityLabel="Go to today"
+            accessibilityLabel={t("Go to today")}
             onPress={goToToday}
           />
         }
@@ -357,21 +384,21 @@ export default function CalendarScreen() {
           <View style={styles.monthHeader}>
             <IconButton
               icon="chevron-back"
-              accessibilityLabel="Previous month"
+              accessibilityLabel={t("Previous month")}
               onPress={() => changeMonth(-1)}
             />
             <Text style={[styles.monthTitle, { color: colors.textPrimary }]}>
-              {format(monthDate, "MMMM yyyy")}
+              {formatCalendarMonth(monthDate, language)}
             </Text>
             <IconButton
               icon="chevron-forward"
-              accessibilityLabel="Next month"
+              accessibilityLabel={t("Next month")}
               onPress={() => changeMonth(1)}
             />
           </View>
 
           <View style={styles.weekdayRow}>
-            {WEEKDAY_LABELS.map((label) => (
+            {(language === "ar" ? ["اثن", "ثلا", "أرب", "خمي", "جمع", "سبت", "أحد"] : WEEKDAY_LABELS).map((label) => (
               <Text
                 key={label}
                 style={[styles.weekdayLabel, { color: colors.textMuted }]}
@@ -396,7 +423,7 @@ export default function CalendarScreen() {
                   key={day.toISOString()}
                   onPress={() => setSelectedDate(day)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Select ${format(day, "MMMM d, yyyy")}`}
+                  accessibilityLabel={`${t("Select")} ${formatCalendarDate(day, language, true)}`}
                   accessibilityState={{ selected }}
                   style={styles.dayCell}
                 >
@@ -458,13 +485,13 @@ export default function CalendarScreen() {
                 style={[styles.dot, { backgroundColor: colors.brand }]}
               />
               <Text style={[styles.legendText, { color: colors.textSecondary }]}>
-                Schedule
+                {t("Schedule")}
               </Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.dot, { backgroundColor: colors.info }]} />
               <Text style={[styles.legendText, { color: colors.textSecondary }]}>
-                Task due
+                {t("Task due")}
               </Text>
             </View>
             <View style={styles.legendItem}>
@@ -472,7 +499,7 @@ export default function CalendarScreen() {
                 style={[styles.dot, { backgroundColor: colors.warning }]}
               />
               <Text style={[styles.legendText, { color: colors.textSecondary }]}>
-                Milestone
+                {t("Milestone")}
               </Text>
             </View>
           </View>
@@ -481,15 +508,15 @@ export default function CalendarScreen() {
         <View style={styles.agendaHeader}>
           <View>
             <Text style={[styles.agendaDate, { color: colors.textPrimary }]}>
-              {format(selectedDate, "EEEE, MMM d")}
+              {formatCalendarDate(selectedDate, language)}
             </Text>
             <Text style={[styles.agendaCount, { color: colors.textSecondary }]}>
               {eventsByDay.length}{" "}
-              {eventsByDay.length === 1 ? "item" : "items"}
+              {eventsByDay.length === 1 ? t("item") : t("items")}
             </Text>
           </View>
           <Button
-            label="Add schedule"
+            label={t("Add schedule")}
             variant="secondary"
             size="sm"
             fullWidth={false}
@@ -523,14 +550,14 @@ export default function CalendarScreen() {
               Add schedule
             </Text>
             <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
-              {format(selectedDate, "EEEE, MMMM d, yyyy")}
+              {formatCalendarDate(selectedDate, language, true)}
             </Text>
 
             <TextField
-              label="Title"
+              label={t("Title")}
               value={scheduleTitle}
               onChangeText={setScheduleTitle}
-              placeholder="e.g. Deep work session"
+              placeholder={t("e.g. Deep work session")}
               maxLength={200}
               error={scheduleErrors.title}
               editable={!createScheduleMutation.isPending}
@@ -540,7 +567,7 @@ export default function CalendarScreen() {
             <View style={styles.timeRow}>
               <View style={styles.timeField}>
                 <TextField
-                  label="Start (HH:mm)"
+                  label={t("Start (HH:mm)")}
                   value={scheduleStart}
                   onChangeText={setScheduleStart}
                   placeholder="09:00"
@@ -552,7 +579,7 @@ export default function CalendarScreen() {
               </View>
               <View style={styles.timeField}>
                 <TextField
-                  label="End (HH:mm)"
+                  label={t("End (HH:mm)")}
                   value={scheduleEnd}
                   onChangeText={setScheduleEnd}
                   placeholder="10:00"
@@ -565,10 +592,10 @@ export default function CalendarScreen() {
             </View>
 
             <TextField
-              label="Description"
+              label={t("Description")}
               value={scheduleDescription}
               onChangeText={setScheduleDescription}
-              placeholder="Optional details"
+              placeholder={t("Optional details")}
               multiline
               editable={!createScheduleMutation.isPending}
             />
@@ -592,7 +619,7 @@ export default function CalendarScreen() {
 
             <View style={styles.modalActions}>
               <Button
-                label="Cancel"
+                label={t("Cancel")}
                 variant="secondary"
                 onPress={() => setScheduleModalOpen(false)}
                 disabled={createScheduleMutation.isPending}
@@ -600,7 +627,7 @@ export default function CalendarScreen() {
               />
               <Button
                 label={
-                  createScheduleMutation.isPending ? "Saving..." : "Add"
+                  createScheduleMutation.isPending ? t("Saving...") : t("Add")
                 }
                 onPress={handleSaveSchedule}
                 loading={createScheduleMutation.isPending}
