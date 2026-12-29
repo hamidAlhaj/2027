@@ -12,6 +12,7 @@ import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer, ScreenHeader } from "../../../../components/layout/Screen";
+import { useI18n } from "../../../../features/i18n/I18nContext";
 import {
   TaskPriorityBadge,
   TaskStatusBadge,
@@ -43,6 +44,7 @@ const FILTERS: Array<{ value: StatusFilter; label: string }> = [
 
 function TaskCard({ task, onPress }: { task: Task; onPress: () => void }) {
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const subtaskCount = task._count?.subtasks ?? task.subtasks?.length ?? 0;
   const completedSubtasks = task.subtasks
     ? task.subtasks.filter((subtask) => subtask.status === "DONE").length
