@@ -5,6 +5,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import listPlugin from "@fullcalendar/list";
+import arabicLocale from "@fullcalendar/core/locales/ar";
 import type {
   DateSelectArg,
   DatesSetArg,
@@ -121,7 +122,7 @@ export default function CalendarPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useToast();
-  const { t, isRTL } = useI18n();
+  const { t, isRTL, language } = useI18n();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const calendarRef = useRef<FullCalendar>(null);
 
@@ -493,6 +494,8 @@ export default function CalendarPage() {
           ref={calendarRef}
           key={isMobile ? "mobile" : "desktop"}
           plugins={CALENDAR_PLUGINS}
+          locales={[arabicLocale]}
+          locale={language}
           initialView={isMobile ? "listWeek" : "dayGridMonth"}
           headerToolbar={
             isMobile
