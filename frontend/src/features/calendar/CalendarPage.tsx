@@ -464,10 +464,7 @@ export default function CalendarPage() {
           </li>
         </ul>
         <p className="mt-2 text-xs text-text-muted">
-          Select or click a time slot to add a schedule. Drag schedules, task
-          due dates or milestones to reschedule; drag a schedule&apos;s edge to
-          resize it. Times use your local timezone; all-day due dates are
-          date-only and never shift a day.
+          {t("Select or click a time slot to add a schedule. Drag schedules, task due dates or milestones to reschedule; drag a schedule’s edge to resize it. Times use your local timezone; all-day due dates are date-only and never shift a day.")}
         </p>
       </section>
 
