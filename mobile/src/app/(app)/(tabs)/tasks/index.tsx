@@ -97,7 +97,7 @@ function TaskCard({ task, onPress }: { task: Task; onPress: () => void }) {
               color={colors.textSecondary}
             />
             <Text style={[styles.metaText, { color: colors.textSecondary }]}>
-              {formatDateOnly(task.dueDate, "No due date")}
+              {formatDateOnly(task.dueDate, t("No due date"))}
             </Text>
           </View>
           {task.goal ? (
@@ -130,7 +130,7 @@ function TaskCard({ task, onPress }: { task: Task; onPress: () => void }) {
                   style={[styles.metaText, { color: colors.textSecondary }]}
                 >
                   {completedSubtasks !== null
-                    ? `${completedSubtasks}/${subtaskCount} subtasks`
+                    ? `${completedSubtasks}/${subtaskCount} ${t("subtasks")}`
                     : `${subtaskCount} ${
                         subtaskCount === 1 ? "subtask" : "subtasks"
                       }`}
@@ -163,6 +163,7 @@ function TaskCard({ task, onPress }: { task: Task; onPress: () => void }) {
 export default function TasksScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
@@ -195,13 +196,15 @@ export default function TasksScreen() {
             icon="checkbox-outline"
             title={
               statusFilter === "ALL"
-                ? "No tasks yet"
-                : `No ${TASK_STATUS_LABELS[statusFilter]} tasks`
+                ? t("No tasks yet")
+                : t("No {status} tasks", {
+                    status: t(TASK_STATUS_LABELS[statusFilter]),
+                  })
             }
             description={
               statusFilter === "ALL"
-                ? "Create a task to start planning what needs to get done."
-                : "Try another status filter or create a new task."
+                ? t("Create a task to start planning what needs to get done.")
+                : t("Try another status filter or create a new task.")
             }
             action={
               statusFilter === "ALL" ? (
@@ -291,7 +294,7 @@ export default function TasksScreen() {
                     { color: active ? colors.onBrand : colors.textSecondary },
                   ]}
                 >
-                  {filter.label}
+                  {t(filter.label)}
                 </Text>
               </Pressable>
             );
