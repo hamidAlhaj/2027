@@ -1,15 +1,29 @@
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, LoaderCircle, Moon, Sun } from "lucide-react";
+import {
+  Check,
+  Download,
+  LoaderCircle,
+  Moon,
+  Sun,
+  Upload,
+} from "lucide-react";
 
+import { Button } from "../../components/ui/Button";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
 import { applyTheme } from "../../lib/theme";
+import { exportBackup, restoreBackup } from "../../services/api/backup";
 import { getApiErrorMessage } from "../../services/api/client";
 import { getSettings, updateSettings } from "../../services/api/settings";
 import { queryKeys } from "../../services/api/queryKeys";
-import type { Settings, ThemePreference } from "../../types/api";
+import type {
+  PlannerBackup,
+  Settings,
+  ThemePreference,
+} from "../../types/api";
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -31,15 +45,134 @@ const THEME_OPTIONS: Array<{
   },
 ];
 
+function downloadBackupJson(backup: PlannerBackup) {
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `planner-2027-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function isPlannerBackupShape(value: unknown): value is PlannerBackup {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+
+  const candidate = value as { metadata?: unknown; data?: unknown };
+  if (
+    typeof candidate.metadata !== "object" ||
+    candidate.metadata === null ||
+    typeof candidate.data !== "object" ||
+    candidate.data === null
+  ) {
+    return false;
+  }
+
+  const metadata = candidate.metadata as {
+    app?: unknown;
+    schemaVersion?: unknown;
+  };
+
+  return (
+    metadata.app === "2027 Productivity Planner" &&
+    metadata.schemaVersion === 1
+  );
+}
+
+function restoredThemeFrom(payload: PlannerBackup): ThemePreference | null {
+  const theme = payload.data?.settings?.theme;
+  return theme === "light" || theme === "dark" ? theme : null;
+}
+
+interface PendingRestore {
+  fileName: string;
+  payload: PlannerBackup;
+}
+
 export default function SettingsPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<PendingRestore | null>(
+    null,
+  );
 
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
     queryFn: getSettings,
   });
+
+  const exportMutation = useMutation({
+    mutationFn: exportBackup,
+    onMutate: () => setBackupError(null),
+    onSuccess: (backup) => {
+      downloadBackupJson(backup);
+      notify("Backup downloaded.");
+    },
+    onError: (error) => setBackupError(getApiErrorMessage(error)),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: (payload: PlannerBackup) => restoreBackup(payload),
+    onMutate: () => setRestoreError(null),
+    onSuccess: async (result, payload) => {
+      const restoredTheme = restoredThemeFrom(payload);
+      if (restoredTheme) applyTheme(restoredTheme);
+
+      setPendingRestore(null);
+      setBackupError(null);
+      setRestoreError(null);
+      notify(
+        `Backup restored: ${result.totals.created} added, ${result.totals.updated} updated. Existing records not in the file were kept.`,
+      );
+      await queryClient.invalidateQueries();
+    },
+    onError: (error) => setRestoreError(getApiErrorMessage(error)),
+  });
+
+  const handleBackupFileChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    setBackupError(null);
+    setRestoreError(null);
+
+    try {
+      const text = await file.text();
+      let parsed: unknown;
+
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        setBackupError("The selected file is not valid JSON.");
+        return;
+      }
+
+      if (!isPlannerBackupShape(parsed)) {
+        setBackupError(
+          "The selected file is not a version 1 backup exported from this planner.",
+        );
+        return;
+      }
+
+      setPendingRestore({ fileName: file.name, payload: parsed });
+    } catch {
+      setBackupError("Unable to read the selected file. Please try again.");
+    }
+  };
 
   const themeMutation = useMutation({
     mutationFn: (theme: ThemePreference) => updateSettings({ theme }),
@@ -229,6 +362,108 @@ export default function SettingsPage() {
           </span>
         </div>
       </section>
+
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <div>
+          <h3 className="text-base font-semibold text-text-primary">
+            Data backup
+          </h3>
+          <p className="mt-1 max-w-2xl text-sm text-text-secondary">
+            Download a complete JSON backup of goals, milestones, tasks,
+            recurring templates, time entries, schedules and settings. Restoring
+            merges records by ID and never deletes records that are already in
+            the planner.
+          </p>
+        </div>
+
+        {backupError ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-crimson/30 bg-crimson-soft px-3 py-2 text-sm font-medium text-crimson"
+          >
+            {backupError}
+          </div>
+        ) : null}
+
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button
+            variant="secondary"
+            onClick={() => exportMutation.mutate()}
+            loading={exportMutation.isPending}
+            disabled={restoreMutation.isPending}
+          >
+            <Download size={16} />
+            Download backup JSON
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => fileInputRef.current?.click()}
+            loading={restoreMutation.isPending}
+            disabled={exportMutation.isPending}
+          >
+            <Upload size={16} />
+            Restore from file
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            aria-label="Choose backup JSON file"
+            tabIndex={-1}
+            onChange={(event) => void handleBackupFileChange(event)}
+          />
+        </div>
+
+        <div className="mt-4 rounded-lg border border-border bg-surface-muted/60 px-3 py-2 text-xs text-text-secondary">
+          <p className="font-semibold text-text-primary">How restore works</p>
+          <p className="mt-1">
+            Records with the same ID are updated from the backup, missing records
+            are added, and records that exist only in the planner are kept.
+            Restore is transactional: if validation or a running-timer conflict
+            fails, no data is changed.
+          </p>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingRestore)}
+        onClose={() => {
+          if (!restoreMutation.isPending) {
+            setPendingRestore(null);
+            setRestoreError(null);
+          }
+        }}
+        onConfirm={() => {
+          if (pendingRestore) restoreMutation.mutate(pendingRestore.payload);
+        }}
+        title="Restore backup?"
+        description={
+          pendingRestore
+            ? `Restore "${pendingRestore.fileName}" into this planner?`
+            : ""
+        }
+        confirmLabel="Restore backup"
+        tone="primary"
+        isPending={restoreMutation.isPending}
+        error={restoreError}
+      >
+        <ul className="list-disc space-y-1 pl-5 text-xs">
+          <li>
+            Records with the same ID are updated from the backup and missing
+            records are added.
+          </li>
+          <li>
+            Records that already exist in the planner but are not in this file
+            are kept; nothing is deleted.
+          </li>
+          <li>Settings from the backup, including the theme, are applied.</li>
+          <li>
+            If the restore fails validation or conflicts with a running timer,
+            no changes are written.
+          </li>
+        </ul>
+      </ConfirmDialog>
     </div>
   );
 }

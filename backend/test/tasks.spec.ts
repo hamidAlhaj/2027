@@ -173,6 +173,98 @@ describe("TasksService (integration)", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it("serializes concurrent creation into unique sort orders", async () => {
+    await Promise.all(
+      Array.from({ length: 4 }, (_, index) =>
+        service.create({ title: `Concurrent task ${index + 1}` }),
+      ),
+    );
+
+    const stored = await prisma.task.findMany({
+      orderBy: { sortOrder: "asc" },
+    });
+
+    expect(stored).toHaveLength(4);
+    expect(stored.map((task) => task.sortOrder)).toEqual([0, 1, 2, 3]);
+
+    const listed = await service.findAll({});
+    expect(listed.map((task) => task.sortOrder)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("orders subtasks per parent across statuses and normalizes moved scopes", async () => {
+    const parentA = await service.create({ title: "Parent A" });
+    const parentB = await service.create({ title: "Parent B" });
+    const subtaskA1 = await service.create({
+      title: "Subtask A1",
+      parentId: parentA.id,
+      status: TaskStatus.DONE,
+    });
+    const subtaskA2 = await service.create({
+      title: "Subtask A2",
+      parentId: parentA.id,
+      status: TaskStatus.TODO,
+    });
+    const subtaskB1 = await service.create({
+      title: "Subtask B1",
+      parentId: parentB.id,
+      status: TaskStatus.TODO,
+    });
+
+    expect(subtaskA1.sortOrder).toBe(0);
+    expect(subtaskA2.sortOrder).toBe(1);
+    expect(subtaskB1.sortOrder).toBe(0);
+
+    const movedToParentB = await service.update(subtaskA2.id, {
+      parentId: parentB.id,
+    });
+    expect(movedToParentB.sortOrder).toBe(1);
+
+    const remainingUnderA = await prisma.task.findMany({
+      where: { parentId: parentA.id },
+      orderBy: { sortOrder: "asc" },
+    });
+    expect(remainingUnderA.map((task) => [task.id, task.sortOrder])).toEqual([
+      [subtaskA1.id, 0],
+    ]);
+
+    const underB = await prisma.task.findMany({
+      where: { parentId: parentB.id },
+      orderBy: { sortOrder: "asc" },
+    });
+    expect(underB.map((task) => [task.id, task.sortOrder])).toEqual([
+      [subtaskB1.id, 0],
+      [subtaskA2.id, 1],
+    ]);
+
+    const completedSubtask = await service.update(subtaskA2.id, {
+      status: TaskStatus.DONE,
+    });
+    expect(completedSubtask.sortOrder).toBe(1);
+
+    const promoted = await service.update(subtaskA2.id, {
+      parentId: null,
+      status: TaskStatus.TODO,
+    });
+    expect(promoted.parentId).toBeNull();
+    expect(promoted.sortOrder).toBe(2);
+
+    const remainingUnderB = await prisma.task.findMany({
+      where: { parentId: parentB.id },
+      orderBy: { sortOrder: "asc" },
+    });
+    expect(remainingUnderB.map((task) => [task.id, task.sortOrder])).toEqual([
+      [subtaskB1.id, 0],
+    ]);
+
+    const topLevel = await service.findAll({ status: TaskStatus.TODO });
+    expect(topLevel.map((task) => task.id)).toEqual([
+      parentA.id,
+      parentB.id,
+      subtaskA2.id,
+    ]);
+    expect(topLevel.map((task) => task.sortOrder)).toEqual([0, 1, 2]);
+  });
+
   it("keeps tasks when their milestone is deleted", async () => {
     const goal = await prisma.goal.create({ data: { title: "Goal" } });
     const milestone = await milestonesService.create(goal.id, {

@@ -284,3 +284,43 @@ export interface RecurringTaskPayload {
   endDate?: string | null;
   isActive?: boolean;
 }
+
+export interface PlannerBackup {
+  metadata: {
+    app: string;
+    schemaVersion: number;
+    exportedAt: string;
+    plannerYear: number;
+  };
+  data: {
+    goals: unknown[];
+    milestones: unknown[];
+    recurringTasks: unknown[];
+    tasks: unknown[];
+    timeEntries: unknown[];
+    schedules: unknown[];
+    settings: {
+      theme: ThemePreference;
+      year: number;
+    };
+  };
+}
+
+export interface RestoreCount {
+  created: number;
+  updated: number;
+}
+
+export interface RestoreBackupResult {
+  message: string;
+  summary: {
+    goals: RestoreCount;
+    milestones: RestoreCount;
+    recurringTasks: RestoreCount;
+    tasks: RestoreCount;
+    timeEntries: RestoreCount;
+    schedules: RestoreCount;
+    settings: RestoreCount;
+  };
+  totals: RestoreCount;
+}
