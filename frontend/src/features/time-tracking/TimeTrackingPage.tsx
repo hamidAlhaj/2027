@@ -77,6 +77,7 @@ export default function TimeTrackingPage() {
   });
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [startGoalId, setStartGoalId] = useState("");
   const [startTaskId, setStartTaskId] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
 
@@ -98,6 +99,10 @@ export default function TimeTrackingPage() {
   const goals = useMemo<Goal[]>(() => goalsQuery.data ?? [], [goalsQuery.data]);
   const taskOptions = useMemo(() => flattenTaskOptions(tasks), [tasks]);
   const goalOptions = useMemo<GoalOption[]>(() => goals.map((goal) => ({ id: goal.id, title: goal.title })), [goals]);
+  const timerTaskOptions = useMemo(
+    () => taskOptions.filter((task) => task.goalId === startGoalId),
+    [taskOptions, startGoalId],
+  );
   const dailyQuery = useQuery({
     queryKey: [...queryKeys.timeEntries, "daily", dailyDate],
     queryFn: () => getDailyActivity(dailyDate),
@@ -116,10 +121,13 @@ export default function TimeTrackingPage() {
     mutationFn: () =>
       createTimeEntry({
         startAt: new Date().toISOString(),
+        goalId: startGoalId,
         taskId: startTaskId || null,
+        source: "TIMER",
       }),
     onSuccess: async () => {
       setStartError(null);
+      setStartGoalId("");
       setStartTaskId("");
       setNowMs(Date.now());
       await invalidateTimeEntryRelated(queryClient);
@@ -205,6 +213,10 @@ export default function TimeTrackingPage() {
   const handleStart = (event: FormEvent) => {
     event.preventDefault();
     if (activeEntry || startMutation.isPending) return;
+    if (!startGoalId) {
+      setStartError(t("Goal is required."));
+      return;
+    }
     setStartError(null);
     startMutation.mutate();
   };
@@ -303,6 +315,30 @@ export default function TimeTrackingPage() {
                 >
                   <div className="min-w-0 sm:w-64">
                     <label
+                      htmlFor="timer-goal"
+                      className="mb-1.5 block text-xs font-medium text-text-secondary"
+                    >
+                      {t("Goal (required)")}
+                    </label>
+                    <Select
+                      id="timer-goal"
+                      value={startGoalId}
+                      onChange={(event) => {
+                        setStartGoalId(event.target.value);
+                        setStartTaskId("");
+                      }}
+                      disabled={startMutation.isPending}
+                    >
+                      <option value="">{t("Select goal")}</option>
+                      {goalOptions.map((goal) => (
+                        <option key={goal.id} value={goal.id}>
+                          {goal.title}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="min-w-0 sm:w-64">
+                    <label
                       htmlFor="timer-task"
                       className="mb-1.5 block text-xs font-medium text-text-secondary"
                     >
@@ -312,10 +348,10 @@ export default function TimeTrackingPage() {
                       id="timer-task"
                       value={startTaskId}
                       onChange={(event) => setStartTaskId(event.target.value)}
-                      disabled={startMutation.isPending}
+                      disabled={startMutation.isPending || !startGoalId}
                     >
                       <option value="">{t("No task")}</option>
-                      {taskOptions.map((task) => (
+                      {timerTaskOptions.map((task) => (
                         <option key={task.id} value={task.id}>
                           {task.title}
                         </option>
