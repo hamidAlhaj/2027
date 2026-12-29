@@ -8,6 +8,9 @@ import { MilestonesModule } from "./milestones/milestones.module";
 import { TasksModule } from "./tasks/tasks.module";
 import { TimeEntriesModule } from "./time-entries/time-entries.module";
 import { SchedulesModule } from "./schedules/schedules.module";
+import { CalendarModule } from "./calendar/calendar.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
+import { SettingsModule } from "./settings/settings.module";
 
 @Module({
   imports: [
@@ -18,6 +21,9 @@ import { SchedulesModule } from "./schedules/schedules.module";
     TasksModule,
     TimeEntriesModule,
     SchedulesModule,
+    CalendarModule,
+    DashboardModule,
+    SettingsModule,
   ],
   controllers: [HealthController],
 })
