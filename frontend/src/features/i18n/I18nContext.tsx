@@ -279,6 +279,40 @@ const AR: Record<string, string> = {
   "No time has been tracked yet.": "لم يتم تسجيل أي وقت بعد.",
   "Unassigned time entry": "سجل وقت غير مرتبط"
 
+  "Time budget": "ميزانية الوقت",
+  "time progress": "تقدم الوقت",
+  "Exceeded target by": "تجاوزت الهدف بمقدار",
+  "tracked so far": "مسجل حتى الآن",
+  milestones: "مراحل",
+  tasks: "مهام",
+  "View details": "عرض التفاصيل",
+  "Goal deleted.": "تم حذف الهدف.",
+  "Set 2027 goals, break them into milestones and track actual time against optional hour targets.": "حدد أهداف 2027 وقسّمها إلى مراحل وتابع الوقت الفعلي مقابل عدد الساعات المستهدف.",
+  "Add goal": "إضافة هدف",
+  "Goal filters": "تصفية الأهداف",
+  "Search goals": "البحث عن الأهداف",
+  "Search goals...": "ابحث عن هدف...",
+  "Filter by status": "تصفية حسب الحالة",
+  "All statuses": "كل الحالات",
+  "Filter by dates": "تصفية حسب التواريخ",
+  "All dates": "كل التواريخ",
+  "Active now": "نشطة حالياً",
+  "No dates set": "دون تواريخ",
+  "of": "من",
+  "Clear filters": "مسح عوامل التصفية",
+  "Loading goals...": "جارٍ تحميل الأهداف...",
+  "Unable to load goals": "تعذر تحميل الأهداف",
+  "Create your first 2027 goal to start tracking milestones, linked tasks and time.": "أنشئ أول هدف لعام 2027 لبدء متابعة المراحل والمهام المرتبطة والوقت المنجز.",
+  "No goals match your filters": "لا توجد أهداف تطابق عوامل التصفية",
+  "Try a different search, status or date filter.": "جرّب البحث أو الحالة أو التاريخ بطريقة مختلفة.",
+  "Its milestones will also be deleted. Linked tasks and tracked time entries are kept but become unlinked from this goal.": "سيتم حذف المراحل المرتبطة به أيضاً. ستبقى المهام وسجلات الوقت المرتبطة، لكن سيتم فصلها عن هذا الهدف.",
+  "Start:": "البداية:",
+  "Target:": "المستهدف:",
+  "No time target set": "لم يتم تحديد ساعات مستهدفة",
+  "Start date": "تاريخ البدء",
+  "Target date": "التاريخ المستهدف",
+  "Not set": "غير محدد"
+
 };
  
 interface I18nContextValue {
