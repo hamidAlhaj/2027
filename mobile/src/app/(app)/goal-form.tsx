@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer } from "../../components/layout/Screen";
+import { useI18n } from "../../features/i18n/I18nContext";
 import { StackHeader } from "../../components/layout/StackHeader";
 import { Button } from "../../components/ui/Button";
 import { OptionPicker } from "../../components/ui/OptionPicker";
@@ -32,6 +33,7 @@ import type { GoalPayload, GoalStatus } from "../../types/api";
 export default function GoalFormScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id?: string }>();
   const goalId = typeof params.id === "string" ? params.id : undefined;
@@ -91,24 +93,24 @@ export default function GoalFormScreen() {
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 150) {
-      errors.title = "Title must be 150 characters or fewer.";
+      errors.title = t("Title must be 150 characters or fewer.");
     }
 
     if (description.trim().length > 5000) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     const trimmedStart = startDate.trim();
     const trimmedTarget = targetDate.trim();
 
     if (trimmedStart && !isValidDateInputValue(trimmedStart)) {
-      errors.startDate = "Use the format YYYY-MM-DD.";
+      errors.startDate = t("Use the format YYYY-MM-DD.");
     }
 
     if (trimmedTarget && !isValidDateInputValue(trimmedTarget)) {
-      errors.targetDate = "Use the format YYYY-MM-DD.";
+      errors.targetDate = t("Use the format YYYY-MM-DD.");
     }
 
     if (
@@ -118,14 +120,14 @@ export default function GoalFormScreen() {
       trimmedTarget &&
       trimmedTarget < trimmedStart
     ) {
-      errors.targetDate = "Target date cannot be earlier than start date.";
+      errors.targetDate = t("Target date cannot be earlier than start date.");
     }
 
     let parsedTargetMinutes: number | null = null;
     if (targetMinutes.trim() !== "") {
       const value = Number(targetMinutes);
       if (!Number.isInteger(value) || value < 1) {
-        errors.targetMinutes = "Target minutes must be a whole number of 1 or more.";
+        errors.targetMinutes = t("Target minutes must be a whole number of 1 or more.");
       } else {
         parsedTargetMinutes = value;
       }
@@ -151,13 +153,13 @@ export default function GoalFormScreen() {
   return (
     <ScreenContainer>
       <StackHeader
-        title={editing ? "Edit goal" : "New goal"}
-        subtitle={editing ? "Update goal details" : "Set a direction for 2027"}
+        title={t(editing ? "Edit goal" : "New goal")}
+        subtitle={t(editing ? "Update goal details" : "Set a direction for 2027")}
       />
 
       {editing && goalQuery.isPending ? (
         <View style={styles.center}>
-          <Text style={{ color: colors.textSecondary }}>Loading goal...</Text>
+          <Text style={{ color: colors.textSecondary }}>{t("Loading goal...")}</Text>
         </View>
       ) : editing && goalQuery.isError ? (
         <View style={styles.errorCard}>
@@ -175,10 +177,10 @@ export default function GoalFormScreen() {
             keyboardShouldPersistTaps="handled"
           >
             <TextField
-              label="Title"
+              label={t("Title")}
               value={title}
               onChangeText={setTitle}
-              placeholder="e.g. Launch my portfolio"
+              placeholder={t("e.g. Launch my portfolio")}
               maxLength={150}
               error={fieldErrors.title}
               editable={!mutation.isPending}
@@ -186,10 +188,10 @@ export default function GoalFormScreen() {
             />
 
             <TextField
-              label="Description"
+              label={t("Description")}
               value={description}
               onChangeText={setDescription}
-              placeholder="Optional details or why this matters"
+              placeholder={t("Optional details or why this matters")}
               multiline
               error={fieldErrors.description}
               editable={!mutation.isPending}
@@ -200,7 +202,7 @@ export default function GoalFormScreen() {
                 Status
               </Text>
               <Button
-                label={selectedStatusLabel}
+                label={t(selectedStatusLabel)}
                 variant="secondary"
                 onPress={() => setStatusPickerOpen(true)}
                 disabled={mutation.isPending}
@@ -217,10 +219,10 @@ export default function GoalFormScreen() {
             <View style={styles.row}>
               <View style={styles.rowItem}>
                 <TextField
-                  label="Start date"
+                  label={t("Start date")}
                   value={startDate}
                   onChangeText={setStartDate}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={t("Use the format YYYY-MM-DD.")}
                   autoCapitalize="none"
                   error={fieldErrors.startDate}
                   editable={!mutation.isPending}
@@ -228,10 +230,10 @@ export default function GoalFormScreen() {
               </View>
               <View style={styles.rowItem}>
                 <TextField
-                  label="Target date"
+                  label={t("Target date")}
                   value={targetDate}
                   onChangeText={setTargetDate}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={t("Use the format YYYY-MM-DD.")}
                   autoCapitalize="none"
                   error={fieldErrors.targetDate}
                   editable={!mutation.isPending}
@@ -240,12 +242,12 @@ export default function GoalFormScreen() {
             </View>
 
             <TextField
-              label="Target minutes"
+              label={t("Target minutes")}
               value={targetMinutes}
               onChangeText={setTargetMinutes}
-              placeholder="e.g. 600"
+              placeholder={t("e.g. 600")}
               keyboardType="number-pad"
-              hint="Optional time target used to calculate progress."
+              hint={t("Optional time target used to calculate progress.")}
               error={fieldErrors.targetMinutes}
               editable={!mutation.isPending}
             />
@@ -275,10 +277,10 @@ export default function GoalFormScreen() {
             <Button
               label={
                 mutation.isPending
-                  ? "Saving..."
+                  ? t("Saving...")
                   : editing
-                    ? "Save changes"
-                    : "Create goal"
+                    ? t("Save changes")
+                    : t("Create goal")
               }
               onPress={handleSubmit}
               loading={mutation.isPending}
@@ -291,7 +293,7 @@ export default function GoalFormScreen() {
 
       <OptionPicker
         visible={statusPickerOpen}
-        title="Goal status"
+        title={t("Goal status")}
         options={GOAL_STATUS_OPTIONS}
         selectedValue={status}
         onSelect={(value) => setStatus(value as GoalStatus)}
