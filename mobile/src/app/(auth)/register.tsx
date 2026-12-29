@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useI18n } from "../../features/i18n/I18nContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { AuthScreen } from "../../components/layout/AuthScreen";
@@ -21,6 +22,7 @@ interface FieldErrors {
 export default function RegisterScreen() {
   const { register } = useAuth();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,7 +73,7 @@ export default function RegisterScreen() {
 
   return (
     <AuthScreen
-      title="Create your account"
+      title={t("Create your account")}
       subtitle="Start planning 2027 with your own private, synced workspace."
     >
       {formError ? (
@@ -97,7 +99,7 @@ export default function RegisterScreen() {
       ) : null}
 
       <TextField
-        label="Email"
+        label={t("Email")}
         value={email}
         onChangeText={(value) => {
           setEmail(value);
@@ -105,7 +107,7 @@ export default function RegisterScreen() {
             setFieldErrors((current) => ({ ...current, email: undefined }));
           }
         }}
-        placeholder="you@example.com"
+        placeholder={t("you@example.com")}
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
@@ -117,7 +119,7 @@ export default function RegisterScreen() {
       />
 
       <TextField
-        label="Password"
+        label={t("Password")}
         value={password}
         onChangeText={(value) => {
           setPassword(value);
@@ -141,7 +143,7 @@ export default function RegisterScreen() {
       />
 
       <TextField
-        label="Confirm password"
+        label={t("Confirm password")}
         value={confirmPassword}
         onChangeText={(value) => {
           setConfirmPassword(value);
@@ -191,7 +193,7 @@ export default function RegisterScreen() {
           accessibilityLabel="Sign in"
           hitSlop={6}
         >
-          <Text style={[styles.link, { color: colors.brand }]}>Sign in</Text>
+          <Text style={[styles.link, { color: colors.brand }]}>{t("Sign in")}</Text>
         </Pressable>
       </View>
     </AuthScreen>
