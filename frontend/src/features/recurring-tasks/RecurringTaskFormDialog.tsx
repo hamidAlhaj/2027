@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   RECURRENCE_FREQUENCY_OPTIONS,
   TASK_PRIORITY_OPTIONS,
@@ -60,6 +61,7 @@ function RecurringTaskFormDialogContent({
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const [title, setTitle] = useState(template?.title ?? "");
   const [description, setDescription] = useState(
@@ -95,8 +97,8 @@ function RecurringTaskFormDialogContent({
       await invalidateRecurringRelated(queryClient);
       notify(
         template
-          ? "Recurring template updated. Existing occurrences were not changed."
-          : "Recurring template created.",
+          ? t("Recurring template updated. Existing occurrences were not changed.")
+          : t("Recurring template created."),
       );
       onClose();
     },
@@ -126,13 +128,13 @@ function RecurringTaskFormDialogContent({
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 200) {
-      errors.title = "Title must be 200 characters or fewer.";
+      errors.title = t("Title must be 200 characters or fewer.");
     }
 
     if (description.trim().length > 5000) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     const parsedInterval = Number(interval);
@@ -141,15 +143,15 @@ function RecurringTaskFormDialogContent({
       parsedInterval < 1 ||
       parsedInterval > 365
     ) {
-      errors.interval = "Interval must be a whole number from 1 to 365.";
+      errors.interval = t("Interval must be a whole number from 1 to 365.");
     }
 
     if (!startDate) {
-      errors.startDate = "Start date is required.";
+      errors.startDate = t("Start date is required.");
     }
 
     if (startDate && endDate && endDate < startDate) {
-      errors.endDate = "End date must be on or after the start date.";
+      errors.endDate = t("End date must be on or after the start date.");
     }
 
     if (frequency === "WEEKLY") {
@@ -158,7 +160,7 @@ function RecurringTaskFormDialogContent({
         unique.size !== weekdays.length ||
         weekdays.some((day) => day < 0 || day > 6)
       ) {
-        errors.weekdays = "Select valid weekdays between Sunday and Saturday.";
+        errors.weekdays = t("Select valid weekdays between Sunday and Saturday.");
       }
     }
 
@@ -204,11 +206,11 @@ function RecurringTaskFormDialogContent({
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title={template ? "Edit recurring template" : "Create recurring template"}
+      title={t(template ? "Edit recurring template" : "Create recurring template")}
       description={
         template
-          ? "Changes apply to future generations only. Existing generated occurrences are never rewritten automatically."
-          : "Define a repeating pattern, then generate occurrences into a chosen date range. Each occurrence becomes a normal, independent task."
+          ? t("Changes apply to future generations only. Existing generated occurrences are never rewritten automatically.")
+          : t("Define a repeating pattern, then generate occurrences into a chosen date range. Each occurrence becomes a normal, independent task.")
       }
       size="lg"
       footer={
@@ -218,17 +220,17 @@ function RecurringTaskFormDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
-            {template ? "Save changes" : "Create template"}
+            {template ? t("Save changes") : t("Create template")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Title"
+          label={t("Title")}
           htmlFor={`${formId}-title`}
           required
           error={fieldErrors.title}
@@ -237,14 +239,14 @@ function RecurringTaskFormDialogContent({
             id={`${formId}-title`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Weekly planning review"
+            placeholder={t("e.g. Weekly planning review")}
             maxLength={200}
             autoFocus
           />
         </FormField>
 
         <FormField
-          label="Description"
+          label={t("Description")}
           htmlFor={`${formId}-description`}
           error={fieldErrors.description}
         >
@@ -253,12 +255,12 @@ function RecurringTaskFormDialogContent({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
-            placeholder="Optional details copied to each generated occurrence"
+            placeholder={t("Optional details copied to each generated occurrence")}
           />
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Priority" htmlFor={`${formId}-priority`}>
+          <FormField label={t("Priority")} htmlFor={`${formId}-priority`}>
             <Select
               id={`${formId}-priority`}
               value={priority}
@@ -268,13 +270,13 @@ function RecurringTaskFormDialogContent({
             >
               {TASK_PRIORITY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </Select>
           </FormField>
 
-          <FormField label="Frequency" htmlFor={`${formId}-frequency`}>
+          <FormField label={t("Frequency")} htmlFor={`${formId}-frequency`}>
             <Select
               id={`${formId}-frequency`}
               value={frequency}
@@ -284,7 +286,7 @@ function RecurringTaskFormDialogContent({
             >
               {RECURRENCE_FREQUENCY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </Select>
@@ -293,15 +295,15 @@ function RecurringTaskFormDialogContent({
 
         <div className="grid gap-4 sm:grid-cols-3">
           <FormField
-            label="Interval"
+            label={t("Interval")}
             htmlFor={`${formId}-interval`}
             required
             hint={
               frequency === "DAILY"
-                ? "Every N days"
+                ? t("Every N days")
                 : frequency === "WEEKLY"
-                  ? "Every N weeks"
-                  : "Every N months"
+                  ? t("Every N weeks")
+                  : t("Every N months")
             }
             error={fieldErrors.interval}
           >
@@ -318,7 +320,7 @@ function RecurringTaskFormDialogContent({
           </FormField>
 
           <FormField
-            label="Start date"
+            label={t("Start date")}
             htmlFor={`${formId}-start`}
             required
             error={fieldErrors.startDate}
@@ -332,9 +334,9 @@ function RecurringTaskFormDialogContent({
           </FormField>
 
           <FormField
-            label="End date"
+            label={t("End date")}
             htmlFor={`${formId}-end`}
-            hint="Optional"
+            hint={t("Optional")}
             error={fieldErrors.endDate}
           >
             <Input
@@ -349,11 +351,10 @@ function RecurringTaskFormDialogContent({
         {frequency === "WEEKLY" ? (
           <fieldset>
             <legend className="text-sm font-medium text-text-primary">
-              Weekdays
+              {t("Weekdays")}
             </legend>
             <p className="mt-1 text-xs text-text-muted">
-              Weeks are anchored on Sunday. Leave every day unselected to repeat
-              on the weekday of the start date.
+              {t("Weeks are anchored on Sunday. Leave every day unselected to repeat on the weekday of the start date.")}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {WEEKDAY_OPTIONS.map((day) => {
@@ -363,8 +364,8 @@ function RecurringTaskFormDialogContent({
                     key={day.value}
                     type="button"
                     aria-pressed={selected}
-                    aria-label={day.label}
-                    title={day.label}
+                    aria-label={t(day.label)}
+                    title={t(day.label)}
                     onClick={() => toggleWeekday(day.value)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                       selected
@@ -372,7 +373,7 @@ function RecurringTaskFormDialogContent({
                         : "border-border-strong bg-surface text-text-secondary hover:bg-surface-hover hover:text-text-primary"
                     }`}
                   >
-                    {day.short}
+                    {t(day.short)}
                   </button>
                 );
               })}
@@ -387,9 +388,7 @@ function RecurringTaskFormDialogContent({
 
         {frequency === "MONTHLY" ? (
           <p className="rounded-lg border border-border bg-surface-muted px-3 py-2 text-xs text-text-secondary">
-            Monthly occurrences repeat on the start date&apos;s day of month. For
-            day 29, 30 or 31 in shorter months, the last valid day of that month
-            is used.
+            {t("Monthly occurrences repeat on the start date’s day of month. For day 29, 30 or 31 in shorter months, the last valid day of that month is used.")}
           </p>
         ) : null}
 
