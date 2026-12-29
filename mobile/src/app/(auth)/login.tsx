@@ -32,13 +32,13 @@ export default function LoginScreen() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      nextErrors.email = "Email is required";
+      nextErrors.email = t("Email is required");
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      nextErrors.email = "Enter a valid email address";
+      nextErrors.email = t("Enter a valid email address");
     }
 
     if (!password) {
-      nextErrors.password = "Password is required";
+      nextErrors.password = t("Password is required");
     }
 
     setFieldErrors(nextErrors);
@@ -116,7 +116,7 @@ export default function LoginScreen() {
             }));
           }
         }}
-        placeholder="Enter your password"
+        placeholder={t("Enter your password")}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="current-password"
@@ -128,7 +128,7 @@ export default function LoginScreen() {
       />
 
       <Button
-        label={submitting ? "Signing in..." : "Sign in"}
+        label={submitting ? t("Signing in...") : t("Sign in")}
         onPress={() => void handleSubmit()}
         loading={submitting}
         disabled={submitting}
@@ -142,17 +142,17 @@ export default function LoginScreen() {
 
       <View style={styles.footerRow}>
         <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-          New to 2027 Planner?
+          {t("New to 2027 Planner?")}
         </Text>
         <Pressable
           onPress={() => router.push("/register")}
           disabled={submitting}
           accessibilityRole="button"
-          accessibilityLabel="Create an account"
+          accessibilityLabel={t("Create an account")}
           hitSlop={6}
         >
           <Text style={[styles.link, { color: colors.brand }]}>
-            Create an account
+            {t("Create an account")}
           </Text>
         </Pressable>
       </View>
