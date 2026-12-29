@@ -3,9 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { ChevronDown, LoaderCircle, LogOut, Settings } from "lucide-react";
 
 import { useAuth } from "../../features/auth/AuthContext";
+import { useI18n } from "../../features/i18n/I18nContext";
 
 export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -62,7 +64,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-            Signed in as
+            {t("Signed in as")}
           </span>
           <span className="block truncate text-sm font-medium text-text-primary">
             {user.email}
@@ -77,12 +79,12 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
       {open ? (
         <div
           role="menu"
-          aria-label="Account menu"
+          aria-label={t("Account menu")}
           className="absolute bottom-full left-0 z-50 mb-2 w-full min-w-56 overflow-hidden rounded-lg border border-border bg-surface p-1.5 shadow-xl"
         >
           <div className="border-b border-border px-2.5 pb-2 pt-1">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-              Account
+              {t("Account")}
             </p>
             <p className="mt-0.5 truncate text-sm font-medium text-text-primary">
               {user.email}
@@ -98,7 +100,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
             className="mt-1 flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium text-text-secondary transition hover:bg-surface-hover hover:text-text-primary"
           >
             <Settings size={16} aria-hidden="true" />
-            Settings
+            {t("Settings")}
           </Link>
           <button
             type="button"
@@ -112,7 +114,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
             ) : (
               <LogOut size={16} aria-hidden="true" />
             )}
-            {loggingOut ? "Signing out..." : "Sign out"}
+            {loggingOut ? t("Signing out...") : t("Sign out")}
           </button>
         </div>
       ) : null}
