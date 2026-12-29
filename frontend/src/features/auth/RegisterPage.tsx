@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input } from "../../components/ui/Form";
 import { getApiErrorMessage } from "../../services/api/client";
 import { AuthShell } from "./AuthShell";
+import { useI18n } from "../i18n/I18nContext";
 import { useAuth } from "./AuthContext";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,6 +19,7 @@ interface RegisterFieldErrors {
 
 export default function RegisterPage() {
   const { register } = useAuth();
+  const { t, isRTL } = useI18n();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,23 +37,23 @@ export default function RegisterPage() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      nextErrors.email = "Email is required";
+      nextErrors.email = t("Email is required");
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      nextErrors.email = "Enter a valid email address";
+      nextErrors.email = t("Enter a valid email address");
     }
 
     if (!password) {
-      nextErrors.password = "Password is required";
+      nextErrors.password = t("Password is required");
     } else if (password.length < 8) {
-      nextErrors.password = "Password must be at least 8 characters long";
+      nextErrors.password = t("Password must be at least 8 characters long");
     } else if (password.length > 128) {
-      nextErrors.password = "Password must be at most 128 characters long";
+      nextErrors.password = t("Password must be at most 128 characters long");
     }
 
     if (!confirmPassword) {
-      nextErrors.confirmPassword = "Please confirm your password";
+      nextErrors.confirmPassword = t("Please confirm your password");
     } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = "Passwords do not match";
+      nextErrors.confirmPassword = t("Passwords do not match");
     }
 
     setFieldErrors(nextErrors);
@@ -73,8 +75,8 @@ export default function RegisterPage() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Start planning 2027 with your own private, synced workspace."
+      title={t("Create your account")}
+      subtitle={t("Start planning 2027 with your own private, synced workspace.")}
     >
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         {formError ? (
@@ -89,7 +91,7 @@ export default function RegisterPage() {
 
         <div className="space-y-4">
           <FormField
-            label="Email"
+            label={t("Email")}
             htmlFor="register-email"
             error={fieldErrors.email}
             required
@@ -99,7 +101,7 @@ export default function RegisterPage() {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={t("you@example.com")}
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
@@ -116,9 +118,9 @@ export default function RegisterPage() {
           </FormField>
 
           <FormField
-            label="Password"
+            label={t("Password")}
             htmlFor="register-password"
-            hint="Use at least 8 characters."
+            hint={t("Use at least 8 characters.")}
             error={fieldErrors.password}
             required
           >
@@ -128,7 +130,7 @@ export default function RegisterPage() {
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
-                placeholder="Create a password"
+                placeholder={t("Create a password")}
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
@@ -139,15 +141,15 @@ export default function RegisterPage() {
                     }));
                   }
                 }}
-                className="pr-11"
+                className={isRTL ? "pl-11" : "pr-11"}
                 aria-invalid={Boolean(fieldErrors.password) || undefined}
                 disabled={submitting}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                aria-label={showPassword ? t("Hide password") : t("Show password")}
+                className={`absolute inset-y-0 ${isRTL ? "left-0 rounded-l-lg" : "right-0 rounded-r-lg"} flex w-10 items-center justify-center text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring`}
               >
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
@@ -155,7 +157,7 @@ export default function RegisterPage() {
           </FormField>
 
           <FormField
-            label="Confirm password"
+            label={t("Confirm password")}
             htmlFor="register-confirm-password"
             error={fieldErrors.confirmPassword}
             required
@@ -166,7 +168,7 @@ export default function RegisterPage() {
                 name="confirmPassword"
                 type={showConfirmPassword ? "text" : "password"}
                 autoComplete="new-password"
-                placeholder="Repeat your password"
+                placeholder={t("Repeat your password")}
                 value={confirmPassword}
                 onChange={(event) => {
                   setConfirmPassword(event.target.value);
@@ -177,7 +179,7 @@ export default function RegisterPage() {
                     }));
                   }
                 }}
-                className="pr-11"
+                className={isRTL ? "pl-11" : "pr-11"}
                 aria-invalid={Boolean(fieldErrors.confirmPassword) || undefined}
                 disabled={submitting}
               />
@@ -189,7 +191,7 @@ export default function RegisterPage() {
                     ? "Hide confirmed password"
                     : "Show confirmed password"
                 }
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className={`absolute inset-y-0 ${isRTL ? "left-0 rounded-l-lg" : "right-0 rounded-r-lg"} flex w-10 items-center justify-center text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring`}
               >
                 {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
@@ -204,17 +206,17 @@ export default function RegisterPage() {
           className="mt-6 w-full"
         >
           {!submitting ? <UserPlus size={16} aria-hidden="true" /> : null}
-          {submitting ? "Creating account..." : "Create account"}
+          {submitting ? t("Creating account...") : t("Create account")}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-text-secondary">
-        Already have an account?{" "}
+        {t("Already have an account?")}{" "}
         <Link
           to="/login"
           className="font-semibold text-brand hover:underline"
         >
-          Sign in
+          {t("Sign in")}
         </Link>
       </p>
     </AuthShell>
