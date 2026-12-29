@@ -653,6 +653,8 @@ const AR: Record<string, string> = {
   "and restored from": "وتتم استعادتها من",
   "on load.": "عند التحميل.",
   "changing to other years is intentionally not exposed.": "لا يتوفر تغيير السنة إلى سنوات أخرى في هذا المخطط.",
+  "Mobile app": "تطبيق الموبايل",
+  "Planned": "مخطط",
 };
  
 interface I18nContextValue {
