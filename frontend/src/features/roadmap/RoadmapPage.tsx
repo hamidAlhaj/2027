@@ -361,18 +361,11 @@ export default function RoadmapPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-xs text-text-muted tabular-nums">
-              {totalVisible} of{" "}
+              {totalVisible} {t("of")}{" "}
               {allDated.length +
                 allUndatedGoals.length +
                 allUndatedMilestones.length}{" "}
-              {t("item")}
-              {allDated.length +
-                allUndatedGoals.length +
-                allUndatedMilestones.length ===
-              1
-                ? ""
-                : "s"}{" "}
-              {t("shown")}
+              {t("items")} {t("shown")}
             </p>
             {hasFilters ? (
               <Button variant="ghost" size="sm" onClick={clearFilters}>
@@ -410,7 +403,7 @@ export default function RoadmapPage() {
                         {monthLabel}
                       </h3>
 
-                      <ol className={`relative space-y-4 border-${isRTL ? "r" : "l"}-2 border-border ${isRTL ? "pr-5 sm:pr-6" : "pl-5 sm:pl-6"}`}>
+                      <ol className={`relative space-y-4 border-border ${isRTL ? "border-r-2 pr-5 sm:pr-6" : "border-l-2 pl-5 sm:pl-6"}`}>
                         {items.map((item) => {
                           const overdue =
                             !item.isCompleted &&
@@ -466,7 +459,7 @@ export default function RoadmapPage() {
                                     </span>
                                   ) : null}
                                   <span
-                                    className={`ml-auto text-xs font-medium tabular-nums ${
+                                    className={`ms-auto text-xs font-medium tabular-nums ${
                                       overdue
                                         ? "text-crimson"
                                         : "text-text-muted"
@@ -483,10 +476,10 @@ export default function RoadmapPage() {
                                 </p>
                                 <p className="mt-1 break-words text-xs text-text-secondary">
                                   {item.kind === "milestone"
-                                    ? `Milestone in goal "${item.goalTitle}"`
+                                    ? `${t("Milestone in goal")} "${item.goalTitle}"`
                                     : item.kind === "goal-start"
-                                      ? "Goal start date"
-                                      : "Goal target date"}
+                                      ? t("Goal start date")
+                                      : t("Goal target date")}
                                 </p>
                                 <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
                                   {t("Open goal details")}
@@ -548,9 +541,8 @@ export default function RoadmapPage() {
                             <div className="flex shrink-0 items-center gap-2">
                               <GoalStatusBadge status={goal.status} />
                               <ArrowRight
-                                className={isRTL ? "rotate-180" : undefined}
                                 size={14}
-                                className="text-text-muted"
+                                className={`text-text-muted ${isRTL ? "rotate-180" : ""}`}
                                 aria-hidden="true"
                               />
                             </div>
@@ -594,7 +586,7 @@ export default function RoadmapPage() {
                               <GoalStatusBadge status={goal.status} />
                               <ArrowRight
                                 size={14}
-                                className="text-text-muted"
+                                className={`text-text-muted ${isRTL ? "rotate-180" : ""}`}
                                 aria-hidden="true"
                               />
                             </div>
