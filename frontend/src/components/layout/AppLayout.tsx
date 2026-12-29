@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { AccountMenu } from "./AccountMenu";
+import { useI18n } from "../../features/i18n/I18nContext";
 
 const navigation = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -47,8 +48,9 @@ function BrandMark({
 }
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useI18n();
   return (
-    <nav className="space-y-1" aria-label="Main navigation">
+    <nav className="space-y-1" aria-label={t("Main navigation")}>
       {navigation.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -64,7 +66,7 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
           }
         >
           <Icon size={18} aria-hidden="true" />
-          {label}
+          {t(label)}
         </NavLink>
       ))}
     </nav>
@@ -74,6 +76,7 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
 export function AppLayout({ children }: { children: ReactNode }) {
   const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null);
   const location = useLocation();
+  const { t } = useI18n();
   const menuOpen = menuOpenPath === location.pathname;
 
   useEffect(() => {
@@ -97,7 +100,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <h1 className="text-xl font-bold tracking-tight text-text-primary">
                 2027
               </h1>
-              <p className="text-xs text-text-muted">Personal Planner</p>
+              <p className="text-xs text-text-muted">{t("Personal Planner")}</p>
             </div>
           </div>
         </div>
@@ -108,7 +111,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         <div className="mt-4 space-y-3 border-t border-border pt-4">
           <p className="px-1 text-xs text-text-muted">
-            Focused planning for 2027
+            {t("Focused planning for 2027")}
           </p>
           <AccountMenu />
         </div>
@@ -123,14 +126,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 2027
               </p>
               <p className="text-[11px] leading-tight text-text-muted">
-                Personal Planner
+                {t("Personal Planner")}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMenuOpenPath(location.pathname)}
-            aria-label="Open navigation menu"
+            aria-label={t("Open navigation menu")}
             aria-expanded={menuOpen}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-text-secondary hover:bg-surface-hover hover:text-text-primary"
           >
@@ -153,7 +156,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Navigation menu"
+            aria-label={t("Navigation menu")}
             className="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-surface p-4 shadow-xl"
           >
             <div className="flex items-center justify-between px-2 pb-4">
@@ -166,7 +169,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setMenuOpenPath(null)}
-                aria-label="Close navigation menu"
+                aria-label={t("Close navigation menu")}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover hover:text-text-primary"
               >
                 <X size={20} />
