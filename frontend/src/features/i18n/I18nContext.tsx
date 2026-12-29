@@ -653,6 +653,8 @@ const AR: Record<string, string> = {
   "changing to other years is intentionally not exposed.": "لا يتوفر تغيير السنة إلى سنوات أخرى في هذا المخطط.",
   "Mobile app": "تطبيق الموبايل",
   "Planned": "مخطط",
+  "Goal start": "بداية الهدف",
+  "Goal target": "الهدف المستهدف",
 };
  
 interface I18nContextValue {
