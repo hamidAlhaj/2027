@@ -1,0 +1,313 @@
+export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
+
+export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+export type GoalStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "ON_HOLD";
+
+export type ScheduleStatus = "PLANNED" | "COMPLETED" | "CANCELLED";
+
+export type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
+
+export type ThemePreference = "light" | "dark";
+
+export type Language = "en" | "ar";
+
+export type TimeEntrySource = "MANUAL" | "TIMER" | "POMODORO";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface AuthSessionResponse {
+  user: AuthUser;
+  accessToken: string;
+  refreshToken?: string;
+}
+
+export interface MobileSessionResponse {
+  user: AuthUser;
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+}
+
+export interface DashboardOverview {
+  totalGoals: number;
+  totalMilestones: number;
+  totalTasks: number;
+  completedTasks: number;
+  completionRate: number;
+}
+
+export interface TaskStatusCount {
+  status: TaskStatus;
+  count: number;
+}
+
+export interface ActiveTimeEntry {
+  id: string;
+  startAt: string;
+  goal?: GoalSummary | null;
+  task: {
+    id: string;
+    title: string;
+  } | null;
+}
+
+export interface DashboardTimeTracking {
+  loggedMinutes: number;
+  activeMinutes: number;
+  totalMinutes: number;
+  todayMinutes: number;
+  activeEntry: ActiveTimeEntry | null;
+}
+
+export interface UpcomingTask {
+  id: string;
+  title: string;
+  dueDate: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+}
+
+export interface UpcomingMilestone {
+  id: string;
+  title: string;
+  dueDate: string;
+  goal: {
+    id: string;
+    title: string;
+  };
+}
+
+export interface DashboardSummary {
+  year: number;
+  overview: DashboardOverview;
+  tasksByStatus: TaskStatusCount[];
+  timeTracking: DashboardTimeTracking;
+  upcomingTasks: UpcomingTask[];
+  upcomingMilestones: UpcomingMilestone[];
+}
+
+export interface Settings {
+  id: string;
+  theme: ThemePreference;
+  language: Language;
+  year: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GoalSummary {
+  id: string;
+  title: string;
+}
+
+export interface MilestoneSummary {
+  id: string;
+  title: string;
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  description: string | null;
+  status: GoalStatus;
+  startDate: string | null;
+  targetDate: string | null;
+  targetMinutes: number | null;
+  createdAt: string;
+  updatedAt: string;
+  loggedMinutes: number;
+  remainingMinutes: number | null;
+  progressPercent: number | null;
+  _count: {
+    tasks: number;
+    milestones: number;
+  };
+}
+
+export interface GoalDetail extends Goal {
+  milestones: Milestone[];
+  tasks: Task[];
+}
+
+export interface Milestone {
+  id: string;
+  title: string;
+  description: string | null;
+  dueDate: string | null;
+  isCompleted: boolean;
+  sortOrder: number;
+  goalId: string;
+  createdAt: string;
+  updatedAt: string;
+  tasks?: Task[];
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+  estimatedMinutes: number | null;
+  sortOrder: number;
+  goalId: string | null;
+  milestoneId: string | null;
+  parentId: string | null;
+  recurringTaskId: string | null;
+  occurrenceDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  goal?: GoalSummary | null;
+  milestone?: MilestoneSummary | null;
+  parent?: { id: string; title: string } | null;
+  subtasks: Task[];
+  _count?: {
+    subtasks: number;
+    timeEntries: number;
+  };
+  timeEntries?: TimeEntry[];
+  schedules?: Schedule[];
+}
+
+export interface TimeEntry {
+  id: string;
+  goalId: string | null;
+  taskId: string | null;
+  startAt: string;
+  endAt: string | null;
+  durationMinutes: number | null;
+  source?: TimeEntrySource;
+  activityDate?: string | null;
+  clientSessionId?: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  goal?: GoalSummary | null;
+  task?: {
+    id: string;
+    title: string;
+    status?: TaskStatus;
+  } | null;
+}
+
+export interface DailyGoalTotal {
+  goalId: string | null;
+  goalTitle: string | null;
+  totalMinutes: number;
+  entryCount: number;
+}
+
+export interface DailyTimeEntry extends TimeEntry {
+  goal: GoalSummary | null;
+  isRunning: boolean;
+  elapsedMinutes: number | null;
+  minutes: number;
+}
+
+export interface DailyActivity {
+  date: string;
+  totalMinutes: number;
+  completedMinutes: number;
+  activeMinutes: number;
+  entries: DailyTimeEntry[];
+  byGoal: DailyGoalTotal[];
+}
+
+export interface Schedule {
+  id: string;
+  title: string;
+  description: string | null;
+  startAt: string;
+  endAt: string;
+  status: ScheduleStatus;
+  taskId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  task?: {
+    id: string;
+    title: string;
+  } | null;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start: string;
+  end?: string;
+  allDay: boolean;
+  type: "schedule" | "task" | "milestone";
+  status?: ScheduleStatus | TaskStatus;
+  priority?: TaskPriority;
+  taskId?: string | null;
+  isCompleted?: boolean;
+  goalId?: string;
+}
+
+export interface GoalPayload {
+  title?: string;
+  description?: string | null;
+  status?: GoalStatus;
+  startDate?: string | null;
+  targetDate?: string | null;
+  targetMinutes?: number | null;
+}
+
+export interface MilestonePayload {
+  title?: string;
+  description?: string | null;
+  dueDate?: string | null;
+  isCompleted?: boolean;
+  sortOrder?: number;
+}
+
+export interface TaskPayload {
+  title?: string;
+  description?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: string | null;
+  estimatedMinutes?: number | null;
+  goalId?: string | null;
+  milestoneId?: string | null;
+  parentId?: string | null;
+  sortOrder?: number;
+}
+
+export interface CreateTimeEntryPayload {
+  startAt?: string;
+  endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
+  taskId?: string | null;
+  note?: string | null;
+  source?: TimeEntrySource;
+  clientSessionId?: string | null;
+}
+
+export interface UpdateTimeEntryPayload {
+  startAt?: string;
+  endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
+  taskId?: string | null;
+  note?: string | null;
+  source?: TimeEntrySource;
+}

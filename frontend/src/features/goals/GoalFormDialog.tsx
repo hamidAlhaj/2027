@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   fromDateInputValue,
   minutesToHoursInput,
@@ -45,6 +46,7 @@ function GoalFormDialogContent({
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const [title, setTitle] = useState(goal?.title ?? "");
   const [description, setDescription] = useState(goal?.description ?? "");
@@ -68,7 +70,7 @@ function GoalFormDialogContent({
       goal ? updateGoal(goal.id, payload) : createGoal(payload),
     onSuccess: async () => {
       await invalidateGoalRelated(queryClient);
-      notify(goal ? "Goal updated." : "Goal created.");
+      notify(t(goal ? "Goal updated." : "Goal created."));
       onClose();
     },
     onError: (error) => {
@@ -84,30 +86,30 @@ function GoalFormDialogContent({
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 150) {
-      errors.title = "Title must be 150 characters or fewer.";
+      errors.title = t("Title must be 150 characters or fewer.");
     }
 
     if (
       description.trim().length > 5000
     ) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     if (startDate && targetDate && targetDate < startDate) {
-      errors.targetDate = "Target date cannot be earlier than start date.";
+      errors.targetDate = t("Target date cannot be earlier than start date.");
     }
 
     let targetMinutes: number | null = null;
     if (targetHours.trim() !== "") {
       const hours = Number(targetHours);
       if (!Number.isFinite(hours) || hours <= 0) {
-        errors.targetHours = "Enter a positive number of hours.";
+        errors.targetHours = t("Enter a positive number of hours.");
       } else {
         const minutes = Math.round(hours * 60);
         if (minutes < 1) {
-          errors.targetHours = "Target must be at least 0.02 hours (1 minute).";
+          errors.targetHours = t("Target must be at least 0.02 hours (1 minute).");
         } else {
           targetMinutes = minutes;
         }
@@ -136,11 +138,11 @@ function GoalFormDialogContent({
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title={goal ? "Edit goal" : "Create goal"}
+      title={t(goal ? "Edit goal" : "Create goal")}
       description={
         goal
-          ? "Update the goal details, dates, status or optional time target."
-          : "Set a clear goal for 2027. Dates and target hours are optional."
+          ? t("Update the goal details, dates, status or optional time target.")
+          : t("Set a clear goal for 2027. Dates and target hours are optional.")
       }
       footer={
         <>
@@ -149,17 +151,17 @@ function GoalFormDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
-            {goal ? "Save changes" : "Create goal"}
+            {t(goal ? "Save changes" : "Create goal")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Title"
+          label={t("Title")}
           htmlFor={`${formId}-title`}
           required
           error={fieldErrors.title}
@@ -168,14 +170,14 @@ function GoalFormDialogContent({
             id={`${formId}-title`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Learn TypeScript deeply"
+            placeholder={t("e.g. Learn TypeScript deeply")}
             maxLength={150}
             autoFocus
           />
         </FormField>
 
         <FormField
-          label="Description"
+          label={t("Description")}
           htmlFor={`${formId}-description`}
           error={fieldErrors.description}
         >
@@ -183,13 +185,13 @@ function GoalFormDialogContent({
             id={`${formId}-description`}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="Why does this goal matter and what does success look like?"
+            placeholder={t("Why does this goal matter and what does success look like?")}
             rows={3}
           />
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Status" htmlFor={`${formId}-status`}>
+          <FormField label={t("Status")} htmlFor={`${formId}-status`}>
             <Select
               id={`${formId}-status`}
               value={status}
@@ -199,16 +201,16 @@ function GoalFormDialogContent({
             >
               {GOAL_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </Select>
           </FormField>
 
           <FormField
-            label="Target hours"
+            label={t("Target hours")}
             htmlFor={`${formId}-target`}
-            hint="Optional. Tracked task time reduces the remaining target."
+            hint={t("Optional. Tracked task time reduces the remaining target.")}
             error={fieldErrors.targetHours}
           >
             <Input
@@ -219,13 +221,13 @@ function GoalFormDialogContent({
               inputMode="decimal"
               value={targetHours}
               onChange={(event) => setTargetHours(event.target.value)}
-              placeholder="e.g. 400"
+              placeholder={t("e.g. 400")}
             />
           </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Start date" htmlFor={`${formId}-start`}>
+          <FormField label={t("Start date")} htmlFor={`${formId}-start`}>
             <Input
               id={`${formId}-start`}
               type="date"
@@ -235,7 +237,7 @@ function GoalFormDialogContent({
           </FormField>
 
           <FormField
-            label="Target date"
+            label={t("Target date")}
             htmlFor={`${formId}-target-date`}
             error={fieldErrors.targetDate}
           >

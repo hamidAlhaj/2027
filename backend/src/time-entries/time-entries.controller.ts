@@ -9,6 +9,10 @@ import {
   Query,
 } from "@nestjs/common";
 
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from "../auth/auth.types";
 import { TimeEntriesService } from "./time-entries.service";
 import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
 import { UpdateTimeEntryDto } from "./dto/update-time-entry.dto";
@@ -18,32 +22,56 @@ export class TimeEntriesController {
   constructor(private readonly timeEntriesService: TimeEntriesService) {}
 
   @Post()
-  create(@Body() dto: CreateTimeEntryDto) {
-    return this.timeEntriesService.create(dto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateTimeEntryDto,
+  ) {
+    return this.timeEntriesService.create(user.id, dto);
+  }
+
+  @Get("daily")
+  getDaily(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("date") date?: string,
+    @Query("tzOffsetMinutes") tzOffsetMinutes?: string,
+  ) {
+    return this.timeEntriesService.getDaily(user.id, date, tzOffsetMinutes);
   }
 
   @Get()
   findAll(
+    @CurrentUser() user: AuthenticatedUser,
     @Query("taskId") taskId?: string,
+    @Query("goalId") goalId?: string,
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("active") active?: string,
   ) {
-    return this.timeEntriesService.findAll({ taskId, from, to, active });
+    return this.timeEntriesService.findAll(user.id, {
+      taskId,
+      goalId,
+      from,
+      to,
+      active,
+    });
   }
 
   @Get(":id")
-  findOne(@Param("id") id: string) {
-    return this.timeEntriesService.findOne(id);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.timeEntriesService.findOne(user.id, id);
   }
 
   @Patch(":id")
-  update(@Param("id") id: string, @Body() dto: UpdateTimeEntryDto) {
-    return this.timeEntriesService.update(id, dto);
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateTimeEntryDto,
+  ) {
+    return this.timeEntriesService.update(user.id, id, dto);
   }
 
   @Delete(":id")
-  remove(@Param("id") id: string) {
-    return this.timeEntriesService.remove(id);
+  remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.timeEntriesService.remove(user.id, id);
   }
 }

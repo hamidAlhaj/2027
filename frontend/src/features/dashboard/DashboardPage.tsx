@@ -27,6 +27,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { EmptyState, ErrorState } from "../../components/ui/States";
 import { TASK_STATUS_LABELS } from "../../lib/constants";
+import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
   formatDateTime,
@@ -90,6 +91,7 @@ function StatCard({
   linkTo: string;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <article className="flex flex-col rounded-xl border border-border bg-surface p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3">
@@ -112,7 +114,7 @@ function StatCard({
           aria-label={`View ${label.toLowerCase()}`}
           className="inline-flex shrink-0 items-center gap-1 font-semibold text-brand hover:text-brand-hover hover:underline"
         >
-          View
+          {t("View")}
           <ArrowRight size={14} />
         </Link>
       </div>
@@ -121,6 +123,7 @@ function StatCard({
 }
 
 function OverviewCards({ data }: { data: DashboardSummary }) {
+  const { t } = useI18n();
   const { overview, timeTracking } = data;
   const completionRate = Math.min(
     100,
@@ -129,27 +132,27 @@ function OverviewCards({ data }: { data: DashboardSummary }) {
 
   return (
     <section
-      aria-label="Overview"
+      aria-label={t("Overview")}
       className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
       <StatCard
-        label="Goals"
+        label={t("Goals")}
         icon={Target}
         value={overview.totalGoals}
-        detail="Total goals"
+        detail={t("Total goals")}
         linkTo="/goals"
       />
 
       <StatCard
-        label="Milestones"
+        label={t("Milestones")}
         icon={Milestone}
         value={overview.totalMilestones}
-        detail="Total milestones"
+        detail={t("Total milestones")}
         linkTo="/goals"
       />
 
       <StatCard
-        label="Tasks"
+        label={t("Tasks")}
         icon={ListChecks}
         value={
           <>
@@ -160,23 +163,23 @@ function OverviewCards({ data }: { data: DashboardSummary }) {
             </span>
           </>
         }
-        detail={`${overview.completionRate}% complete`}
+        detail={`${overview.completionRate}% ${t("complete")}`}
         linkTo="/tasks"
       >
         <ProgressBar
           className="mt-3"
           value={completionRate}
           max={100}
-          label="Task completion rate"
+          label={t("Task completion rate")}
           tone="brand"
         />
       </StatCard>
 
       <StatCard
-        label="Tracked time"
+        label={t("Tracked time")}
         icon={Clock3}
         value={formatMinutes(timeTracking.totalMinutes)}
-        detail={`${formatMinutes(timeTracking.loggedMinutes)} logged`}
+        detail={`${formatMinutes(timeTracking.loggedMinutes)} ${t("logged")}`}
         linkTo="/time-tracking"
       />
     </section>
@@ -184,17 +187,18 @@ function OverviewCards({ data }: { data: DashboardSummary }) {
 }
 
 function UpcomingTasksCard({ tasks }: { tasks: UpcomingTask[] }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardHeader
-        title="Upcoming tasks"
+        title={t("Upcoming tasks")}
         icon={<CalendarDays size={16} />}
         action={
           <Link
             to="/tasks"
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
           >
-            View all
+            {t("View all")}
             <ArrowRight size={14} />
           </Link>
         }
@@ -202,7 +206,7 @@ function UpcomingTasksCard({ tasks }: { tasks: UpcomingTask[] }) {
 
       {tasks.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-text-secondary">
-          No upcoming tasks with a due date.
+          {t("No upcoming tasks with a due date.")}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -239,17 +243,18 @@ function UpcomingMilestonesCard({
 }: {
   milestones: UpcomingMilestone[];
 }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardHeader
-        title="Upcoming milestones"
+        title={t("Upcoming milestones")}
         icon={<Milestone size={16} />}
         action={
           <Link
             to="/goals"
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
           >
-            View goals
+            {t("View goals")}
             <ArrowRight size={14} />
           </Link>
         }
@@ -257,7 +262,7 @@ function UpcomingMilestonesCard({
 
       {milestones.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-text-secondary">
-          No upcoming milestones.
+          {t("No upcoming milestones.")}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -296,6 +301,7 @@ function TaskStatusCard({
   totalTasks: number;
   tasksByStatus: TaskStatusCount[];
 }) {
+  const { t } = useI18n();
   const counts = new Map(
     tasksByStatus.map((item) => [item.status, item.count]),
   );
@@ -303,11 +309,11 @@ function TaskStatusCard({
   return (
     <Card>
       <CardHeader
-        title="Task status"
+        title={t("Task status")}
         icon={<ListChecks size={16} />}
         action={
           <span className="text-xs font-medium text-text-muted tabular-nums">
-            {totalTasks} total
+            {totalTasks} {t("total")}
           </span>
         }
       />
@@ -315,7 +321,7 @@ function TaskStatusCard({
       <div className="p-5">
         {totalTasks === 0 ? (
           <p className="text-sm text-text-secondary">
-            No tasks yet. Add tasks to see their status breakdown.
+            {t("No tasks yet. Add tasks to see their status breakdown.")}
           </p>
         ) : (
           <ul className="space-y-3">
@@ -331,7 +337,7 @@ function TaskStatusCard({
                 >
                   <span className="flex items-center gap-2 text-sm text-text-secondary">
                     <StatusIcon size={15} className={meta.tone} />
-                    {TASK_STATUS_LABELS[status]}
+                    {t(TASK_STATUS_LABELS[status])}
                   </span>
                   <span className="text-sm font-semibold text-text-primary tabular-nums">
                     {count}
@@ -351,20 +357,21 @@ function TimeTrackingCard({
 }: {
   timeTracking: DashboardTimeTracking;
 }) {
+  const { t } = useI18n();
   const { loggedMinutes, activeMinutes, totalMinutes, activeEntry } =
     timeTracking;
 
   return (
     <Card>
       <CardHeader
-        title="Time tracking"
+        title={t("Time tracking")}
         icon={<Timer size={16} />}
         action={
           <Link
             to="/time-tracking"
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
           >
-            Open
+            {t("Open")}
             <ArrowRight size={14} />
           </Link>
         }
@@ -373,19 +380,27 @@ function TimeTrackingCard({
       <div className="space-y-4 p-5">
         <dl className="space-y-3">
           <div className="flex items-center justify-between gap-3 text-sm">
-            <dt className="text-text-secondary">Logged time</dt>
+            <dt className="text-text-secondary">{t("Logged time")}</dt>
             <dd className="font-semibold tabular-nums text-text-primary">
               {formatMinutes(loggedMinutes)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 text-sm">
-            <dt className="text-text-secondary">Active timer</dt>
+            <dt className="text-text-secondary">{t("Active timer")}</dt>
             <dd className="font-semibold tabular-nums text-text-primary">
               {formatMinutes(activeMinutes)}
             </dd>
           </div>
+          {timeTracking.todayMinutes !== undefined ? (
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <dt className="text-text-secondary">{t("Today's time")}</dt>
+              <dd className="font-semibold tabular-nums text-text-primary">
+                {formatMinutes(timeTracking.todayMinutes)}
+              </dd>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
-            <dt className="font-medium text-text-primary">Total tracked</dt>
+            <dt className="font-medium text-text-primary">{t("Total tracked")}</dt>
             <dd className="font-semibold tabular-nums text-text-primary">
               {formatMinutes(totalMinutes)}
             </dd>
@@ -396,22 +411,20 @@ function TimeTrackingCard({
           <div className="rounded-lg border border-brand/30 bg-brand-soft p-3">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand">
               <span className="h-2 w-2 rounded-full bg-brand" />
-              Timer running
+              {t("Timer running")}
             </p>
             <p className="mt-1.5 text-sm font-medium text-text-primary">
-              {activeEntry.task
-                ? activeEntry.task.title
-                : "Unassigned time entry"}
+              {activeEntry.goal?.title ?? activeEntry.task?.title ?? t("Unassigned time entry")}
             </p>
             <p className="mt-1 text-xs text-text-secondary tabular-nums">
-              Started {formatDateTime(activeEntry.startAt)}
+              {t("Started")} {formatDateTime(activeEntry.startAt)}
             </p>
           </div>
         ) : (
           <p className="text-sm text-text-secondary">
             {loggedMinutes > 0
-              ? "No timer is currently running."
-              : "No time has been tracked yet."}
+              ? t("No timer is currently running.")
+              : t("No time has been tracked yet.")}
           </p>
         )}
       </div>
@@ -420,9 +433,10 @@ function TimeTrackingCard({
 }
 
 function DashboardLoading() {
+  const { t } = useI18n();
   return (
     <div className="space-y-6" role="status" aria-live="polite">
-      <span className="sr-only">Loading dashboard...</span>
+      <span className="sr-only">{t("Loading dashboard...")}</span>
 
       <div>
         <div className="h-8 w-40 animate-pulse rounded bg-surface-muted" />
@@ -453,6 +467,7 @@ function DashboardLoading() {
 }
 
 export default function DashboardPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: queryKeys.dashboard,
@@ -467,11 +482,11 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Dashboard"
-          description="Live summary of your productivity plan."
+          title={t("Dashboard")}
+          description={t("Live summary of your productivity plan.")}
         />
         <ErrorState
-          title="Unable to load dashboard"
+          title={t("Unable to load dashboard")}
           message={getApiErrorMessage(error)}
           onRetry={() => void refetch()}
           isRetrying={isFetching}
@@ -485,8 +500,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
-        description={`Live summary of your ${data.year} productivity plan.`}
+        title={t("Dashboard")}
+        description={t("Live summary of your productivity plan.")}
         actions={
           <Button
             variant="secondary"
@@ -497,7 +512,7 @@ export default function DashboardPage() {
               size={16}
               className={isFetching ? "animate-spin" : ""}
             />
-            {isFetching ? "Refreshing..." : "Refresh"}
+            {isFetching ? t("Refreshing...") : t("Refresh")}
           </Button>
         }
       />
@@ -505,16 +520,16 @@ export default function DashboardPage() {
       {isEmpty ? (
         <EmptyState
           icon={ListChecks}
-          title="Your planner is ready"
-          description="No goals, tasks, milestones or time entries yet. Start by creating a goal or a task, and this dashboard will show your real progress."
+          title={t("Your planner is ready")}
+          description={t("No goals, tasks, milestones or time entries yet. Start by creating a goal or a task, and this dashboard will show your real progress.")}
           action={
             <>
               <Button onClick={() => navigate("/goals")}>
-                Go to Goals
+                {t("Go to Goals")}
                 <ArrowRight size={16} />
               </Button>
               <Button variant="secondary" onClick={() => navigate("/tasks")}>
-                Go to Tasks
+                {t("Go to Tasks")}
               </Button>
             </>
           }

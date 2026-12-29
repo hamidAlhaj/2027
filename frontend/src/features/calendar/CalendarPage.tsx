@@ -5,6 +5,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import listPlugin from "@fullcalendar/list";
+import arabicLocale from "@fullcalendar/core/locales/ar";
 import type {
   DateSelectArg,
   DatesSetArg,
@@ -34,6 +35,7 @@ import { Modal } from "../../components/ui/Modal";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { ErrorState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import {
   formatDateOnly,
@@ -120,6 +122,7 @@ export default function CalendarPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useToast();
+  const { t, isRTL, language } = useI18n();
   const isMobile = useMediaQuery("(max-width: 767px)");
   const calendarRef = useRef<FullCalendar>(null);
 
@@ -163,7 +166,7 @@ export default function CalendarPage() {
     mutationFn: (id: string) => deleteSchedule(id),
     onSuccess: async () => {
       await invalidateScheduleRelated(queryClient);
-      notify("Schedule deleted.");
+      notify(t("Schedule deleted."));
       setDeletingSchedule(null);
       setDeleteError(null);
     },
@@ -323,18 +326,18 @@ export default function CalendarPage() {
 
     if (!rawId) {
       info.revert();
-      notify("This event cannot be matched to a saved record.", "error");
+      notify(t("This event cannot be matched to a saved record."), "error");
       return;
     }
 
     try {
       if (type === "schedule") {
         const start = info.event.start;
-        if (!start) throw new Error("Missing schedule start time.");
+        if (!start) throw new Error(t("Missing schedule start time."));
         const end =
           info.event.end ?? new Date(start.getTime() + 60 * 60 * 1000);
         if (end.getTime() <= start.getTime()) {
-          throw new Error("End time must be after start time.");
+          throw new Error(t("End time must be after start time."));
         }
 
         await updateSchedule(rawId, {
@@ -342,25 +345,25 @@ export default function CalendarPage() {
           endAt: end.toISOString(),
         });
         await invalidateScheduleRelated(queryClient);
-        notify("Schedule time updated.");
+        notify(t("Schedule time updated."));
       } else if (type === "task") {
         const start = info.event.start;
-        if (!start) throw new Error("Missing task due date.");
+        if (!start) throw new Error(t("Missing task due date."));
 
         await updateTask(rawId, {
           dueDate: fromDateInputValue(format(start, "yyyy-MM-dd")),
         });
         await invalidateTaskRelated(queryClient);
-        notify("Task due date updated.");
+        notify(t("Task due date updated."));
       } else {
         const start = info.event.start;
-        if (!start) throw new Error("Missing milestone due date.");
+        if (!start) throw new Error(t("Missing milestone due date."));
 
         await updateMilestone(rawId, {
           dueDate: fromDateInputValue(format(start, "yyyy-MM-dd")),
         });
         await invalidateMilestoneRelated(queryClient);
-        notify("Milestone due date updated.");
+        notify(t("Milestone due date updated."));
       }
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.calendar });
@@ -424,53 +427,50 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Calendar"
-        description="Plan time blocks, track task and milestone due dates, and reschedule by dragging. All changes persist to the API."
+        title={t("Calendar")}
+        description={t("Plan time blocks, track task and milestone due dates, and reschedule by dragging. All changes persist to the API.")}
         actions={
           <Button onClick={handleOpenDefaultSchedule}>
             <CalendarPlus size={16} />
-            Add schedule
+            {t("Add schedule")}
           </Button>
         }
       />
 
       <section
-        aria-label="Calendar legend and instructions"
+        aria-label={t("Calendar legend and instructions")}
         className="rounded-xl border border-border bg-surface p-4 shadow-sm"
       >
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-text-secondary">
           <li className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-brand" />
-            Schedule block
+            {t("Schedule block")}
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-info" />
-            Task due date
+            {t("Task due date")}
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-crimson" />
-            Urgent task
+            {t("Urgent task")}
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-warning" />
-            Milestone
+            {t("Milestone")}
           </li>
           <li className="inline-flex items-center gap-1.5 text-text-muted">
             <span className="h-2.5 w-2.5 rounded-sm border border-border-strong bg-surface-muted" />
-            Completed or cancelled
+            {t("Completed or cancelled")}
           </li>
         </ul>
         <p className="mt-2 text-xs text-text-muted">
-          Select or click a time slot to add a schedule. Drag schedules, task
-          due dates or milestones to reschedule; drag a schedule&apos;s edge to
-          resize it. Times use your local timezone; all-day due dates are
-          date-only and never shift a day.
+          {t("Select or click a time slot to add a schedule. Drag schedules, task due dates or milestones to reschedule; drag a schedule’s edge to resize it. Times use your local timezone; all-day due dates are date-only and never shift a day.")}
         </p>
       </section>
 
       {calendarQuery.isError ? (
         <ErrorState
-          title="Unable to load calendar events"
+          title={t("Unable to load calendar events")}
           message={getApiErrorMessage(calendarQuery.error)}
           onRetry={() => void calendarQuery.refetch()}
           isRetrying={calendarQuery.isFetching}
@@ -479,18 +479,20 @@ export default function CalendarPage() {
 
       {range && calendarQuery.isPending ? (
         <p role="status" className="text-sm text-text-secondary">
-          Loading calendar events...
+          {t("Loading calendar events...")}
         </p>
       ) : null}
 
       <section
-        aria-label="Calendar"
+        aria-label={t("Calendar")}
         className="rounded-xl border border-border bg-surface p-2 shadow-sm sm:p-4"
       >
         <FullCalendar
           ref={calendarRef}
           key={isMobile ? "mobile" : "desktop"}
           plugins={CALENDAR_PLUGINS}
+          locales={[arabicLocale]}
+          locale={language}
           initialView={isMobile ? "listWeek" : "dayGridMonth"}
           headerToolbar={
             isMobile
@@ -506,6 +508,14 @@ export default function CalendarPage() {
                 }
           }
           firstDay={0}
+          direction={isRTL ? "rtl" : "ltr"}
+          buttonText={{
+            today: t("Today"),
+            month: t("Month"),
+            week: t("Week"),
+            day: t("Day"),
+            list: t("List"),
+          }}
           editable
           selectable
           selectMirror
@@ -543,14 +553,14 @@ export default function CalendarPage() {
       <Modal
         open={Boolean(selectedEvent)}
         onClose={() => setSelectedEvent(null)}
-        title={selectedEvent?.title ?? "Event details"}
+        title={selectedEvent?.title ?? t("Event details")}
         description={
           selectedEvent
             ? selectedEvent.type === "schedule"
-              ? "Schedule block (planned time)"
+              ? t("Schedule block (planned time)")
               : selectedEvent.type === "task"
-                ? "Task due date (all-day)"
-                : "Milestone due date (all-day)"
+                ? t("Task due date (all-day)")
+                : t("Milestone due date (all-day)")
             : undefined
         }
         size="sm"
@@ -570,20 +580,20 @@ export default function CalendarPage() {
                   }}
                 >
                   <Trash2 size={15} />
-                  Delete
+                  {t("Delete")}
                 </Button>
                 <Button
                   variant="secondary"
                   onClick={() => setSelectedEvent(null)}
                 >
-                  Close
+                  {t("Close")}
                 </Button>
                 <Button
                   onClick={() => void openEditScheduleFromDetail()}
                   loading={editDetailPending}
                 >
                   {!editDetailPending ? <Pencil size={15} /> : null}
-                  Edit schedule
+                  {t("Edit schedule")}
                 </Button>
               </>
             ) : (
@@ -601,8 +611,8 @@ export default function CalendarPage() {
                   }}
                 >
                   {selectedEvent.type === "task"
-                    ? "Open in tasks"
-                    : "Open goal"}
+                    ? t("Open in tasks")
+                    : t("Open goal")}
                 </Button>
               </>
             )
@@ -624,10 +634,10 @@ export default function CalendarPage() {
                 }
               >
                 {selectedEvent.type === "schedule"
-                  ? "Schedule"
+                  ? t("Schedule")
                   : selectedEvent.type === "task"
-                    ? "Task"
-                    : "Milestone"}
+                    ? t("Task")
+                    : t("Milestone")}
               </Badge>
 
               {selectedEvent.type === "schedule" && selectedEvent.status ? (
@@ -649,7 +659,7 @@ export default function CalendarPage() {
               ) : null}
               {selectedEvent.type === "milestone" ? (
                 <Badge tone={selectedEvent.isCompleted ? "success" : "neutral"}>
-                  {selectedEvent.isCompleted ? "Completed" : "Not completed"}
+                  {selectedEvent.isCompleted ? t("Completed") : t("Not completed")}
                 </Badge>
               ) : null}
             </div>
@@ -657,7 +667,7 @@ export default function CalendarPage() {
             <dl className="space-y-2">
               <div className="flex justify-between gap-3">
                 <dt className="text-text-muted">
-                  {selectedEvent.type === "schedule" ? "Time" : "Due date"}
+                  {selectedEvent.type === "schedule" ? t("Time") : t("Due date")}
                 </dt>
                 <dd className="text-right font-medium text-text-primary">
                   {selectedEvent.type === "schedule" && selectedEvent.end
@@ -671,17 +681,17 @@ export default function CalendarPage() {
 
               {selectedEvent.type === "schedule" ? (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-text-muted">Linked task</dt>
+                  <dt className="text-text-muted">{t("Linked task")}</dt>
                   <dd className="text-right font-medium text-text-primary">
                     {selectedEventTaskTitle ??
-                      (selectedEvent.taskId ? "Linked task" : "None")}
+                      (selectedEvent.taskId ? t("Linked task") : t("None"))}
                   </dd>
                 </div>
               ) : null}
 
               {selectedScheduleRecord?.description ? (
                 <div>
-                  <dt className="text-text-muted">Description</dt>
+                  <dt className="text-text-muted">{t("Description")}</dt>
                   <dd className="mt-1 whitespace-pre-line break-words text-text-secondary">
                     {selectedScheduleRecord.description}
                   </dd>
@@ -690,9 +700,9 @@ export default function CalendarPage() {
 
               {selectedTask ? (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-text-muted">Goal</dt>
+                  <dt className="text-text-muted">{t("Goal")}</dt>
                   <dd className="text-right font-medium text-text-primary">
-                    {selectedTask.goal?.title ?? "No goal"}
+                    {selectedTask.goal?.title ?? t("No goal")}
                   </dd>
                 </div>
               ) : null}
@@ -700,11 +710,11 @@ export default function CalendarPage() {
 
             {selectedEvent.type !== "schedule" ? (
               <p className="text-xs text-text-muted">
-                Drag this all-day event to another day to update its due date.
+                {t("Drag this all-day event to another day to update its due date.")}
               </p>
             ) : (
               <p className="text-xs text-text-muted">
-                Drag the block or its edge on the calendar to change its time.
+                {t("Drag the block or its edge on the calendar to change its time.")}
               </p>
             )}
           </div>
@@ -720,13 +730,13 @@ export default function CalendarPage() {
         onConfirm={() => {
           if (deletingSchedule) deleteMutation.mutate(deletingSchedule.id);
         }}
-        title="Delete schedule"
+        title={t("Delete schedule")}
         description={
           deletingSchedule
             ? `Delete the schedule "${deletingSchedule.title}"? This removes only the planned time block; linked tasks and tracked time entries are kept.`
             : ""
         }
-        confirmLabel="Delete schedule"
+        confirmLabel={t("Delete schedule")}
         isPending={deleteMutation.isPending}
         error={deleteError}
       />

@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import { fromDateInputValue, toDateInputValue } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
 import { invalidateMilestoneRelated } from "../../services/api/invalidation";
@@ -51,6 +52,7 @@ function MilestoneFormDialogContent({
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const [title, setTitle] = useState(milestone?.title ?? "");
   const [description, setDescription] = useState(
@@ -72,7 +74,7 @@ function MilestoneFormDialogContent({
         : createMilestone(goalId, payload),
     onSuccess: async () => {
       await invalidateMilestoneRelated(queryClient);
-      notify(milestone ? "Milestone updated." : "Milestone created.");
+      notify(t(milestone ? "Milestone updated." : "Milestone created."));
       onClose();
     },
     onError: (error) => setFormError(getApiErrorMessage(error)),
@@ -86,13 +88,13 @@ function MilestoneFormDialogContent({
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 150) {
-      errors.title = "Title must be 150 characters or fewer.";
+      errors.title = t("Title must be 150 characters or fewer.");
     }
 
     if (description.trim().length > 5000) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     if (Object.keys(errors).length > 0) {
@@ -115,8 +117,8 @@ function MilestoneFormDialogContent({
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title={milestone ? "Edit milestone" : "Add milestone"}
-      description="Milestones appear in order on the goal page and on the calendar when they have a due date."
+      title={t(milestone ? "Edit milestone" : "Add milestone")}
+      description={t("Milestones appear in order on the goal page and on the calendar when they have a due date.")}
       footer={
         <>
           <Button
@@ -124,17 +126,17 @@ function MilestoneFormDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
-            {milestone ? "Save changes" : "Add milestone"}
+            {t(milestone ? "Save changes" : "Add milestone")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Title"
+          label={t("Title")}
           htmlFor={`${formId}-title`}
           required
           error={fieldErrors.title}
@@ -143,14 +145,14 @@ function MilestoneFormDialogContent({
             id={`${formId}-title`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Finish core module"
+            placeholder={t("e.g. Finish core module")}
             maxLength={150}
             autoFocus
           />
         </FormField>
 
         <FormField
-          label="Description"
+          label={t("Description")}
           htmlFor={`${formId}-description`}
           error={fieldErrors.description}
         >
@@ -159,14 +161,14 @@ function MilestoneFormDialogContent({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
-            placeholder="Optional details about this milestone"
+            placeholder={t("Optional details about this milestone")}
           />
         </FormField>
 
         <FormField
-          label="Due date"
+          label={t("Due date")}
           htmlFor={`${formId}-due`}
-          hint="Optional. Used for the calendar and roadmap."
+          hint={t("Optional. Used for the calendar and roadmap.")}
         >
           <Input
             id={`${formId}-due`}
@@ -183,7 +185,7 @@ function MilestoneFormDialogContent({
             onChange={(event) => setIsCompleted(event.target.checked)}
             className="h-4 w-4 rounded border-border-strong accent-[var(--brand)]"
           />
-          Mark milestone as completed
+          {t("Mark milestone as completed")}
         </label>
 
         {formError ? (

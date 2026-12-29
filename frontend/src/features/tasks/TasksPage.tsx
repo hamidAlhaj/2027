@@ -36,6 +36,7 @@ import { Input, Select } from "../../components/ui/Form";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_LABELS,
@@ -139,6 +140,7 @@ function SortableTaskCard({
   variant,
   ...cardProps
 }: TaskCardProps & { variant: "kanban" | "list" }) {
+  const { t } = useI18n();
   const {
     attributes,
     listeners,
@@ -170,8 +172,8 @@ function SortableTaskCard({
             type="button"
             {...attributes}
             {...listeners}
-            aria-label={`Drag ${task.title}`}
-            title={`Drag ${task.title}`}
+            aria-label={`${t("Drag")} ${task.title}`}
+            title={`${t("Drag")} ${task.title}`}
             className="inline-flex h-8 w-8 cursor-grab touch-none items-center justify-center rounded-lg text-text-muted hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring active:cursor-grabbing"
           >
             <GripVertical size={16} />
@@ -193,6 +195,7 @@ function TaskGroup({
   variant: "kanban" | "list";
   cardPropsFor: (task: Task) => Omit<TaskCardProps, "task">;
 }) {
+  const { t } = useI18n();
   const { setNodeRef, isOver } = useDroppable({
     id: `column-${status}`,
     data: { type: "column", status },
@@ -201,7 +204,7 @@ function TaskGroup({
   return (
     <section
       ref={setNodeRef}
-      aria-label={`${TASK_STATUS_LABELS[status]} tasks`}
+      aria-label={`${t(TASK_STATUS_LABELS[status])} ${t("tasks")}`}
       className={`rounded-xl border bg-surface-muted/60 p-3 transition ${
         isOver ? "border-brand ring-2 ring-brand/30" : "border-border"
       }`}
@@ -225,8 +228,8 @@ function TaskGroup({
           {tasks.length === 0 ? (
             <p className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-surface px-3 py-4 text-center text-xs text-text-muted">
               {variant === "kanban"
-                ? "No tasks here. Drop a task or change its status."
-                : "No tasks in this status."}
+                ? t("No tasks here. Drop a task or change its status.")
+                : t("No tasks in this status.")}
             </p>
           ) : (
             tasks.map((task) => (
@@ -247,6 +250,7 @@ function TaskGroup({
 export default function TasksPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const goalFilter = searchParams.get("goalId") ?? "ALL";
@@ -289,7 +293,7 @@ export default function TasksPage() {
     mutationFn: (id: string) => deleteTask(id),
     onSuccess: async () => {
       await invalidateTaskRelated(queryClient);
-      notify("Task deleted.");
+      notify(t("Task deleted."));
       setDeletingTask(null);
       setDeleteError(null);
     },
@@ -462,7 +466,7 @@ export default function TasksPage() {
     try {
       await updateTask(task.id, { status: nextStatus });
       await invalidateTaskRelated(queryClient);
-      notify(`Task moved to ${TASK_STATUS_LABELS[nextStatus]}.`);
+      notify(`${t("Task moved to")} ${t(TASK_STATUS_LABELS[nextStatus])}.`);
     } catch (error) {
       notify(getApiErrorMessage(error), "error");
       await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -580,7 +584,7 @@ export default function TasksPage() {
       try {
         await reorderTasks(targetStatus, targetOrderIds);
         await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
-        notify("Task order saved.");
+        notify(t("Task order saved."));
       } catch (error) {
         queryClient.setQueryData(queryKeys.tasks, previous);
         notify(getApiErrorMessage(error), "error");
@@ -606,7 +610,7 @@ export default function TasksPage() {
       await updateTask(activeTask.id, { status: targetStatus });
       await reorderTasks(targetStatus, targetOrderIds);
       await invalidateTaskRelated(queryClient);
-      notify(`Task moved to ${TASK_STATUS_LABELS[targetStatus]}.`);
+      notify(`${t("Task moved to")} ${t(TASK_STATUS_LABELS[targetStatus])}.`);
     } catch (error) {
       queryClient.setQueryData(queryKeys.tasks, previous);
       notify(getApiErrorMessage(error), "error");
@@ -656,13 +660,13 @@ export default function TasksPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tasks"
-        description="Organize tasks and subtasks in Kanban or list view. Drag cards or use the move buttons and status controls to update progress."
+        title={t("Tasks")}
+        description={t("Organize tasks and subtasks in Kanban or list view. Drag cards or use the move buttons and status controls to update progress.")}
         actions={
           <>
             <div
               role="group"
-              aria-label="Task view"
+              aria-label={t("Task view")}
               className="inline-flex rounded-lg border border-border-strong bg-surface p-0.5 shadow-sm"
             >
               <button
@@ -701,7 +705,7 @@ export default function TasksPage() {
       />
 
       <section
-        aria-label="Task filters"
+        aria-label={t("Task filters")}
         className="grid gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       >
         <div className="relative sm:col-span-2 lg:col-span-1 xl:col-span-2">
@@ -710,8 +714,8 @@ export default function TasksPage() {
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
           />
           <Input
-            aria-label="Search tasks and subtasks"
-            placeholder="Search tasks and subtasks..."
+            aria-label={t("Search tasks and subtasks")}
+            placeholder={t("Search tasks and subtasks...")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
@@ -719,13 +723,13 @@ export default function TasksPage() {
         </div>
 
         <Select
-          aria-label="Filter by status"
+          aria-label={t("Filter by status")}
           value={statusFilter}
           onChange={(event) =>
             setStatusFilter(event.target.value as TaskStatus | "ALL")
           }
         >
-          <option value="ALL">All statuses</option>
+          <option value="ALL">{t("All statuses")}</option>
           {TASK_STATUS_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -734,13 +738,13 @@ export default function TasksPage() {
         </Select>
 
         <Select
-          aria-label="Filter by priority"
+          aria-label={t("Filter by priority")}
           value={priorityFilter}
           onChange={(event) =>
             setPriorityFilter(event.target.value as TaskPriority | "ALL")
           }
         >
-          <option value="ALL">All priorities</option>
+          <option value="ALL">{t("All priorities")}</option>
           {TASK_PRIORITY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -749,11 +753,11 @@ export default function TasksPage() {
         </Select>
 
         <Select
-          aria-label="Filter by goal"
+          aria-label={t("Filter by goal")}
           value={goalFilter}
           onChange={(event) => setGoalFilter(event.target.value)}
         >
-          <option value="ALL">All goals</option>
+          <option value="ALL">{t("All goals")}</option>
           {goals.map((goal) => (
             <option key={goal.id} value={goal.id}>
               {goal.title}
@@ -762,11 +766,11 @@ export default function TasksPage() {
         </Select>
 
         <Select
-          aria-label="Filter by milestone"
+          aria-label={t("Filter by milestone")}
           value={milestoneFilter}
           onChange={(event) => setMilestoneFilter(event.target.value)}
         >
-          <option value="ALL">All milestones</option>
+          <option value="ALL">{t("All milestones")}</option>
           {milestoneOptions.map((milestone) => (
             <option key={milestone.id} value={milestone.id}>
               {milestone.title}
@@ -776,37 +780,36 @@ export default function TasksPage() {
 
         <div className="flex items-center gap-2">
           <Select
-            aria-label="Filter by due date"
+            aria-label={t("Filter by due date")}
             value={dueFilter}
             onChange={(event) => setDueFilter(event.target.value as DueFilter)}
           >
-            <option value="all">Any due date</option>
-            <option value="overdue">Overdue</option>
-            <option value="today">Due today</option>
-            <option value="week">Next 7 days</option>
-            <option value="hasdate">Has due date</option>
-            <option value="nodate">No due date</option>
+            <option value="all">{t("Any due date")}</option>
+            <option value="overdue">{t("Overdue")}</option>
+            <option value="today">{t("Due today")}</option>
+            <option value="week">{t("Next 7 days")}</option>
+            <option value="hasdate">{t("Has due date")}</option>
+            <option value="nodate">{t("No due date")}</option>
           </Select>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-6">
           <p className="text-xs text-text-muted tabular-nums">
-            Showing {filteredTasks.length} of {tasks.length} top-level task
-            {tasks.length === 1 ? "" : "s"}
+            {t("Showing")} {filteredTasks.length} {t("of")} {tasks.length} {t("top-level tasks")}
           </p>
           {hasFilters ? (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Clear filters
+              {t("Clear filters")}
             </Button>
           ) : null}
         </div>
       </section>
 
       {isLoading ? (
-        <LoadingState label="Loading tasks..." />
+        <LoadingState label={t("Loading tasks...")} />
       ) : isError ? (
         <ErrorState
-          title="Unable to load tasks"
+          title={t("Unable to load tasks")}
           message={getApiErrorMessage(loadError)}
           onRetry={() => {
             void tasksQuery.refetch();
@@ -817,8 +820,8 @@ export default function TasksPage() {
       ) : tasks.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
-          title="No tasks yet"
-          description="Create your first task or break work into subtasks. Tasks can be linked to goals and milestones."
+          title={t("No tasks yet")}
+          description={t("Create your first task or break work into subtasks. Tasks can be linked to goals and milestones.")}
           action={
             <Button onClick={openCreateTask}>
               <Plus size={16} />
@@ -829,11 +832,11 @@ export default function TasksPage() {
       ) : filteredTasks.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="No tasks match your filters"
-          description="Try adjusting the search, status, priority, goal, milestone or due date filters."
+          title={t("No tasks match your filters")}
+          description={t("Try adjusting the search, status, priority, goal, milestone or due date filters.")}
           action={
             <Button variant="secondary" onClick={clearFilters}>
-              Clear filters
+              {t("Clear filters")}
             </Button>
           }
         />
@@ -905,17 +908,15 @@ export default function TasksPage() {
         onConfirm={() => {
           if (deletingTask) deleteMutation.mutate(deletingTask.id);
         }}
-        title={deletingTask?.parentId ? "Delete subtask" : "Delete task"}
+        title={t(deletingTask?.parentId ? "Delete subtask" : "Delete task")}
         description={
           deletingTask
             ? deletingSubtaskCount > 0
-              ? `Delete "${deletingTask.title}"? This will also delete its ${deletingSubtaskCount} subtask${
-                  deletingSubtaskCount === 1 ? "" : "s"
-                } (cascade delete). This action cannot be undone.`
-              : `Delete "${deletingTask.title}"? This action cannot be undone.`
+              ? `${t("Delete")} "${deletingTask.title}"? ${t("This will also delete its")} ${deletingSubtaskCount} ${t("subtasks")} (${t("cascade delete")}). ${t("This action cannot be undone.")}`
+              : `${t("Delete")} "${deletingTask.title}"? ${t("This action cannot be undone.")}`
             : ""
         }
-        confirmLabel={deletingTask?.parentId ? "Delete subtask" : "Delete task"}
+        confirmLabel={t(deletingTask?.parentId ? "Delete subtask" : "Delete task")}
         isPending={deleteMutation.isPending}
         error={deleteError}
       >

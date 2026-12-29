@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
   parseDateOnly,
@@ -76,6 +77,7 @@ function GenerateOccurrencesDialogContent({
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const initialRange = defaultRange(template);
   const [fromDate, setFromDate] = useState(initialRange.from);
@@ -86,7 +88,7 @@ function GenerateOccurrencesDialogContent({
 
   const mutation = useMutation({
     mutationFn: () => {
-      if (!template) throw new Error("No recurring template selected.");
+      if (!template) throw new Error(t("No recurring template selected."));
       return generateRecurringTask(template.id, fromDate, toDate);
     },
     onSuccess: async (data) => {
@@ -95,10 +97,10 @@ function GenerateOccurrencesDialogContent({
       await invalidateRecurringRelated(queryClient);
       if (data.created > 0) {
         notify(
-          `Generated ${data.created} occurrence${data.created === 1 ? "" : "s"}.`,
+          `${t("Generated")} ${data.created} ${t("occurrences")}.`,
         );
       } else {
-        notify(data.message ?? "No new occurrences were created.", "info");
+        notify(data.message ? t(data.message) : t("No new occurrences were created."), "info");
       }
     },
     onError: (error) => {
@@ -114,10 +116,10 @@ function GenerateOccurrencesDialogContent({
     const errors: Record<string, string> = {};
 
     if (!fromDate) {
-      errors.from = "Start date is required.";
+      errors.from = t("Start date is required.");
     }
     if (!toDate) {
-      errors.to = "End date is required.";
+      errors.to = t("End date is required.");
     }
 
     const from = parseDateOnly(fromDate);
@@ -125,12 +127,12 @@ function GenerateOccurrencesDialogContent({
 
     if (from && to) {
       if (to.getTime() < from.getTime()) {
-        errors.to = "End date must be on or after the start date.";
+        errors.to = t("End date must be on or after the start date.");
       } else {
         const days =
           Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
         if (days > 366) {
-          errors.to = "Generate a maximum of 366 days per request.";
+          errors.to = t("Generate a maximum of 366 days per request.");
         }
       }
     }
@@ -150,8 +152,8 @@ function GenerateOccurrencesDialogContent({
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title="Generate occurrences"
-      description={`Create task occurrences for "${template.title}" in a date range.`}
+      title={t("Generate occurrences")}
+      description={`${t("Create task occurrences for")} "${template.title}" ${t("in a date range.")}`}
       footer={
         <>
           <Button
@@ -159,10 +161,10 @@ function GenerateOccurrencesDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Close
+            {t("Close")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
-            {result ? "Generate again" : "Generate occurrences"}
+            {result ? t("Generate again") : t("Generate occurrences")}
           </Button>
         </>
       }
@@ -170,16 +172,16 @@ function GenerateOccurrencesDialogContent({
       <div className="space-y-4">
         <dl className="grid gap-3 rounded-lg border border-border bg-surface-muted p-3.5 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-xs text-text-muted">Pattern</dt>
+            <dt className="text-xs text-text-muted">{t("Pattern")}</dt>
             <dd className="mt-0.5 font-medium text-text-primary">
               {describeRule(template)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-text-muted">Template range</dt>
+            <dt className="text-xs text-text-muted">{t("Template range")}</dt>
             <dd className="mt-0.5 font-medium text-text-primary tabular-nums">
               {formatDateOnly(template.startDate)} –{" "}
-              {formatDateOnly(template.endDate, "No end date")}
+              {formatDateOnly(template.endDate, t("No end date"))}
             </dd>
           </div>
         </dl>
@@ -187,7 +189,7 @@ function GenerateOccurrencesDialogContent({
         <form id={formId} onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
-              label="From date"
+              label={t("From date")}
               htmlFor={`${formId}-from`}
               required
               error={fieldErrors.from}
@@ -204,10 +206,10 @@ function GenerateOccurrencesDialogContent({
             </FormField>
 
             <FormField
-              label="To date"
+              label={t("To date")}
               htmlFor={`${formId}-to`}
               required
-              hint="Inclusive; max 366 days per request"
+              hint={t("Inclusive; max 366 days per request")}
               error={fieldErrors.to}
             >
               <Input
@@ -223,10 +225,7 @@ function GenerateOccurrencesDialogContent({
           </div>
 
           <p className="text-xs text-text-muted">
-            Re-running generation is safe: dates that already have an occurrence
-            for this template are skipped. Generated tasks are independent, so
-            editing or completing one never changes the template or its
-            siblings.
+            {t("Re-running generation is safe: dates that already have an occurrence for this template are skipped. Generated tasks are independent, so editing or completing one never changes the template or its siblings.")}
           </p>
 
           {formError ? (
@@ -255,19 +254,19 @@ function GenerateOccurrencesDialogContent({
               ) : null}
               <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
                 <div>
-                  <dt className="text-text-muted">Requested</dt>
+                  <dt className="text-text-muted">{t("Requested")}</dt>
                   <dd className="font-semibold tabular-nums text-text-primary">
                     {result.requested}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-muted">Created</dt>
+                  <dt className="text-text-muted">{t("Created")}</dt>
                   <dd className="font-semibold tabular-nums text-brand">
                     {result.created}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-muted">Skipped (already existed)</dt>
+                  <dt className="text-text-muted">{t("Skipped (already existed)")}</dt>
                   <dd className="font-semibold tabular-nums text-text-primary">
                     {result.skipped}
                   </dd>

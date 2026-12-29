@@ -10,6 +10,31 @@ export type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
 
 export type ThemePreference = "light" | "dark";
 
+export type Language = "en" | "ar";
+
+export type TimeEntrySource = "MANUAL" | "TIMER" | "POMODORO";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface AuthSessionResponse {
+  user: AuthUser;
+  accessToken: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+}
+
 export interface DashboardOverview {
   totalGoals: number;
   totalMilestones: number;
@@ -26,6 +51,10 @@ export interface TaskStatusCount {
 export interface ActiveTimeEntry {
   id: string;
   startAt: string;
+  goal?: {
+    id: string;
+    title: string;
+  } | null;
   task: {
     id: string;
     title: string;
@@ -36,6 +65,7 @@ export interface DashboardTimeTracking {
   loggedMinutes: number;
   activeMinutes: number;
   totalMinutes: number;
+  todayMinutes?: number;
   activeEntry: ActiveTimeEntry | null;
 }
 
@@ -69,6 +99,7 @@ export interface DashboardSummary {
 export interface Settings {
   id: string;
   theme: ThemePreference;
+  language: Language;
   year: number;
   createdAt: string;
   updatedAt: string;
@@ -96,6 +127,7 @@ export interface Goal {
   updatedAt: string;
   loggedMinutes: number;
   remainingMinutes: number | null;
+  progressPercent: number | null;
   _count: {
     tasks: number;
     milestones: number;
@@ -150,17 +182,23 @@ export interface Task {
 
 export interface TimeEntry {
   id: string;
+  goalId: string | null;
   taskId: string | null;
   startAt: string;
   endAt: string | null;
   durationMinutes: number | null;
+  source: TimeEntrySource;
+  activityDate: string | null;
+  clientSessionId: string | null;
   note: string | null;
   createdAt: string;
   updatedAt: string;
+  goal?: GoalSummary | null;
   task?: {
     id: string;
     title: string;
     status?: TaskStatus;
+    goalId?: string | null;
   } | null;
 }
 
@@ -251,17 +289,44 @@ export interface TaskPayload {
 }
 
 export interface CreateTimeEntryPayload {
-  startAt: string;
+  startAt?: string;
   endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
   taskId?: string | null;
+  source?: TimeEntrySource;
+  clientSessionId?: string | null;
   note?: string | null;
 }
 
 export interface UpdateTimeEntryPayload {
   startAt?: string;
   endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
   taskId?: string | null;
+  source?: TimeEntrySource;
   note?: string | null;
+}
+
+export interface DailyActivity {
+  date: string;
+  totalMinutes: number;
+  completedMinutes: number;
+  activeMinutes: number;
+  entries: Array<TimeEntry & {
+    isRunning: boolean;
+    elapsedMinutes: number | null;
+    minutes: number;
+  }>;
+  byGoal: Array<{
+    goalId: string | null;
+    goalTitle: string | null;
+    totalMinutes: number;
+    entryCount: number;
+  }>;
 }
 
 export interface SchedulePayload {
@@ -283,4 +348,46 @@ export interface RecurringTaskPayload {
   startDate?: string;
   endDate?: string | null;
   isActive?: boolean;
+}
+
+
+export interface PlannerBackup {
+  metadata: {
+    app: string;
+    schemaVersion: number;
+    exportedAt: string;
+    plannerYear: number;
+  };
+  data: {
+    goals: unknown[];
+    milestones: unknown[];
+    recurringTasks: unknown[];
+    tasks: unknown[];
+    timeEntries: unknown[];
+    schedules: unknown[];
+    settings: {
+      theme: ThemePreference;
+      language: Language;
+      year: number;
+    };
+  };
+}
+
+export interface RestoreCount {
+  created: number;
+  updated: number;
+}
+
+export interface RestoreBackupResult {
+  message: string;
+  summary: {
+    goals: RestoreCount;
+    milestones: RestoreCount;
+    recurringTasks: RestoreCount;
+    tasks: RestoreCount;
+    timeEntries: RestoreCount;
+    schedules: RestoreCount;
+    settings: RestoreCount;
+  };
+  totals: RestoreCount;
 }

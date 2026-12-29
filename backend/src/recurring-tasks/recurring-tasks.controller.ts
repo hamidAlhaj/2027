@@ -9,6 +9,10 @@ import {
   Query,
 } from "@nestjs/common";
 
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from "../auth/auth.types";
 import { RecurringTasksService } from "./recurring-tasks.service";
 import { CreateRecurringTaskDto } from "./dto/create-recurring-task.dto";
 import { UpdateRecurringTaskDto } from "./dto/update-recurring-task.dto";
@@ -18,36 +22,44 @@ export class RecurringTasksController {
   constructor(private readonly recurringTasksService: RecurringTasksService) {}
 
   @Post()
-  create(@Body() dto: CreateRecurringTaskDto) {
-    return this.recurringTasksService.create(dto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateRecurringTaskDto,
+  ) {
+    return this.recurringTasksService.create(user.id, dto);
   }
 
   @Get()
-  findAll() {
-    return this.recurringTasksService.findAll();
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.recurringTasksService.findAll(user.id);
   }
 
   @Get(":id")
-  findOne(@Param("id") id: string) {
-    return this.recurringTasksService.findOne(id);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.recurringTasksService.findOne(user.id, id);
   }
 
   @Post(":id/generate")
   generate(
+    @CurrentUser() user: AuthenticatedUser,
     @Param("id") id: string,
     @Query("from") from: string,
     @Query("to") to: string,
   ) {
-    return this.recurringTasksService.generate(id, from, to);
+    return this.recurringTasksService.generate(user.id, id, from, to);
   }
 
   @Patch(":id")
-  update(@Param("id") id: string, @Body() dto: UpdateRecurringTaskDto) {
-    return this.recurringTasksService.update(id, dto);
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateRecurringTaskDto,
+  ) {
+    return this.recurringTasksService.update(user.id, id, dto);
   }
 
   @Delete(":id")
-  remove(@Param("id") id: string) {
-    return this.recurringTasksService.remove(id);
+  remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.recurringTasksService.remove(user.id, id);
   }
 }

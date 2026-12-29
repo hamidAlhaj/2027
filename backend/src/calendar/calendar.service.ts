@@ -19,7 +19,7 @@ export class CalendarService {
       : new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
   }
 
-  async getEvents(from?: string, to?: string) {
+  async getEvents(userId: string, from?: string, to?: string) {
     const start = from
       ? this.parseRangeBoundary(from, false)
       : new Date("2027-01-01T00:00:00.000Z");
@@ -39,6 +39,7 @@ export class CalendarService {
     const [schedules, tasks, milestones] = await Promise.all([
       this.prisma.schedule.findMany({
         where: {
+          userId,
           startAt: { lte: end },
           endAt: { gte: start },
         },
@@ -54,6 +55,7 @@ export class CalendarService {
 
       this.prisma.task.findMany({
         where: {
+          userId,
           dueDate: { gte: start, lte: end },
         },
         select: {
@@ -67,6 +69,7 @@ export class CalendarService {
 
       this.prisma.milestone.findMany({
         where: {
+          userId,
           dueDate: { gte: start, lte: end },
         },
         select: {

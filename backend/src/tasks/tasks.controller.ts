@@ -9,6 +9,10 @@ import {
   Query,
 } from "@nestjs/common";
 
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from "../auth/auth.types";
 import { TasksService } from "./tasks.service";
 import { CreateTaskDto } from "./dto/create-task.dto";
 import { UpdateTaskDto } from "./dto/update-task.dto";
@@ -20,17 +24,21 @@ export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Post()
-  create(@Body() dto: CreateTaskDto) {
-    return this.tasksService.create(dto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateTaskDto,
+  ) {
+    return this.tasksService.create(user.id, dto);
   }
 
   @Get()
   findAll(
+    @CurrentUser() user: AuthenticatedUser,
     @Query("status") status?: TaskStatus,
     @Query("goalId") goalId?: string,
     @Query("milestoneId") milestoneId?: string,
   ) {
-    return this.tasksService.findAll({
+    return this.tasksService.findAll(user.id, {
       status,
       goalId,
       milestoneId,
@@ -38,22 +46,29 @@ export class TasksController {
   }
 
   @Patch("reorder")
-  reorder(@Body() dto: ReorderTasksDto) {
-    return this.tasksService.reorder(dto);
+  reorder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ReorderTasksDto,
+  ) {
+    return this.tasksService.reorder(user.id, dto);
   }
 
   @Get(":id")
-  findOne(@Param("id") id: string) {
-    return this.tasksService.findOne(id);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.tasksService.findOne(user.id, id);
   }
 
   @Patch(":id")
-  update(@Param("id") id: string, @Body() dto: UpdateTaskDto) {
-    return this.tasksService.update(id, dto);
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateTaskDto,
+  ) {
+    return this.tasksService.update(user.id, id, dto);
   }
 
   @Delete(":id")
-  remove(@Param("id") id: string) {
-    return this.tasksService.remove(id);
+  remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.tasksService.remove(user.id, id);
   }
 }

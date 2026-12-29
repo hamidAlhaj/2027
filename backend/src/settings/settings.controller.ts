@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Patch } from "@nestjs/common";
+import { CurrentUser, type AuthenticatedUser } from "../auth/auth.types";
 import { SettingsService } from "./settings.service";
 import { UpdateSettingsDto } from "./dto/update-settings.dto";
 
@@ -7,12 +8,15 @@ export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
   @Get()
-  getSettings() {
-    return this.settingsService.getSettings();
+  getSettings(@CurrentUser() user: AuthenticatedUser) {
+    return this.settingsService.getSettings(user.id);
   }
 
   @Patch()
-  updateSettings(@Body() dto: UpdateSettingsDto) {
-    return this.settingsService.updateSettings(dto);
+  updateSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateSettingsDto,
+  ) {
+    return this.settingsService.updateSettings(user.id, dto);
   }
 }

@@ -35,6 +35,24 @@ export function createTestPrisma(): PrismaService {
 
 export async function resetTestDatabase(prisma: PrismaService) {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "Goal", "Milestone", "RecurringTask", "Task", "TimeEntry", "Schedule", "Setting" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "User", "RefreshToken", "Goal", "Milestone", "RecurringTask", "Task", "TimeEntry", "Schedule", "Setting" RESTART IDENTITY CASCADE',
   );
+}
+
+export async function createTestUser(
+  prisma: PrismaService,
+  email = "owner@test.local",
+) {
+  return prisma.user.create({
+    data: {
+      email,
+      passwordHash: "!disabled",
+      setting: {
+        create: {
+          theme: "light",
+          year: 2027,
+        },
+      },
+    },
+  });
 }

@@ -7,6 +7,7 @@ import { TaskPriorityBadge, TaskStatusBadge } from "../../components/ui/EntityBa
 import { Modal } from "../../components/ui/Modal";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import { formatDateOnly, isPastDateOnly } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
 import {
@@ -29,6 +30,7 @@ export function OccurrencesDialog({
 }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const detailQuery = useQuery({
     queryKey: queryKeys.recurringTask(template?.id ?? ""),
@@ -46,7 +48,7 @@ export function OccurrencesDialog({
         invalidateTaskRelated(queryClient),
         invalidateRecurringRelated(queryClient),
       ]);
-      notify("Occurrence updated. The template and other occurrences are unchanged.");
+      notify(t("Occurrence updated. The template and other occurrences are unchanged."));
     },
     onError: (error) => {
       notify(getApiErrorMessage(error), "error");
@@ -65,8 +67,8 @@ export function OccurrencesDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Occurrences — ${template.title}`}
-      description="Each occurrence is a normal task. Completing or editing one never changes the template or its siblings."
+      title={`${t("Occurrences")} — ${template.title}`}
+      description={t("Each occurrence is a normal task. Completing or editing one never changes the template or its siblings.")}
       footer={
         <>
           <Link
@@ -74,19 +76,19 @@ export function OccurrencesDialog({
             onClick={onClose}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-app-bg"
           >
-            Open Tasks
+            {t("Open Tasks")}
           </Link>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
         </>
       }
     >
       {detailQuery.isPending ? (
-        <LoadingState label="Loading occurrences..." />
+        <LoadingState label={t("Loading occurrences...")} />
       ) : detailQuery.isError ? (
         <ErrorState
-          title="Unable to load occurrences"
+          title={t("Unable to load occurrences")}
           message={getApiErrorMessage(detailQuery.error)}
           onRetry={() => void detailQuery.refetch()}
           isRetrying={detailQuery.isFetching}
@@ -94,8 +96,8 @@ export function OccurrencesDialog({
       ) : tasks.length === 0 ? (
         <EmptyState
           icon={Repeat2}
-          title="No occurrences generated yet"
-          description="Use Generate occurrences to create tasks for this template in a date range."
+          title={t("No occurrences generated yet")}
+          description={t("Use Generate occurrences to create tasks for this template in a date range.")}
         />
       ) : (
         <ul className="divide-y divide-border">
@@ -137,10 +139,10 @@ export function OccurrencesDialog({
                     }`}
                   >
                     {occurrenceDate
-                      ? `Occurrence ${formatDateOnly(occurrenceDate)}${
-                          overdue ? " · overdue" : ""
+                      ? `${t("Occurrence")} ${formatDateOnly(occurrenceDate)}${
+                          overdue ? ` · ${t("overdue")}` : ""
                         }`
-                      : "No occurrence date"}
+                      : t("No occurrence date")}
                   </p>
                 </div>
 
@@ -158,7 +160,7 @@ export function OccurrencesDialog({
                       <Check size={14} />
                     )
                   ) : null}
-                  {isDone ? "Reopen" : "Mark done"}
+                  {isDone ? t("Reopen") : t("Mark done")}
                 </Button>
               </li>
             );

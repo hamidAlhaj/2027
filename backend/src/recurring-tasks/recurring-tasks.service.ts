@@ -29,7 +29,7 @@ export class RecurringTasksService {
     }
   }
 
-  async create(dto: CreateRecurringTaskDto) {
+  async create(userId: string, dto: CreateRecurringTaskDto) {
     const startDate = new Date(dto.startDate);
     const endDate = dto.endDate ? new Date(dto.endDate) : null;
 
@@ -37,6 +37,7 @@ export class RecurringTasksService {
 
     return this.prisma.recurringTask.create({
       data: {
+        userId,
         title: dto.title,
         description: dto.description,
         priority: dto.priority ?? TaskPriority.MEDIUM,
@@ -49,8 +50,9 @@ export class RecurringTasksService {
     });
   }
 
-  findAll() {
+  findAll(userId: string) {
     return this.prisma.recurringTask.findMany({
+      where: { userId },
       orderBy: { createdAt: "desc" },
       include: {
         _count: {
@@ -60,11 +62,12 @@ export class RecurringTasksService {
     });
   }
 
-  async findOne(id: string) {
-    const recurringTask = await this.prisma.recurringTask.findUnique({
-      where: { id },
+  async findOne(userId: string, id: string) {
+    const recurringTask = await this.prisma.recurringTask.findFirst({
+      where: { id, userId },
       include: {
         tasks: {
+          where: { userId },
           orderBy: { occurrenceDate: "asc" },
         },
       },
@@ -77,9 +80,9 @@ export class RecurringTasksService {
     return recurringTask;
   }
 
-  async update(id: string, dto: UpdateRecurringTaskDto) {
-    const existing = await this.prisma.recurringTask.findUnique({
-      where: { id },
+  async update(userId: string, id: string, dto: UpdateRecurringTaskDto) {
+    const existing = await this.prisma.recurringTask.findFirst({
+      where: { id, userId },
     });
 
     if (!existing) {
@@ -101,7 +104,7 @@ export class RecurringTasksService {
     this.validateDates(startDate, endDate);
 
     return this.prisma.recurringTask.update({
-      where: { id },
+      where: { id, userId },
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.description !== undefined && {
@@ -128,9 +131,9 @@ export class RecurringTasksService {
     });
   }
 
-  async remove(id: string) {
-    const existing = await this.prisma.recurringTask.findUnique({
-      where: { id },
+  async remove(userId: string, id: string) {
+    const existing = await this.prisma.recurringTask.findFirst({
+      where: { id, userId },
       select: { id: true },
     });
 
@@ -139,7 +142,7 @@ export class RecurringTasksService {
     }
 
     await this.prisma.recurringTask.delete({
-      where: { id },
+      where: { id, userId },
     });
 
     return {
@@ -148,9 +151,9 @@ export class RecurringTasksService {
     };
   }
 
-  async generate(id: string, from: string, to: string) {
-    const template = await this.prisma.recurringTask.findUnique({
-      where: { id },
+  async generate(userId: string, id: string, from: string, to: string) {
+    const template = await this.prisma.recurringTask.findFirst({
+      where: { id, userId },
     });
 
     if (!template) {
@@ -227,6 +230,7 @@ export class RecurringTasksService {
 
     const result = await this.prisma.task.createMany({
       data: occurrences.map((occurrenceDate) => ({
+        userId,
         title: template.title,
         description: template.description,
         priority: template.priority,

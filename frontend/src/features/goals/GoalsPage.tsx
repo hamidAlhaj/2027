@@ -23,6 +23,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
   formatMinutes,
@@ -38,6 +39,12 @@ import type { Goal, GoalStatus } from "../../types/api";
 import { GoalFormDialog } from "./GoalFormDialog";
 
 type DateFilter = "all" | "active" | "overdue" | "undated";
+
+function formatProgressPercent(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0%";
+  if (value < 1) return `${Number(value.toFixed(3))}%`;
+  return `${Number(value.toFixed(1))}%`;
+}
 
 function goalDateState(goal: Goal) {
   const today = parseDateOnly(todayDateOnly());
@@ -69,11 +76,14 @@ function GoalCard({
   onDelete: (goal: Goal) => void;
 }) {
   const { isOverdue } = goalDateState(goal);
+  const { t } = useI18n();
   const hasTarget = goal.targetMinutes !== null;
   const target = goal.targetMinutes ?? 0;
   const logged = goal.loggedMinutes;
   const remaining = goal.remainingMinutes ?? 0;
   const exceeded = hasTarget && logged > target;
+  const progressPercent =
+    goal.progressPercent ?? (target > 0 ? (logged / target) * 100 : 0);
 
   return (
     <article className="flex flex-col rounded-xl border border-border bg-surface p-5 shadow-sm">
@@ -82,7 +92,7 @@ function GoalCard({
           <div className="flex flex-wrap items-center gap-2">
             <GoalStatusBadge status={goal.status} />
             {isOverdue ? (
-              <span className="text-xs font-semibold text-crimson">Overdue</span>
+              <span className="text-xs font-semibold text-crimson">{t("Overdue")}</span>
             ) : null}
           </div>
           <h3 className="mt-2 break-words text-lg font-semibold text-text-primary">
@@ -95,11 +105,11 @@ function GoalCard({
           </h3>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <IconButton label={`Edit ${goal.title}`} size="sm" onClick={() => onEdit(goal)}>
+          <IconButton label={`${t("Edit")} ${goal.title}`} size="sm" onClick={() => onEdit(goal)}>
             <Pencil size={15} />
           </IconButton>
           <IconButton
-            label={`Delete ${goal.title}`}
+            label={`${t("Delete")} ${goal.title}`}
             size="sm"
             variant="dangerGhost"
             onClick={() => onDelete(goal)}
@@ -114,24 +124,24 @@ function GoalCard({
           {goal.description}
         </p>
       ) : (
-        <p className="mt-2 text-sm italic text-text-muted">No description</p>
+        <p className="mt-2 text-sm italic text-text-muted">{t("No description")}</p>
       )}
 
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
         <div className="flex items-center gap-2 text-text-secondary">
           <CalendarDays size={15} className="shrink-0 text-text-muted" />
-          <dt className="sr-only">Start date</dt>
+          <dt className="sr-only">{t("Start date")}</dt>
           <dd>
-            <span className="text-text-muted">Start:</span>{" "}
-            {formatDateOnly(goal.startDate, "Not set")}
+            <span className="text-text-muted">{t("Start:")}</span>{" "}
+            {formatDateOnly(goal.startDate, t("Not set"))}
           </dd>
         </div>
         <div className="flex items-center gap-2 text-text-secondary">
           <CalendarDays size={15} className="shrink-0 text-text-muted" />
-          <dt className="sr-only">Target date</dt>
+          <dt className="sr-only">{t("Target date")}</dt>
           <dd className={isOverdue ? "font-medium text-crimson" : ""}>
-            <span className={isOverdue ? "" : "text-text-muted"}>Target:</span>{" "}
-            {formatDateOnly(goal.targetDate, "Not set")}
+            <span className={isOverdue ? "" : "text-text-muted"}>{t("Target:")}</span>{" "}
+            {formatDateOnly(goal.targetDate, t("Not set"))}
           </dd>
         </div>
       </dl>
@@ -140,14 +150,14 @@ function GoalCard({
         <div className="flex items-center justify-between gap-2 text-xs font-medium text-text-secondary">
           <span className="inline-flex items-center gap-1.5">
             <Clock3 size={14} />
-            Time budget
+            {t("Time budget")}
           </span>
           {hasTarget ? (
             <span className="tabular-nums">
               {formatMinutes(logged)} / {formatMinutes(target)}
             </span>
           ) : (
-            <span>No time target set</span>
+            <span>{t("No time target set")}</span>
           )}
         </div>
         {hasTarget ? (
@@ -156,18 +166,18 @@ function GoalCard({
               className="mt-2"
               value={logged}
               max={target}
-              label={`${goal.title} time progress`}
+              label={`${goal.title} ${t("time progress")}`}
               tone={exceeded ? "crimson" : "brand"}
             />
             <p className="mt-2 text-xs text-text-secondary tabular-nums">
               {exceeded
-                ? `Exceeded target by ${formatMinutes(logged - target)}`
-                : `${formatMinutes(logged)} logged · ${formatMinutes(remaining)} remaining`}
+                ? `${t("Exceeded target by")} ${formatMinutes(logged - target)} · ${formatProgressPercent(progressPercent)}`
+                : `${formatProgressPercent(progressPercent)} · ${formatMinutes(logged)} ${t("logged")} · ${formatMinutes(remaining)} ${t("remaining")}`}
             </p>
           </>
         ) : (
           <p className="mt-2 text-xs text-text-muted tabular-nums">
-            {formatMinutes(logged)} tracked so far
+            {formatMinutes(logged)} {t("tracked so far")}
           </p>
         )}
       </div>
@@ -176,19 +186,19 @@ function GoalCard({
         <div className="flex items-center gap-3 text-text-secondary">
           <span className="inline-flex items-center gap-1.5">
             <Milestone size={15} />
-            {goal._count.milestones} milestone
+            {goal._count.milestones} {t("milestones")}
             {goal._count.milestones === 1 ? "" : "s"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <ListChecks size={15} />
-            {goal._count.tasks} task{goal._count.tasks === 1 ? "" : "s"}
+            {goal._count.tasks} {t("tasks")}
           </span>
         </div>
         <Link
           to={`/goals/${goal.id}`}
           className="inline-flex items-center gap-1 font-semibold text-brand hover:text-brand-hover hover:underline"
         >
-          View details
+          {t("View details")}
           <ArrowRight size={14} />
         </Link>
       </div>
@@ -199,6 +209,7 @@ function GoalCard({
 export default function GoalsPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: queryKeys.goals,
     queryFn: getGoals,
@@ -216,7 +227,7 @@ export default function GoalsPage() {
     mutationFn: (id: string) => deleteGoal(id),
     onSuccess: async () => {
       await invalidateGoalRelated(queryClient);
-      notify("Goal deleted.");
+      notify(t("Goal deleted."));
       setDeletingGoal(null);
       setDeleteError(null);
     },
@@ -269,18 +280,18 @@ export default function GoalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Goals"
-        description="Set 2027 goals, break them into milestones and track actual time against optional hour targets."
+        title={t("Goals")}
+        description={t("Set 2027 goals, break them into milestones and track actual time against optional hour targets.")}
         actions={
           <Button onClick={openCreate}>
             <Plus size={16} />
-            Add goal
+            {t("Add goal")}
           </Button>
         }
       />
 
       <section
-        aria-label="Goal filters"
+        aria-label={t("Goal filters")}
         className="grid gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
       >
         <div className="relative">
@@ -289,8 +300,8 @@ export default function GoalsPage() {
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
           />
           <Input
-            aria-label="Search goals"
-            placeholder="Search goals..."
+            aria-label={t("Search goals")}
+            placeholder={t("Search goals...")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
@@ -298,34 +309,34 @@ export default function GoalsPage() {
         </div>
 
         <Select
-          aria-label="Filter by status"
+          aria-label={t("Filter by status")}
           value={statusFilter}
           onChange={(event) =>
             setStatusFilter(event.target.value as GoalStatus | "ALL")
           }
         >
-          <option value="ALL">All statuses</option>
+          <option value="ALL">{t("All statuses")}</option>
           {GOAL_STATUS_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {t(option.label)}
             </option>
           ))}
         </Select>
 
         <Select
-          aria-label="Filter by dates"
+          aria-label={t("Filter by dates")}
           value={dateFilter}
           onChange={(event) => setDateFilter(event.target.value as DateFilter)}
         >
-          <option value="all">All dates</option>
-          <option value="active">Active now</option>
-          <option value="overdue">Overdue</option>
-          <option value="undated">No dates set</option>
+          <option value="all">{t("All dates")}</option>
+          <option value="active">{t("Active now")}</option>
+          <option value="overdue">{t("Overdue")}</option>
+          <option value="undated">{t("No dates set")}</option>
         </Select>
 
         <div className="flex items-center justify-between gap-2 sm:justify-end">
           <p className="text-xs text-text-muted tabular-nums">
-            {filteredGoals.length} of {goals.length}
+            {filteredGoals.length} {t("of")} {goals.length}
           </p>
           {hasFilters ? (
             <Button
@@ -337,17 +348,17 @@ export default function GoalsPage() {
                 setDateFilter("all");
               }}
             >
-              Clear filters
+              {t("Clear filters")}
             </Button>
           ) : null}
         </div>
       </section>
 
       {isPending ? (
-        <LoadingState label="Loading goals..." />
+        <LoadingState label={t("Loading goals...")} />
       ) : isError ? (
         <ErrorState
-          title="Unable to load goals"
+          title={t("Unable to load goals")}
           message={getApiErrorMessage(error)}
           onRetry={() => void refetch()}
           isRetrying={isFetching}
@@ -355,20 +366,20 @@ export default function GoalsPage() {
       ) : goals.length === 0 ? (
         <EmptyState
           icon={Target}
-          title="No goals yet"
-          description="Create your first 2027 goal to start tracking milestones, linked tasks and time."
+          title={t("No goals yet")}
+          description={t("Create your first 2027 goal to start tracking milestones, linked tasks and time.")}
           action={
             <Button onClick={openCreate}>
               <Plus size={16} />
-              Add goal
+              {t("Add goal")}
             </Button>
           }
         />
       ) : filteredGoals.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="No goals match your filters"
-          description="Try a different search, status or date filter."
+          title={t("No goals match your filters")}
+          description={t("Try a different search, status or date filter.")}
           action={
             <Button
               variant="secondary"
@@ -378,7 +389,7 @@ export default function GoalsPage() {
                 setDateFilter("all");
               }}
             >
-              Clear filters
+              {t("Clear filters")}
             </Button>
           }
         />
@@ -413,13 +424,13 @@ export default function GoalsPage() {
         onConfirm={() => {
           if (deletingGoal) deleteMutation.mutate(deletingGoal.id);
         }}
-        title="Delete goal"
+        title={t("Delete goal")}
         description={
           deletingGoal
-            ? `Delete "${deletingGoal.title}"? Its milestones will also be deleted. Linked tasks and tracked time entries are kept but become unlinked from this goal.`
+            ? `${t("Delete")} "${deletingGoal.title}"? ${t("Its milestones will also be deleted. Linked tasks and tracked time entries are kept but become unlinked from this goal.")}`
             : ""
         }
-        confirmLabel="Delete goal"
+        confirmLabel={t("Delete goal")}
         isPending={deleteMutation.isPending}
         error={deleteError}
       />

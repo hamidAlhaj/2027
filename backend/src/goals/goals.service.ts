@@ -21,46 +21,46 @@ const GOAL_COUNT_INCLUDE = {
 export class GoalsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async getTimeSummary(goalId: string, targetMinutes: number | null) {
+  private async getTimeSummary(
+    userId: string,
+    goalId: string,
+    targetMinutes: number | null,
+  ) {
     const now = new Date();
-
-    const tasks = await this.prisma.task.findMany({
-      where: {
-        OR: [
-          { goalId },
-          {
-            goalId: null,
-            milestone: {
-              goalId,
-            },
+    const goalMatch = {
+      OR: [
+        { goalId },
+        {
+          goalId: null,
+          task: {
+            OR: [
+              { goalId },
+              {
+                goalId: null,
+                milestone: {
+                  goalId,
+                },
+              },
+            ],
           },
-        ],
-      },
-      select: { id: true },
-    });
-
-    const taskIds = tasks.map((task) => task.id);
-
-    if (taskIds.length === 0) {
-      return {
-        loggedMinutes: 0,
-        remainingMinutes:
-          targetMinutes === null ? null : Math.max(targetMinutes, 0),
-      };
-    }
+        },
+      ],
+    };
 
     const [completed, activeEntries] = await Promise.all([
       this.prisma.timeEntry.aggregate({
         where: {
-          taskId: { in: taskIds },
+          userId,
           durationMinutes: { not: null },
+          ...goalMatch,
         },
         _sum: { durationMinutes: true },
       }),
       this.prisma.timeEntry.findMany({
         where: {
-          taskId: { in: taskIds },
+          userId,
           endAt: null,
+          ...goalMatch,
         },
         select: { startAt: true },
       }),
@@ -78,20 +78,30 @@ export class GoalsService {
     );
 
     const loggedMinutes = completedMinutes + activeMinutes;
+    const remainingMinutes =
+      targetMinutes === null
+        ? null
+        : Math.max(targetMinutes - loggedMinutes, 0);
+    const progressPercent =
+      targetMinutes === null || targetMinutes <= 0
+        ? null
+        : (loggedMinutes / targetMinutes) * 100;
 
     return {
       loggedMinutes,
-      remainingMinutes:
-        targetMinutes === null
-          ? null
-          : Math.max(targetMinutes - loggedMinutes, 0),
+      remainingMinutes,
+      progressPercent,
     };
   }
 
-  private async withTimeSummary<T extends { id: string; targetMinutes: number | null }>(
-    goal: T,
-  ) {
-    const summary = await this.getTimeSummary(goal.id, goal.targetMinutes);
+  private async withTimeSummary<
+    T extends { id: string; targetMinutes: number | null },
+  >(userId: string, goal: T) {
+    const summary = await this.getTimeSummary(
+      userId,
+      goal.id,
+      goal.targetMinutes,
+    );
 
     return {
       ...goal,
@@ -99,7 +109,7 @@ export class GoalsService {
     };
   }
 
-  async create(dto: CreateGoalDto) {
+  async create(userId: string, dto: CreateGoalDto) {
     if (
       dto.startDate &&
       dto.targetDate &&
@@ -112,6 +122,7 @@ export class GoalsService {
 
     const goal = await this.prisma.goal.create({
       data: {
+        userId,
         title: dto.title,
         description: dto.description,
         status: dto.status,
@@ -122,30 +133,35 @@ export class GoalsService {
       include: GOAL_COUNT_INCLUDE,
     });
 
-    return this.withTimeSummary(goal);
+    return this.withTimeSummary(userId, goal);
   }
 
-  async findAll() {
+  async findAll(userId: string) {
     const goals = await this.prisma.goal.findMany({
+      where: { userId },
       orderBy: {
         createdAt: "desc",
       },
       include: GOAL_COUNT_INCLUDE,
     });
 
-    return Promise.all(goals.map((goal) => this.withTimeSummary(goal)));
+    return Promise.all(
+      goals.map((goal) => this.withTimeSummary(userId, goal)),
+    );
   }
 
-  async findOne(id: string) {
-    const goal = await this.prisma.goal.findUnique({
-      where: { id },
+  async findOne(userId: string, id: string) {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id, userId },
       include: {
         milestones: {
+          where: { userId },
           orderBy: {
             sortOrder: "asc",
           },
         },
         tasks: {
+          where: { userId },
           orderBy: {
             sortOrder: "asc",
           },
@@ -158,12 +174,12 @@ export class GoalsService {
       throw new NotFoundException(`Goal with ID ${id} not found`);
     }
 
-    return this.withTimeSummary(goal);
+    return this.withTimeSummary(userId, goal);
   }
 
-  async update(id: string, dto: UpdateGoalDto) {
-    const existingGoal = await this.prisma.goal.findUnique({
-      where: { id },
+  async update(userId: string, id: string, dto: UpdateGoalDto) {
+    const existingGoal = await this.prisma.goal.findFirst({
+      where: { id, userId },
     });
 
     if (!existingGoal) {
@@ -191,7 +207,7 @@ export class GoalsService {
     }
 
     const goal = await this.prisma.goal.update({
-      where: { id },
+      where: { id, userId },
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.description !== undefined && {
@@ -207,12 +223,13 @@ export class GoalsService {
       include: GOAL_COUNT_INCLUDE,
     });
 
-    return this.withTimeSummary(goal);
+    return this.withTimeSummary(userId, goal);
   }
 
-  async remove(id: string) {
-    const goal = await this.prisma.goal.findUnique({
-      where: { id },
+  async remove(userId: string, id: string) {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id, userId },
+      select: { id: true },
     });
 
     if (!goal) {
@@ -220,7 +237,7 @@ export class GoalsService {
     }
 
     await this.prisma.goal.delete({
-      where: { id },
+      where: { id, userId },
     });
 
     return {

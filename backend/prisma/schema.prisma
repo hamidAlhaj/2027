@@ -42,22 +42,66 @@ enum ScheduleStatus {
   CANCELLED
 }
 
+enum TimeEntrySource {
+  MANUAL
+  TIMER
+  POMODORO
+}
+
+// ---------- Authentication ----------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens  RefreshToken[]
+  goals          Goal[]
+  milestones     Milestone[]
+  recurringTasks RecurringTask[]
+  tasks          Task[]
+  timeEntries    TimeEntry[]
+  schedules      Schedule[]
+  setting        Setting?
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 // ---------- Goals ----------
 
 model Goal {
-  id          String     @id @default(cuid())
-  title       String
-  description String?    @db.Text
+  id            String     @id @default(cuid())
+  userId        String
+  title         String
+  description   String?    @db.Text
   status        GoalStatus @default(NOT_STARTED)
   startDate     DateTime?
   targetDate    DateTime?
   targetMinutes Int?
   createdAt     DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  updatedAt     DateTime   @updatedAt
 
-  milestones Milestone[]
-  tasks      Task[]
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones  Milestone[]
+  tasks       Task[]
+  timeEntries TimeEntry[]
 
+  @@index([userId])
+  @@index([userId, status])
   @@index([status])
   @@index([targetDate])
 }
@@ -66,6 +110,7 @@ model Goal {
 
 model Milestone {
   id          String    @id @default(cuid())
+  userId      String
   title       String
   tasks       Task[]
   description String?   @db.Text
@@ -76,8 +121,10 @@ model Milestone {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@index([goalId, sortOrder])
   @@index([dueDate])
 }
@@ -86,6 +133,7 @@ model Milestone {
 
 model RecurringTask {
   id          String              @id @default(cuid())
+  userId      String
   title       String
   description String?             @db.Text
   priority    TaskPriority        @default(MEDIUM)
@@ -98,8 +146,10 @@ model RecurringTask {
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   tasks Task[]
 
+  @@index([userId])
   @@index([isActive])
 }
 
@@ -107,6 +157,7 @@ model RecurringTask {
 
 model Task {
   id               String       @id @default(cuid())
+  userId           String
   title            String
   description      String?      @db.Text
   status           TaskStatus   @default(TODO)
@@ -125,6 +176,7 @@ model Task {
   updatedAt   DateTime  @updatedAt
   completedAt DateTime?
 
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   goal      Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
   milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
 
@@ -137,6 +189,8 @@ model Task {
   schedules   Schedule[]
 
   @@unique([recurringTaskId, occurrenceDate])
+  @@index([userId])
+  @@index([userId, status, sortOrder])
   @@index([status, sortOrder])
   @@index([priority])
   @@index([dueDate])
@@ -148,17 +202,30 @@ model Task {
 // ---------- Actual Time Tracking ----------
 
 model TimeEntry {
-  id              String    @id @default(cuid())
+  id              String           @id @default(cuid())
+  userId          String
+  goalId          String?
   taskId          String?
   startAt         DateTime
   endAt           DateTime?
   durationMinutes Int?
-  note            String?   @db.Text
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  source          TimeEntrySource  @default(MANUAL)
+  activityDate    DateTime?
+  clientSessionId String?
+  note            String?          @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, clientSessionId])
+  @@index([userId])
+  @@index([userId, startAt])
+  @@index([userId, goalId])
+  @@index([userId, activityDate])
+  @@index([goalId])
   @@index([taskId])
   @@index([startAt])
 }
@@ -167,6 +234,7 @@ model TimeEntry {
 
 model Schedule {
   id          String         @id @default(cuid())
+  userId      String
   title       String
   description String?        @db.Text
   startAt     DateTime
@@ -176,8 +244,11 @@ model Schedule {
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
+  @@index([userId])
+  @@index([userId, startAt])
   @@index([startAt, endAt])
   @@index([taskId])
   @@index([status])
@@ -186,9 +257,13 @@ model Schedule {
 // ---------- Application Settings ----------
 
 model Setting {
-  id        String   @id @default("default")
+  id        String   @id @default(cuid())
+  userId    String   @unique
   theme     String   @default("light")
+  language  String   @default("en")
   year      Int      @default(2027)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

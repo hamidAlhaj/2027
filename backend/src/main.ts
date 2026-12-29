@@ -1,11 +1,17 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+
+  app.useBodyParser("json", { limit: "5mb" });
+  app.useBodyParser("urlencoded", { extended: true, limit: "5mb" });
 
   app.setGlobalPrefix("api");
 
@@ -33,8 +39,13 @@ async function bootstrap() {
 
   app.enableCors({
     origin: allowedOrigins,
+    credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Client-Platform",
+    ],
   });
 
   if (!isProduction || process.env.SWAGGER_ENABLED === "true") {
@@ -44,6 +55,7 @@ async function bootstrap() {
         "REST API documentation for the 2027 Productivity Planner",
       )
       .setVersion("1.0.0")
+      .addBearerAuth()
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);

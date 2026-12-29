@@ -13,9 +13,9 @@ import { ReorderMilestonesDto } from "./dto/reorder-milestones.dto";
 export class MilestonesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(goalId: string, dto: CreateMilestoneDto) {
-    const goal = await this.prisma.goal.findUnique({
-      where: { id: goalId },
+  async create(userId: string, goalId: string, dto: CreateMilestoneDto) {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id: goalId, userId },
       select: { id: true },
     });
 
@@ -27,7 +27,7 @@ export class MilestonesService {
 
     if (sortOrder === undefined) {
       const result = await this.prisma.milestone.aggregate({
-        where: { goalId },
+        where: { userId, goalId },
         _max: { sortOrder: true },
       });
 
@@ -36,6 +36,7 @@ export class MilestonesService {
 
     return this.prisma.milestone.create({
       data: {
+        userId,
         title: dto.title,
         description: dto.description,
         dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
@@ -46,9 +47,9 @@ export class MilestonesService {
     });
   }
 
-  async findAllByGoal(goalId: string) {
-    const goal = await this.prisma.goal.findUnique({
-      where: { id: goalId },
+  async findAllByGoal(userId: string, goalId: string) {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id: goalId, userId },
       select: { id: true },
     });
 
@@ -57,14 +58,14 @@ export class MilestonesService {
     }
 
     return this.prisma.milestone.findMany({
-      where: { goalId },
+      where: { userId, goalId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
   }
 
-  async findOne(id: string) {
-    const milestone = await this.prisma.milestone.findUnique({
-      where: { id },
+  async findOne(userId: string, id: string) {
+    const milestone = await this.prisma.milestone.findFirst({
+      where: { id, userId },
       include: {
         goal: {
           select: {
@@ -73,6 +74,7 @@ export class MilestonesService {
           },
         },
         tasks: {
+          where: { userId },
           orderBy: { sortOrder: "asc" },
         },
       },
@@ -85,9 +87,9 @@ export class MilestonesService {
     return milestone;
   }
 
-  async update(id: string, dto: UpdateMilestoneDto) {
-    const existing = await this.prisma.milestone.findUnique({
-      where: { id },
+  async update(userId: string, id: string, dto: UpdateMilestoneDto) {
+    const existing = await this.prisma.milestone.findFirst({
+      where: { id, userId },
       select: { id: true },
     });
 
@@ -96,7 +98,7 @@ export class MilestonesService {
     }
 
     return this.prisma.milestone.update({
-      where: { id },
+      where: { id, userId },
       data: {
         ...(dto.title !== undefined && {
           title: dto.title,
@@ -117,9 +119,9 @@ export class MilestonesService {
     });
   }
 
-  async remove(id: string) {
-    const milestone = await this.prisma.milestone.findUnique({
-      where: { id },
+  async remove(userId: string, id: string) {
+    const milestone = await this.prisma.milestone.findFirst({
+      where: { id, userId },
       select: { id: true },
     });
 
@@ -128,7 +130,7 @@ export class MilestonesService {
     }
 
     await this.prisma.milestone.delete({
-      where: { id },
+      where: { id, userId },
     });
 
     return {
@@ -137,9 +139,9 @@ export class MilestonesService {
     };
   }
 
-  async reorder(goalId: string, dto: ReorderMilestonesDto) {
-    const goal = await this.prisma.goal.findUnique({
-      where: { id: goalId },
+  async reorder(userId: string, goalId: string, dto: ReorderMilestonesDto) {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id: goalId, userId },
       select: { id: true },
     });
 
@@ -150,13 +152,14 @@ export class MilestonesService {
     const [milestones, totalCount] = await Promise.all([
       this.prisma.milestone.findMany({
         where: {
+          userId,
           goalId,
           id: { in: dto.milestoneIds },
         },
         select: { id: true },
       }),
       this.prisma.milestone.count({
-        where: { goalId },
+        where: { userId, goalId },
       }),
     ]);
 
@@ -172,14 +175,14 @@ export class MilestonesService {
     await this.prisma.$transaction(
       dto.milestoneIds.map((id, index) =>
         this.prisma.milestone.update({
-          where: { id },
+          where: { id, userId },
           data: { sortOrder: index },
         }),
       ),
     );
 
     return this.prisma.milestone.findMany({
-      where: { goalId },
+      where: { userId, goalId },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
   }

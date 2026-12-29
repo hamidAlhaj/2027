@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { IconButton } from "../../components/ui/IconButton";
+import { useI18n } from "../i18n/I18nContext";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { TaskPriorityBadge } from "../../components/ui/EntityBadges";
 import { TASK_STATUS_OPTIONS } from "../../lib/constants";
@@ -59,6 +60,7 @@ export function TaskCard({
   canMoveDown = false,
 }: TaskCardProps) {
   const [subtasksOpen, setSubtasksOpen] = useState(false);
+  const { t } = useI18n();
 
   const subtasks = task.subtasks ?? [];
   const completedSubtasks = subtasks.filter(
@@ -86,7 +88,7 @@ export function TaskCard({
           {task.recurringTaskId ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted">
               <Repeat2 size={12} />
-              Recurring
+              {t("Recurring")}
             </span>
           ) : null}
         </div>
@@ -116,13 +118,13 @@ export function TaskCard({
           }`}
         >
           <CalendarDays size={13} className="shrink-0" />
-          <dt className="sr-only">Due date</dt>
+          <dt className="sr-only">{t("Due date")}</dt>
           <dd>
             {task.dueDate
-              ? `Due ${formatDateOnly(task.dueDate)}${
-                  dueToday ? " (today)" : overdue ? " (overdue)" : ""
+              ? `${t("Due")} ${formatDateOnly(task.dueDate)}${
+                  dueToday ? ` (${t("today")})` : overdue ? ` (${t("overdue")})` : ""
                 }`
-              : "No due date"}
+              : t("No due date")}
           </dd>
         </div>
 
@@ -130,16 +132,16 @@ export function TaskCard({
         task.estimatedMinutes !== undefined ? (
           <div className="flex items-center gap-1.5">
             <Clock3 size={13} className="shrink-0" />
-            <dt className="sr-only">Estimate</dt>
-            <dd>{formatMinutes(task.estimatedMinutes)} estimate</dd>
+            <dt className="sr-only">{t("Estimate")}</dt>
+            <dd>{formatMinutes(task.estimatedMinutes)} {t("estimate")}</dd>
           </div>
         ) : null}
 
         <div className="flex items-start gap-1.5">
           <ListChecks size={13} className="mt-0.5 shrink-0" />
-          <dt className="sr-only">Goal and milestone</dt>
+          <dt className="sr-only">{t("Goal and milestone")}</dt>
           <dd className="min-w-0 break-words">
-            {task.goal ? task.goal.title : "No goal"}
+            {task.goal ? task.goal.title : t("No goal")}
             {task.milestone ? ` · ${task.milestone.title}` : ""}
           </dd>
         </div>
@@ -149,7 +151,7 @@ export function TaskCard({
         <div className="mt-3 rounded-lg border border-border bg-surface-muted p-2.5">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-medium text-text-secondary tabular-nums">
-              {completedSubtasks}/{subtasks.length} subtasks done
+              {completedSubtasks}/{subtasks.length} {t("subtasks done")}
             </span>
             <button
               type="button"
@@ -157,7 +159,7 @@ export function TaskCard({
               aria-expanded={subtasksOpen}
               className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold text-brand hover:bg-surface-hover"
             >
-              {subtasksOpen ? "Hide" : "Show"}
+              {subtasksOpen ? t("Hide") : t("Show")}
               {subtasksOpen ? (
                 <ChevronUp size={13} />
               ) : (
@@ -200,7 +202,7 @@ export function TaskCard({
                   </label>
                   <div className="flex shrink-0 items-center">
                     <IconButton
-                      label={`Edit ${subtask.title}`}
+                      label={`${t("Edit")} ${subtask.title}`}
                       size="sm"
                       onClick={() => onEdit(subtask)}
                       className="h-7 w-7"
@@ -208,7 +210,7 @@ export function TaskCard({
                       <Pencil size={13} />
                     </IconButton>
                     <IconButton
-                      label={`Delete ${subtask.title}`}
+                      label={`${t("Delete")} ${subtask.title}`}
                       size="sm"
                       variant="dangerGhost"
                       onClick={() => onDelete(subtask)}
@@ -227,7 +229,7 @@ export function TaskCard({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <label className="sr-only" htmlFor={`status-${task.id}`}>
-            Change status for {task.title}
+            {t("Change status for")} {task.title}
           </label>
           <select
             id={`status-${task.id}`}
@@ -249,7 +251,7 @@ export function TaskCard({
         <div className="flex flex-wrap items-center gap-0.5">
           {onMoveUp ? (
             <IconButton
-              label={`Move ${task.title} up`}
+              label={`${t("Move")} ${task.title} ${t("up")}`}
               size="sm"
               disabled={!canMoveUp}
               onClick={onMoveUp}
@@ -260,7 +262,7 @@ export function TaskCard({
           ) : null}
           {onMoveDown ? (
             <IconButton
-              label={`Move ${task.title} down`}
+              label={`${t("Move")} ${task.title} ${t("down")}`}
               size="sm"
               disabled={!canMoveDown}
               onClick={onMoveDown}
@@ -270,7 +272,7 @@ export function TaskCard({
             </IconButton>
           ) : null}
           <IconButton
-            label={`Add subtask to ${task.title}`}
+            label={`${t("Add subtask to")} ${task.title}`}
             size="sm"
             onClick={() => onAddSubtask(task)}
             className="h-8 w-8"
@@ -278,7 +280,7 @@ export function TaskCard({
             <Plus size={15} />
           </IconButton>
           <IconButton
-            label={`Edit ${task.title}`}
+            label={`${t("Edit")} ${task.title}`}
             size="sm"
             onClick={() => onEdit(task)}
             className="h-8 w-8"
@@ -286,7 +288,7 @@ export function TaskCard({
             <Pencil size={14} />
           </IconButton>
           <IconButton
-            label={`Delete ${task.title}`}
+            label={`${t("Delete")} ${task.title}`}
             size="sm"
             variant="dangerGhost"
             onClick={() => onDelete(task)}

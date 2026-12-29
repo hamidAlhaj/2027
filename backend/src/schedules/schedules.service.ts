@@ -23,11 +23,11 @@ export class SchedulesService {
     }
   }
 
-  private async validateTask(taskId?: string | null) {
+  private async validateTask(userId: string, taskId?: string | null) {
     if (!taskId) return;
 
-    const task = await this.prisma.task.findUnique({
-      where: { id: taskId },
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, userId },
       select: { id: true },
     });
 
@@ -36,15 +36,16 @@ export class SchedulesService {
     }
   }
 
-  async create(dto: CreateScheduleDto) {
+  async create(userId: string, dto: CreateScheduleDto) {
     const startAt = new Date(dto.startAt);
     const endAt = new Date(dto.endAt);
 
     this.validateDates(startAt, endAt);
-    await this.validateTask(dto.taskId);
+    await this.validateTask(userId, dto.taskId);
 
     return this.prisma.schedule.create({
       data: {
+        userId,
         title: dto.title,
         description: dto.description,
         startAt,
@@ -63,15 +64,19 @@ export class SchedulesService {
     });
   }
 
-  async findAll(filters: { from?: string; to?: string; taskId?: string }) {
+  async findAll(
+    userId: string,
+    filters: { from?: string; to?: string; taskId?: string },
+  ) {
     const where: {
+      userId: string;
       taskId?: string;
       startAt?: { gte?: Date; lte?: Date };
       endAt?: { gte?: Date };
-    } = {};
+    } = { userId };
 
     if (filters.taskId) {
-      await this.validateTask(filters.taskId);
+      await this.validateTask(userId, filters.taskId);
       where.taskId = filters.taskId;
     }
 
@@ -115,9 +120,9 @@ export class SchedulesService {
     });
   }
 
-  async findOne(id: string) {
-    const schedule = await this.prisma.schedule.findUnique({
-      where: { id },
+  async findOne(userId: string, id: string) {
+    const schedule = await this.prisma.schedule.findFirst({
+      where: { id, userId },
       include: { task: true },
     });
 
@@ -128,9 +133,9 @@ export class SchedulesService {
     return schedule;
   }
 
-  async update(id: string, dto: UpdateScheduleDto) {
-    const existing = await this.prisma.schedule.findUnique({
-      where: { id },
+  async update(userId: string, id: string, dto: UpdateScheduleDto) {
+    const existing = await this.prisma.schedule.findFirst({
+      where: { id, userId },
     });
 
     if (!existing) {
@@ -147,10 +152,10 @@ export class SchedulesService {
 
     const taskId = dto.taskId !== undefined ? dto.taskId : existing.taskId;
 
-    await this.validateTask(taskId);
+    await this.validateTask(userId, taskId);
 
     return this.prisma.schedule.update({
-      where: { id },
+      where: { id, userId },
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.description !== undefined && {
@@ -172,9 +177,9 @@ export class SchedulesService {
     });
   }
 
-  async remove(id: string) {
-    const schedule = await this.prisma.schedule.findUnique({
-      where: { id },
+  async remove(userId: string, id: string) {
+    const schedule = await this.prisma.schedule.findFirst({
+      where: { id, userId },
       select: { id: true },
     });
 
@@ -182,7 +187,7 @@ export class SchedulesService {
       throw new NotFoundException("Schedule not found");
     }
 
-    await this.prisma.schedule.delete({ where: { id } });
+    await this.prisma.schedule.delete({ where: { id, userId } });
 
     return {
       message: "Schedule deleted successfully",

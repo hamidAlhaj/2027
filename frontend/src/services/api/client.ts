@@ -1,12 +1,119 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
-export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:3000/api",
+const baseURL = import.meta.env.VITE_API_URL ?? "http://localhost:3000/api";
+
+const requestConfig = {
+  baseURL,
   headers: {
     "Content-Type": "application/json",
   },
   timeout: 10_000,
+};
+
+export const apiClient = axios.create({
+  ...requestConfig,
+  withCredentials: true,
 });
+
+// Dedicated client for cookie-based refresh calls so auth endpoints never
+// recurse through the response interceptor.
+const refreshClient = axios.create({
+  ...requestConfig,
+  withCredentials: true,
+});
+
+let accessToken: string | null = null;
+let refreshPromise: Promise<string | null> | null = null;
+let authFailureHandler: (() => void) | null = null;
+
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
+export function setAuthFailureHandler(handler: (() => void) | null): void {
+  authFailureHandler = handler;
+}
+
+/**
+ * Rotates the HttpOnly refresh cookie and stores the new short-lived access
+ * token in memory. Concurrent callers share one in-flight request so a
+ * rotating refresh token is never replayed.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = refreshClient
+      .post<{ accessToken?: unknown }>("/auth/refresh", {})
+      .then((response) => {
+        const token =
+          typeof response.data?.accessToken === "string"
+            ? response.data.accessToken
+            : null;
+        accessToken = token;
+        return token;
+      })
+      .catch(() => {
+        accessToken = null;
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+apiClient.interceptors.request.use((config) => {
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+      return Promise.reject(error);
+    }
+
+    const original = error.config as RetryableRequestConfig | undefined;
+
+    if (!original || original._retry) {
+      return Promise.reject(error);
+    }
+
+    const url = original.url ?? "";
+
+    // Login, register, refresh and logout failures are handled by their
+    // callers instead of triggering a refresh loop.
+    if (url.startsWith("/auth/")) {
+      return Promise.reject(error);
+    }
+
+    original._retry = true;
+
+    const token = await refreshAccessToken();
+
+    if (!token) {
+      authFailureHandler?.();
+      return Promise.reject(error);
+    }
+
+    original.headers.Authorization = `Bearer ${token}`;
+
+    return apiClient.request(original);
+  },
+);
 
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {

@@ -1,0 +1,60 @@
+import { apiClient } from "./client";
+import type {
+  CreateTimeEntryPayload,
+  DailyActivity,
+  TimeEntry,
+  UpdateTimeEntryPayload,
+} from "../../types/api";
+
+export interface TimeEntryFilters {
+  goalId?: string;
+  taskId?: string;
+  active?: boolean;
+}
+
+export async function getTimeEntries(
+  filters?: TimeEntryFilters,
+): Promise<TimeEntry[]> {
+  const params: Record<string, string> = {};
+
+  if (filters?.goalId) params.goalId = filters.goalId;
+  if (filters?.taskId) params.taskId = filters.taskId;
+  if (filters?.active) params.active = "true";
+
+  const { data } = await apiClient.get<TimeEntry[]>("/time-entries", {
+    params,
+  });
+  return data;
+}
+
+export async function getDailyActivity(
+  date: string,
+  tzOffsetMinutes = new Date().getTimezoneOffset(),
+): Promise<DailyActivity> {
+  const { data } = await apiClient.get<DailyActivity>("/time-entries/daily", {
+    params: { date, tzOffsetMinutes },
+  });
+  return data;
+}
+
+export async function createTimeEntry(
+  payload: CreateTimeEntryPayload,
+): Promise<TimeEntry> {
+  const { data } = await apiClient.post<TimeEntry>("/time-entries", payload);
+  return data;
+}
+
+export async function updateTimeEntry(
+  id: string,
+  payload: UpdateTimeEntryPayload,
+): Promise<TimeEntry> {
+  const { data } = await apiClient.patch<TimeEntry>(
+    `/time-entries/${id}`,
+    payload,
+  );
+  return data;
+}
+
+export async function deleteTimeEntry(id: string): Promise<void> {
+  await apiClient.delete(`/time-entries/${id}`);
+}

@@ -23,6 +23,7 @@ import {
   toDateInputValue,
 } from "../../lib/dates";
 import { GOAL_STATUS_OPTIONS } from "../../lib/constants";
+import { useI18n } from "../i18n/I18nContext";
 import { getApiErrorMessage } from "../../services/api/client";
 import { getGoal, getGoals } from "../../services/api/goals";
 import { queryKeys } from "../../services/api/queryKeys";
@@ -78,8 +79,30 @@ function itemDotClass(
   return "bg-info";
 }
 
+const ARABIC_MONTHS = [
+  "كانون الثاني",
+  "شباط",
+  "آذار",
+  "نيسان",
+  "أيار",
+  "حزيران",
+  "تموز",
+  "آب",
+  "أيلول",
+  "تشرين الأول",
+  "تشرين الثاني",
+  "كانون الأول",
+];
+
+function formatMonthLabel(date: Date, isRTL: boolean): string {
+  return isRTL
+    ? `${ARABIC_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+    : format(date, "MMMM yyyy");
+}
+
 export default function RoadmapPage() {
   const navigate = useNavigate();
+  const { t, isRTL } = useI18n();
 
   const goalsQuery = useQuery({
     queryKey: queryKeys.goals,
@@ -112,8 +135,8 @@ export default function RoadmapPage() {
 
   const header = (
     <PageHeader
-      title="Roadmap"
-      description="A chronological timeline of actual goal start dates, target dates and milestone due dates. Items without dates are listed separately without inventing dates."
+      title={t("Roadmap")}
+      description={t("A chronological timeline of actual goal start dates, target dates and milestone due dates. Items without dates are listed separately without inventing dates.")}
     />
   );
 
@@ -121,7 +144,7 @@ export default function RoadmapPage() {
     return (
       <div className="space-y-6">
         {header}
-        <LoadingState label="Loading roadmap..." />
+        <LoadingState label={t("Loading roadmap...")} />
       </div>
     );
   }
@@ -134,7 +157,7 @@ export default function RoadmapPage() {
       <div className="space-y-6">
         {header}
         <ErrorState
-          title="Unable to load roadmap"
+          title={t("Unable to load roadmap")}
           message={getApiErrorMessage(goalLoadError ?? detailLoadError)}
           onRetry={refetchAll}
           isRetrying={isRetrying}
@@ -150,7 +173,7 @@ export default function RoadmapPage() {
     return (
       <div className="space-y-6">
         {header}
-        <LoadingState label="Loading milestones..." />
+        <LoadingState label={t("Loading milestones...")} />
       </div>
     );
   }
@@ -176,7 +199,7 @@ export default function RoadmapPage() {
         id: `goal-start-${goal.id}`,
         date: start,
         kind: "goal-start",
-        label: itemKindLabel("goal-start"),
+        label: t(itemKindLabel("goal-start")),
         title: goal.title,
         goalId: goal.id,
         goalTitle: goal.title,
@@ -189,7 +212,7 @@ export default function RoadmapPage() {
         id: `goal-target-${goal.id}`,
         date: target,
         kind: "goal-target",
-        label: itemKindLabel("goal-target"),
+        label: t(itemKindLabel("goal-target")),
         title: goal.title,
         goalId: goal.id,
         goalTitle: goal.title,
@@ -209,7 +232,7 @@ export default function RoadmapPage() {
           id: `milestone-${milestone.id}`,
           date: due,
           kind: "milestone",
-          label: itemKindLabel("milestone"),
+          label: t(itemKindLabel("milestone")),
           title: milestone.title,
           goalId: goal.id,
           goalTitle: goal.title,
@@ -276,19 +299,19 @@ export default function RoadmapPage() {
     goals.length === 0 ? (
       <EmptyState
         icon={MapIcon}
-        title="No roadmap items yet"
-        description="Create goals with start or target dates, or add due dates to milestones, and they will appear here chronologically."
+        title={t("No roadmap items yet")}
+        description={t("Create goals with start or target dates, or add due dates to milestones, and they will appear here chronologically.")}
         action={
           <Button onClick={() => navigate("/goals")}>
-            Go to Goals
-            <ArrowRight size={16} />
+            {t("Go to Goals")}
+            <ArrowRight size={16} className={isRTL ? "rotate-180" : undefined} />
           </Button>
         }
       />
     ) : (
       <>
         <section
-          aria-label="Roadmap filters"
+          aria-label={t("Roadmap filters")}
           className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-end sm:justify-between"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
@@ -297,7 +320,7 @@ export default function RoadmapPage() {
                 htmlFor="roadmap-type"
                 className="mb-1.5 block text-xs font-medium text-text-secondary"
               >
-                Item type
+                {t("Item type")}
               </label>
               <Select
                 id="roadmap-type"
@@ -306,9 +329,9 @@ export default function RoadmapPage() {
                   setTypeFilter(event.target.value as TypeFilter)
                 }
               >
-                <option value="all">Goals and milestones</option>
-                <option value="goal">Goal dates only</option>
-                <option value="milestone">Milestones only</option>
+                <option value="all">{t("Goals and milestones")}</option>
+                <option value="goal">{t("Goal dates only")}</option>
+                <option value="milestone">{t("Milestones only")}</option>
               </Select>
             </div>
 
@@ -317,7 +340,7 @@ export default function RoadmapPage() {
                 htmlFor="roadmap-status"
                 className="mb-1.5 block text-xs font-medium text-text-secondary"
               >
-                Goal status
+                {t("Goal status")}
               </label>
               <Select
                 id="roadmap-status"
@@ -326,10 +349,10 @@ export default function RoadmapPage() {
                   setStatusFilter(event.target.value as GoalStatus | "ALL")
                 }
               >
-                <option value="ALL">All statuses</option>
+                <option value="ALL">{t("All statuses")}</option>
                 {GOAL_STATUS_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {t(option.label)}
                   </option>
                 ))}
               </Select>
@@ -338,22 +361,15 @@ export default function RoadmapPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-xs text-text-muted tabular-nums">
-              {totalVisible} of{" "}
+              {totalVisible} {t("of")}{" "}
               {allDated.length +
                 allUndatedGoals.length +
                 allUndatedMilestones.length}{" "}
-              item
-              {allDated.length +
-                allUndatedGoals.length +
-                allUndatedMilestones.length ===
-              1
-                ? ""
-                : "s"}{" "}
-              shown
+              {t("items")} {t("shown")}
             </p>
             {hasFilters ? (
               <Button variant="ghost" size="sm" onClick={clearFilters}>
-                Clear filters
+                {t("Clear filters")}
               </Button>
             ) : null}
           </div>
@@ -362,11 +378,11 @@ export default function RoadmapPage() {
         {totalVisible === 0 ? (
           <EmptyState
             icon={MapIcon}
-            title="No roadmap items match your filters"
-            description="Try another goal status or item type, or clear the filters to see the full timeline."
+            title={t("No roadmap items match your filters")}
+            description={t("Try another goal status or item type, or clear the filters to see the full timeline.")}
             action={
               <Button variant="secondary" onClick={clearFilters}>
-                Clear filters
+                {t("Clear filters")}
               </Button>
             }
           />
@@ -377,7 +393,7 @@ export default function RoadmapPage() {
                 {[...monthGroups.entries()].map(([monthKey, items]) => {
                   const monthDate = parseDateOnly(`${monthKey}-01`);
                   const monthLabel = monthDate
-                    ? format(monthDate, "MMMM yyyy")
+                    ? formatMonthLabel(monthDate, isRTL)
                     : monthKey;
 
                   return (
@@ -387,7 +403,7 @@ export default function RoadmapPage() {
                         {monthLabel}
                       </h3>
 
-                      <ol className="relative space-y-4 border-l-2 border-border pl-5 sm:pl-6">
+                      <ol className={`relative space-y-4 border-border ${isRTL ? "border-r-2 pr-5 sm:pr-6" : "border-l-2 pl-5 sm:pl-6"}`}>
                         {items.map((item) => {
                           const overdue =
                             !item.isCompleted &&
@@ -399,7 +415,7 @@ export default function RoadmapPage() {
                             <li key={item.id} className="relative">
                               <span
                                 aria-hidden="true"
-                                className={`absolute top-5 -left-[1.72rem] h-3.5 w-3.5 rounded-full ring-4 ring-app-bg sm:-left-[1.97rem] ${itemDotClass(
+                                className={`absolute top-5 ${isRTL ? "-right-[1.72rem] sm:-right-[1.97rem]" : "-left-[1.72rem] sm:-left-[1.97rem]"} h-3.5 w-3.5 rounded-full ring-4 ring-app-bg ${itemDotClass(
                                   item.kind,
                                   item.goalStatus,
                                   item.isCompleted,
@@ -423,7 +439,7 @@ export default function RoadmapPage() {
                                     ) : (
                                       <Target size={12} />
                                     )}
-                                    {item.label}
+                                    {t(item.label)}
                                   </Badge>
                                   <GoalStatusBadge status={item.goalStatus} />
                                   {item.kind === "milestone" ? (
@@ -433,17 +449,17 @@ export default function RoadmapPage() {
                                       }
                                     >
                                       {item.isCompleted
-                                        ? "Completed"
-                                        : "Not completed"}
+                                        ? t("Completed")
+                                        : t("Not completed")}
                                     </Badge>
                                   ) : null}
                                   {overdue ? (
                                     <span className="text-xs font-semibold text-crimson">
-                                      Past due
+                                      {t("Past due")}
                                     </span>
                                   ) : null}
                                   <span
-                                    className={`ml-auto text-xs font-medium tabular-nums ${
+                                    className={`ms-auto text-xs font-medium tabular-nums ${
                                       overdue
                                         ? "text-crimson"
                                         : "text-text-muted"
@@ -460,14 +476,14 @@ export default function RoadmapPage() {
                                 </p>
                                 <p className="mt-1 break-words text-xs text-text-secondary">
                                   {item.kind === "milestone"
-                                    ? `Milestone in goal "${item.goalTitle}"`
+                                    ? `${t("Milestone in goal")} "${item.goalTitle}"`
                                     : item.kind === "goal-start"
-                                      ? "Goal start date"
-                                      : "Goal target date"}
+                                      ? t("Goal start date")
+                                      : t("Goal target date")}
                                 </p>
                                 <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
-                                  Open goal details
-                                  <ArrowRight size={13} />
+                                  {t("Open goal details")}
+                                  <ArrowRight size={13} className={isRTL ? "rotate-180" : undefined} />
                                 </span>
                               </Link>
                             </li>
@@ -481,12 +497,10 @@ export default function RoadmapPage() {
             ) : (
               <section className="rounded-xl border border-dashed border-border bg-surface px-5 py-8 text-center">
                 <p className="text-sm font-medium text-text-primary">
-                  No dated roadmap items
+                  {t("No dated roadmap items")}
                 </p>
                 <p className="mx-auto mt-1 max-w-md text-sm text-text-secondary">
-                  None of the visible goals or milestones have an actual start,
-                  target or due date. Undated items are shown below without
-                  invented dates.
+                  {t("None of the visible goals or milestones have an actual start, target or due date. Undated items are shown below without invented dates.")}
                 </p>
               </section>
             )}
@@ -494,21 +508,20 @@ export default function RoadmapPage() {
             {filteredUndatedGoals.length > 0 ||
             filteredUndatedMilestones.length > 0 ? (
               <section
-                aria-label="Undated items"
+                aria-label={t("Undated items")}
                 className="rounded-xl border border-border bg-surface p-5 shadow-sm"
               >
                 <h3 className="text-base font-semibold text-text-primary">
-                  Undated items
+                  {t("Undated items")}
                 </h3>
                 <p className="mt-1 text-xs text-text-muted">
-                  These records have no actual date set. Add dates on the goal
-                  details page to place them on the timeline.
+                  {t("These records have no actual date set. Add dates on the goal details page to place them on the timeline.")}
                 </p>
 
                 {filteredUndatedGoals.length > 0 ? (
                   <div className="mt-4">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                      Goals
+                      {t("Goals")}
                     </h4>
                     <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
                       {filteredUndatedGoals.map((goal) => (
@@ -522,14 +535,14 @@ export default function RoadmapPage() {
                                 {goal.title}
                               </p>
                               <p className="mt-0.5 text-xs text-text-muted">
-                                No start or target date
+                                {t("No start or target date")}
                               </p>
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
                               <GoalStatusBadge status={goal.status} />
                               <ArrowRight
                                 size={14}
-                                className="text-text-muted"
+                                className={`text-text-muted ${isRTL ? "rotate-180" : ""}`}
                                 aria-hidden="true"
                               />
                             </div>
@@ -543,7 +556,7 @@ export default function RoadmapPage() {
                 {filteredUndatedMilestones.length > 0 ? (
                   <div className="mt-4">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                      Milestones
+                      {t("Milestones")}
                     </h4>
                     <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
                       {filteredUndatedMilestones.map(({ milestone, goal }) => (
@@ -557,7 +570,7 @@ export default function RoadmapPage() {
                                 {milestone.title}
                               </p>
                               <p className="mt-0.5 truncate text-xs text-text-muted">
-                                Goal: {goal.title} · No due date
+                                {t("Goal:")} {goal.title} · {t("No due date")}
                               </p>
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
@@ -567,13 +580,13 @@ export default function RoadmapPage() {
                                 }
                               >
                                 {milestone.isCompleted
-                                  ? "Completed"
-                                  : "Not completed"}
+                                  ? t("Completed")
+                                  : t("Not completed")}
                               </Badge>
                               <GoalStatusBadge status={goal.status} />
                               <ArrowRight
                                 size={14}
-                                className="text-text-muted"
+                                className={`text-text-muted ${isRTL ? "rotate-180" : ""}`}
                                 aria-hidden="true"
                               />
                             </div>
