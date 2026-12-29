@@ -137,6 +137,7 @@ interface ExistingState {
   recurringTaskIds: Set<string>;
   taskIds: Set<string>;
   taskParents: Map<string, string | null>;
+  taskGoalIds: Map<string, string | null>;
   taskOccurrences: Array<{
     id: string;
     recurringTaskId: string | null;
@@ -608,6 +609,15 @@ function validateReferences(data: BackupData, existing: ExistingState) {
   const taskIds = new Set(existing.taskIds);
   for (const task of data.tasks) taskIds.add(task.id);
 
+  const taskGoalIds = new Map(existing.taskGoalIds);
+  for (const task of data.tasks) {
+    taskGoalIds.set(
+      task.id,
+      task.goalId ??
+        (task.milestoneId ? milestoneGoalIds.get(task.milestoneId) ?? null : null),
+    );
+  }
+
   data.milestones.forEach((milestone, index) => {
     if (!goalIds.has(milestone.goalId)) {
       fail(
@@ -733,6 +743,12 @@ function validateReferences(data: BackupData, existing: ExistingState) {
         `data.timeEntries[${index}].goalId references missing goal "${entry.goalId}"`,
       );
     }
+    const taskGoalId = entry.taskId ? taskGoalIds.get(entry.taskId) ?? null : null;
+    if (entry.goalId !== null && taskGoalId !== null && entry.goalId !== taskGoalId) {
+      fail(
+        `data.timeEntries[${index}].goalId does not match the selected task's goal`,
+      );
+    }
   });
 
   data.schedules.forEach((schedule, index) => {
@@ -842,6 +858,8 @@ export class BackupService {
               select: {
                 id: true,
                 parentId: true,
+                goalId: true,
+                milestoneId: true,
                 recurringTaskId: true,
                 occurrenceDate: true,
               },
@@ -857,21 +875,28 @@ export class BackupService {
             }),
           ]);
 
+          const existingMilestoneGoalIds = new Map(
+            milestones.map((milestone) => [milestone.id, milestone.goalId]),
+          );
           const existing: ExistingState = {
             goalIds: new Set(goals.map((goal) => goal.id)),
             milestoneIds: new Set(milestones.map((milestone) => milestone.id)),
-            milestoneGoalIds: new Map(
-              milestones.map((milestone) => [
-                milestone.id,
-                milestone.goalId,
-              ]),
-            ),
+            milestoneGoalIds: existingMilestoneGoalIds,
             recurringTaskIds: new Set(
               recurringTasks.map((template) => template.id),
             ),
             taskIds: new Set(tasks.map((task) => task.id)),
             taskParents: new Map(
               tasks.map((task) => [task.id, task.parentId]),
+            ),
+            taskGoalIds: new Map(
+              tasks.map((task) => [
+                task.id,
+                task.goalId ??
+                  (task.milestoneId
+                    ? existingMilestoneGoalIds.get(task.milestoneId) ?? null
+                    : null),
+              ]),
             ),
             taskOccurrences: tasks.map((task) => ({
               id: task.id,
