@@ -51,6 +51,10 @@ export interface TaskStatusCount {
 export interface ActiveTimeEntry {
   id: string;
   startAt: string;
+  goal?: {
+    id: string;
+    title: string;
+  } | null;
   task: {
     id: string;
     title: string;
