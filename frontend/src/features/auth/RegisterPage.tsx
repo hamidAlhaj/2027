@@ -188,8 +188,8 @@ export default function RegisterPage() {
                 onClick={() => setShowConfirmPassword((visible) => !visible)}
                 aria-label={
                   showConfirmPassword
-                    ? "Hide confirmed password"
-                    : "Show confirmed password"
+                    ? t("Hide confirmed password")
+                    : t("Show confirmed password")
                 }
                 className={`absolute inset-y-0 ${isRTL ? "left-0 rounded-l-lg" : "right-0 rounded-r-lg"} flex w-10 items-center justify-center text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring`}
               >
