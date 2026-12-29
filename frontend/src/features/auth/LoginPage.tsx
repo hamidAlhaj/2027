@@ -6,12 +6,14 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input } from "../../components/ui/Form";
 import { getApiErrorMessage } from "../../services/api/client";
 import { AuthShell } from "./AuthShell";
+import { useI18n } from "../i18n/I18nContext";
 import { useAuth } from "./AuthContext";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const { t, isRTL } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState("");
@@ -37,13 +39,13 @@ export default function LoginPage() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      nextErrors.email = "Email is required";
+      nextErrors.email = t("Email is required");
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      nextErrors.email = "Enter a valid email address";
+      nextErrors.email = t("Enter a valid email address");
     }
 
     if (!password) {
-      nextErrors.password = "Password is required";
+      nextErrors.password = t("Password is required");
     }
 
     setFieldErrors(nextErrors);
@@ -65,8 +67,8 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to access your goals, tasks, calendar and tracked time."
+      title={t("Welcome back")}
+      subtitle={t("Sign in to access your goals, tasks, calendar and tracked time.")}
     >
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         {formError ? (
@@ -80,13 +82,13 @@ export default function LoginPage() {
         ) : null}
 
         <div className="space-y-4">
-          <FormField label="Email" htmlFor="login-email" error={fieldErrors.email} required>
+          <FormField label={t("Email")} htmlFor="login-email" error={fieldErrors.email} required>
             <Input
               id="login-email"
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={t("you@example.com")}
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
@@ -100,7 +102,7 @@ export default function LoginPage() {
           </FormField>
 
           <FormField
-            label="Password"
+            label={t("Password")}
             htmlFor="login-password"
             error={fieldErrors.password}
             required
@@ -111,7 +113,7 @@ export default function LoginPage() {
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
-                placeholder="Enter your password"
+                placeholder={t("Enter your password")}
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
@@ -122,15 +124,15 @@ export default function LoginPage() {
                     }));
                   }
                 }}
-                className="pr-11"
+                className={isRTL ? "pl-11" : "pr-11"}
                 aria-invalid={Boolean(fieldErrors.password) || undefined}
                 disabled={submitting}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                aria-label={showPassword ? t("Hide password") : t("Show password")}
+                className={`absolute inset-y-0 ${isRTL ? "left-0 rounded-l-lg" : "right-0 rounded-r-lg"} flex w-10 items-center justify-center text-text-muted transition hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring`}
               >
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
@@ -145,17 +147,17 @@ export default function LoginPage() {
           className="mt-6 w-full"
         >
           {!submitting ? <LogIn size={16} aria-hidden="true" /> : null}
-          {submitting ? "Signing in..." : "Sign in"}
+          {submitting ? t("Signing in...") : t("Sign in")}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-text-secondary">
-        New to 2027 Planner?{" "}
+        {t("New to 2027 Planner?")}{" "}
         <Link
           to="/register"
           className="font-semibold text-brand hover:underline"
         >
-          Create an account
+          {t("Create an account")}
         </Link>
       </p>
     </AuthShell>
