@@ -441,6 +441,13 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
   const [language, setLanguageState] = useState<Language>("en");
+  useEffect(() => {
+    const stored = window.localStorage.getItem("2027.language");
+    if (stored === "ar" || stored === "en") {
+      setLanguageState(stored);
+    }
+  }, []);
+
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
     queryFn: getSettings,
@@ -451,6 +458,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (settingsQuery.data?.language === "ar" || settingsQuery.data?.language === "en") {
       setLanguageState(settingsQuery.data.language);
+      window.localStorage.setItem("2027.language", settingsQuery.data.language);
     }
   }, [settingsQuery.data?.language, user?.id]);
 
@@ -467,6 +475,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   );
   const setLanguage = useCallback((value: Language) => {
     setLanguageState(value);
+    window.localStorage.setItem("2027.language", value);
   }, []);
 
   const value = useMemo(
