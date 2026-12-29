@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ScheduleStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+}
+
+// ---------- Goals ----------
+
+model Goal {
+  id          String     @id @default(cuid())
+  title       String
+  description String?    @db.Text
+  status      GoalStatus @default(NOT_STARTED)
+  startDate   DateTime?
+  targetDate  DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  milestones Milestone[]
+  tasks      Task[]
+
+  @@index([status])
+  @@index([targetDate])
+}
+
+// ---------- Milestones ----------
+
+model Milestone {
+  id          String    @id @default(cuid())
+  title       String
+  tasks       Task[]
+  description String?   @db.Text
+  dueDate     DateTime?
+  isCompleted Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  goalId      String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, sortOrder])
+  @@index([dueDate])
+}
+
+// ---------- Recurring Task Templates ----------
+
+model RecurringTask {
+  id          String              @id @default(cuid())
+  title       String
+  description String?             @db.Text
+  priority    TaskPriority        @default(MEDIUM)
+  frequency   RecurrenceFrequency
+  interval    Int                 @default(1)
+  weekdays    Int[]               @default([])
+  startDate   DateTime
+  endDate     DateTime?
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  tasks Task[]
+
+  @@index([isActive])
+}
+
+// ---------- Tasks ----------
+
+model Task {
+  id               String       @id @default(cuid())
+  title            String
+  description      String?      @db.Text
+  status           TaskStatus   @default(TODO)
+  priority         TaskPriority @default(MEDIUM)
+  dueDate          DateTime?
+  estimatedMinutes Int?
+  sortOrder        Int          @default(0)
+
+  goalId          String?
+  milestoneId     String?
+  parentId        String?
+  recurringTaskId String?
+  occurrenceDate  DateTime?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  completedAt DateTime?
+
+  goal      Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+
+  parent   Task?  @relation("TaskSubtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks Task[] @relation("TaskSubtasks")
+
+  recurringTask RecurringTask? @relation(fields: [recurringTaskId], references: [id], onDelete: SetNull)
+
+  timeEntries TimeEntry[]
+  schedules   Schedule[]
+
+  @@unique([recurringTaskId, occurrenceDate])
+  @@index([status, sortOrder])
+  @@index([priority])
+  @@index([dueDate])
+  @@index([goalId])
+  @@index([milestoneId])
+  @@index([parentId])
+}
+
+// ---------- Actual Time Tracking ----------
+
+model TimeEntry {
+  id              String    @id @default(cuid())
+  taskId          String?
+  startAt         DateTime
+  endAt           DateTime?
+  durationMinutes Int?
+  note            String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
+  @@index([startAt])
+}
+
+// ---------- Planned Schedule ----------
+
+model Schedule {
+  id          String         @id @default(cuid())
+  title       String
+  description String?        @db.Text
+  startAt     DateTime
+  endAt       DateTime
+  status      ScheduleStatus @default(PLANNED)
+  taskId      String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([startAt, endAt])
+  @@index([taskId])
+  @@index([status])
+}
+
+// ---------- Application Settings ----------
+
+model Setting {
+  id        String   @id @default("default")
+  theme     String   @default("light")
+  year      Int      @default(2027)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
