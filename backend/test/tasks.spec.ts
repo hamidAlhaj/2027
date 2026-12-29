@@ -186,6 +186,22 @@ describe("TasksService (integration)", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it("serializes concurrent task creation into unique sort orders", async () => {
+    await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        service.create(userId, { title: `Concurrent task ${index + 1}` }),
+      ),
+    );
+
+    const stored = await prisma.task.findMany({
+      where: { userId, status: TaskStatus.TODO, parentId: null },
+      orderBy: { sortOrder: "asc" },
+    });
+
+    expect(stored).toHaveLength(5);
+    expect(stored.map((task) => task.sortOrder)).toEqual([0, 1, 2, 3, 4]);
+  });
+
   it("keeps tasks when their milestone is deleted", async () => {
     const goal = await prisma.goal.create({ data: { userId, title: "Goal" } });
     const milestone = await milestonesService.create(userId, goal.id, {
