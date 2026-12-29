@@ -223,7 +223,6 @@ const AR: Record<string, string> = {
 
   "Could not save preference:": "تعذر حفظ التفضيل:",
   "Your previous preference was kept. Please try again.": "تم الإبقاء على الإعداد السابق. حاول مجدداً.",
-  "Calendar": "التقويم",
   "Plan time blocks, track task and milestone due dates, and reschedule by dragging. All changes persist to the API.": "خطط لفتراتك الزمنية وتابع مواعيد المهام والمراحل، وأعد جدولتها بالسحب. تُحفظ جميع التغييرات عبر الخادم.",
   "Add schedule": "إضافة موعد",
   "Calendar legend and instructions": "دليل التقويم والتعليمات",
@@ -357,7 +356,6 @@ const AR: Record<string, string> = {
   Move: "نقل",
   up: "للأعلى",
   down: "للأسفل",
-  "Milestones": "المراحل",
   "Linked tasks": "المهام المرتبطة",
   "Target date passed": "تجاوز التاريخ المستهدف",
   "No description provided.": "لم تتم إضافة وصف.",
