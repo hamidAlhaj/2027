@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
@@ -16,9 +17,45 @@ async function bootstrap() {
     }),
   );
 
-  app.enableCors();
+  const isProduction = process.env.NODE_ENV === "production";
+  const configuredOrigins = process.env.CORS_ORIGINS;
 
-  await app.listen(process.env.PORT ?? 3000);
+  if (isProduction && !configuredOrigins) {
+    throw new Error("CORS_ORIGINS must be configured in production.");
+  }
+
+  const allowedOrigins = configuredOrigins
+    ? configuredOrigins
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : ["http://localhost:5173"];
+
+  app.enableCors({
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  });
+
+  if (!isProduction || process.env.SWAGGER_ENABLED === "true") {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle("2027 Planner API")
+      .setDescription(
+        "REST API documentation for the 2027 Productivity Planner",
+      )
+      .setVersion("1.0.0")
+      .build();
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+
+    SwaggerModule.setup("docs", app, document);
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+
+  await app.listen(port);
+
+  console.log(`API running on http://localhost:${port}/api`);
 }
 
 bootstrap();
