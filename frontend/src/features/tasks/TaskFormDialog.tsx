@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS,
@@ -75,6 +76,7 @@ function TaskFormDialogContent({
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const isSubtaskCreate = Boolean(parentTask && !task);
 
@@ -137,10 +139,10 @@ function TaskFormDialogContent({
       await invalidateTaskRelated(queryClient);
       notify(
         task
-          ? "Task updated."
+          ? t("Task updated.")
           : parentTask
-            ? "Subtask created."
-            : "Task created.",
+            ? t("Subtask created.")
+            : t("Task created."),
       );
       onClose();
     },
@@ -160,13 +162,13 @@ function TaskFormDialogContent({
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 200) {
-      errors.title = "Title must be 200 characters or fewer.";
+      errors.title = t("Title must be 200 characters or fewer.");
     }
 
     if (description.trim().length > 5000) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     let parsedEstimate: number | null = null;
@@ -178,7 +180,7 @@ function TaskFormDialogContent({
         value > 100_000
       ) {
         errors.estimatedMinutes =
-          "Estimate must be a whole number of minutes (0 or more).";
+          t("Estimate must be a whole number of minutes (0 or more).");
       } else {
         parsedEstimate = value;
       }
@@ -193,7 +195,7 @@ function TaskFormDialogContent({
         selectedGoalQuery.isSuccess &&
         !selectedMilestone
       ) {
-        errors.milestone = "Select a milestone belonging to the chosen goal.";
+        errors.milestone = t("Select a milestone belonging to the chosen goal.");
       }
     }
 
@@ -240,11 +242,11 @@ function TaskFormDialogContent({
 
   const dialogTitle = task
     ? task.parentId
-      ? "Edit subtask"
-      : "Edit task"
+      ? t("Edit subtask")
+      : t("Edit task")
     : parentTask
-      ? `Add subtask to "${parentTask.title}"`
-      : "Create task";
+      ? `${t("Add subtask to")} "${parentTask.title}"`
+      : t("Create task");
 
   return (
     <Modal
@@ -255,8 +257,8 @@ function TaskFormDialogContent({
       title={dialogTitle}
       description={
         parentTask && !task
-          ? "This subtask is created under the selected parent task."
-          : "Set the task details, schedule date, estimate and optional goal or milestone."
+          ? t("This subtask is created under the selected parent task.")
+          : t("Set the task details, schedule date, estimate and optional goal or milestone.")
       }
       size="lg"
       footer={
@@ -266,21 +268,21 @@ function TaskFormDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
             {task
-              ? "Save changes"
+              ? t("Save changes")
               : parentTask
-                ? "Add subtask"
-                : "Create task"}
+                ? t("Add subtask")
+                : t("Create task")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Title"
+          label={t("Title")}
           htmlFor={`${formId}-title`}
           required
           error={fieldErrors.title}
@@ -289,14 +291,14 @@ function TaskFormDialogContent({
             id={`${formId}-title`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Draft project outline"
+            placeholder={t("e.g. Draft project outline")}
             maxLength={200}
             autoFocus
           />
         </FormField>
 
         <FormField
-          label="Description"
+          label={t("Description")}
           htmlFor={`${formId}-description`}
           error={fieldErrors.description}
         >
@@ -305,12 +307,12 @@ function TaskFormDialogContent({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
-            placeholder="Optional details or next steps"
+            placeholder={t("Optional details or next steps")}
           />
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Status" htmlFor={`${formId}-status`}>
+          <FormField label={t("Status")} htmlFor={`${formId}-status`}>
             <Select
               id={`${formId}-status`}
               value={status}
@@ -318,13 +320,13 @@ function TaskFormDialogContent({
             >
               {TASK_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </Select>
           </FormField>
 
-          <FormField label="Priority" htmlFor={`${formId}-priority`}>
+          <FormField label={t("Priority")} htmlFor={`${formId}-priority`}>
             <Select
               id={`${formId}-priority`}
               value={priority}
@@ -342,7 +344,7 @@ function TaskFormDialogContent({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Due date" htmlFor={`${formId}-due`}>
+          <FormField label={t("Due date")} htmlFor={`${formId}-due`}>
             <Input
               id={`${formId}-due`}
               type="date"
@@ -352,9 +354,9 @@ function TaskFormDialogContent({
           </FormField>
 
           <FormField
-            label="Estimated minutes"
+            label={t("Estimated minutes")}
             htmlFor={`${formId}-estimate`}
-            hint="Optional whole number, e.g. 90"
+            hint={t("Optional whole number, e.g. 90")}
             error={fieldErrors.estimatedMinutes}
           >
             <Input
@@ -365,20 +367,20 @@ function TaskFormDialogContent({
               inputMode="numeric"
               value={estimatedMinutes}
               onChange={(event) => setEstimatedMinutes(event.target.value)}
-              placeholder="e.g. 60"
+              placeholder={t("e.g. 60")}
             />
           </FormField>
         </div>
 
         {!isSubtaskCreate ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Goal" htmlFor={`${formId}-goal`}>
+            <FormField label={t("Goal")} htmlFor={`${formId}-goal`}>
               <Select
                 id={`${formId}-goal`}
                 value={goalId}
                 onChange={(event) => handleGoalChange(event.target.value)}
               >
-                <option value="">No goal</option>
+                <option value="">{t("No goal")}</option>
                 {goals.map((goal) => (
                   <option key={goal.id} value={goal.id}>
                     {goal.title}
@@ -388,11 +390,11 @@ function TaskFormDialogContent({
             </FormField>
 
             <FormField
-              label="Milestone"
+              label={t("Milestone")}
               htmlFor={`${formId}-milestone`}
               hint={
                 !goalId
-                  ? "Select a goal first to choose a milestone."
+                  ? t("Select a goal first to choose a milestone.")
                   : undefined
               }
               error={fieldErrors.milestone}
@@ -403,7 +405,7 @@ function TaskFormDialogContent({
                 onChange={(event) => setMilestoneId(event.target.value)}
                 disabled={!goalId || selectedGoalQuery.isPending}
               >
-                <option value="">No milestone</option>
+                <option value="">{t("No milestone")}</option>
                 {milestones.map((milestone) => (
                   <option key={milestone.id} value={milestone.id}>
                     {milestone.title}
@@ -416,16 +418,16 @@ function TaskFormDialogContent({
 
         {!isSubtaskCreate ? (
           <FormField
-            label="Parent task"
+            label={t("Parent task")}
             htmlFor={`${formId}-parent`}
-            hint="Leave as top-level task, or choose a parent to make this a subtask."
+            hint={t("Leave as top-level task, or choose a parent to make this a subtask.")}
           >
             <Select
               id={`${formId}-parent`}
               value={parentId}
               onChange={(event) => setParentId(event.target.value)}
             >
-              <option value="">None (top-level task)</option>
+              <option value="">{t("None (top-level task)")}</option>
               {parentOptions.map((parent) => (
                 <option key={parent.id} value={parent.id}>
                   {parent.title}
