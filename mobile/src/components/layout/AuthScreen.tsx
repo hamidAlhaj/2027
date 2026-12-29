@@ -3,6 +3,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,7 +26,7 @@ export function AuthScreen({
   children: ReactNode;
 }) {
   const { colors } = useAppTheme();
-  const { t } = useI18n();
+  const { t, language, setLanguage } = useI18n();
 
   return (
     <SafeAreaView
@@ -54,6 +55,17 @@ export function AuthScreen({
               </Text>
             </View>
           </View>
+
+          <Pressable
+            onPress={() => void setLanguage(language === "en" ? "ar" : "en")}
+            style={[styles.languageButton, { borderColor: colors.border }]}
+            accessibilityRole="button"
+            accessibilityLabel={t("Switch language")}
+          >
+            <Text style={[styles.languageButtonText, { color: colors.textSecondary }]}>
+              {language === "en" ? "العربية" : "English"}
+            </Text>
+          </Pressable>
 
           <View
             style={[
@@ -110,6 +122,17 @@ const styles = StyleSheet.create({
   },
   brandSubtitle: {
     fontSize: 12,
+  },
+  languageButton: {
+    alignSelf: "flex-end",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  languageButtonText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   card: {
     borderRadius: 18,
