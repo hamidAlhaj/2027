@@ -36,23 +36,23 @@ export default function RegisterScreen() {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      nextErrors.email = "Email is required";
+      nextErrors.email = t("Email is required");
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      nextErrors.email = "Enter a valid email address";
+      nextErrors.email = t("Enter a valid email address");
     }
 
     if (!password) {
-      nextErrors.password = "Password is required";
+      nextErrors.password = t("Password is required");
     } else if (password.length < 8) {
-      nextErrors.password = "Password must be at least 8 characters long";
+      nextErrors.password = t("Password must be at least 8 characters long");
     } else if (password.length > 128) {
-      nextErrors.password = "Password must be at most 128 characters long";
+      nextErrors.password = t("Password must be at most 128 characters long");
     }
 
     if (!confirmPassword) {
-      nextErrors.confirmPassword = "Please confirm your password";
+      nextErrors.confirmPassword = t("Please confirm your password");
     } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = "Passwords do not match";
+      nextErrors.confirmPassword = t("Passwords do not match");
     }
 
     setFieldErrors(nextErrors);
@@ -130,8 +130,8 @@ export default function RegisterScreen() {
             }));
           }
         }}
-        placeholder="Create a password"
-        hint="Use at least 8 characters."
+        placeholder={t("Create a password")}
+        hint={t("Use at least 8 characters.")}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="new-password"
@@ -166,7 +166,7 @@ export default function RegisterScreen() {
       />
 
       <Button
-        label={submitting ? "Creating account..." : "Create account"}
+        label={submitting ? t("Creating account...") : t("Create account")}
         onPress={() => void handleSubmit()}
         loading={submitting}
         disabled={submitting}
@@ -184,13 +184,13 @@ export default function RegisterScreen() {
 
       <View style={styles.footerRow}>
         <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-          Already have an account?
+          {t("Already have an account?")}
         </Text>
         <Pressable
           onPress={() => router.push("/login")}
           disabled={submitting}
           accessibilityRole="button"
-          accessibilityLabel="Sign in"
+          accessibilityLabel={t("Sign in")}
           hitSlop={6}
         >
           <Text style={[styles.link, { color: colors.brand }]}>{t("Sign in")}</Text>
