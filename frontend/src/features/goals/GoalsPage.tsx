@@ -40,6 +40,12 @@ import { GoalFormDialog } from "./GoalFormDialog";
 
 type DateFilter = "all" | "active" | "overdue" | "undated";
 
+function formatProgressPercent(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0%";
+  if (value < 1) return `${value.toFixed(3)}%`;
+  return `${Number(value.toFixed(1))}%`;
+}
+
 function goalDateState(goal: Goal) {
   const today = parseDateOnly(todayDateOnly());
   const start = parseDateOnly(goal.startDate);
@@ -76,6 +82,8 @@ function GoalCard({
   const logged = goal.loggedMinutes;
   const remaining = goal.remainingMinutes ?? 0;
   const exceeded = hasTarget && logged > target;
+  const progressPercent =
+    goal.progressPercent ?? (target > 0 ? (logged / target) * 100 : 0);
 
   return (
     <article className="flex flex-col rounded-xl border border-border bg-surface p-5 shadow-sm">
@@ -163,8 +171,8 @@ function GoalCard({
             />
             <p className="mt-2 text-xs text-text-secondary tabular-nums">
               {exceeded
-                ? `${t("Exceeded target by")} ${formatMinutes(logged - target)}`
-                : `${formatMinutes(logged)} ${t("logged")} · ${formatMinutes(remaining)} ${t("remaining")}`}
+                ? `${t("Exceeded target by")} ${formatMinutes(logged - target)} · ${formatProgressPercent(progressPercent)}`
+                : `${formatProgressPercent(progressPercent)} · ${formatMinutes(logged)} ${t("logged")} · ${formatMinutes(remaining)} ${t("remaining")}`}
             </p>
           </>
         ) : (
