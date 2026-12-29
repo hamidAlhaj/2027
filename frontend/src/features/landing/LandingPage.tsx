@@ -298,7 +298,7 @@ export default function LandingPage() {
                         {t("Android")}
                       </h3>
                       <p className="mt-1 flex-1 text-sm text-text-secondary">
-                        {downloads.android.description}
+                        {t(downloads.android.description)}
                       </p>
                       <a
                         href={downloads.android.url}
@@ -307,7 +307,7 @@ export default function LandingPage() {
                         className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-hover"
                       >
                         <Download size={16} aria-hidden="true" />
-                        {downloads.android.label}
+                        {t(downloads.android.label)}
                       </a>
                     </div>
                   ) : null}
@@ -321,7 +321,7 @@ export default function LandingPage() {
                         {t("iPhone & iPad")}
                       </h3>
                       <p className="mt-1 flex-1 text-sm text-text-secondary">
-                        {downloads.ios.description}
+                        {t(downloads.ios.description)}
                       </p>
                       <a
                         href={downloads.ios.url}
@@ -330,7 +330,7 @@ export default function LandingPage() {
                         className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-hover"
                       >
                         <Download size={16} aria-hidden="true" />
-                        {downloads.ios.label}
+                        {t(downloads.ios.label)}
                       </a>
                     </div>
                   ) : null}
