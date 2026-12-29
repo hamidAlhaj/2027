@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import type {
   CreateTimeEntryPayload,
+  DailyActivity,
   TimeEntry,
   UpdateTimeEntryPayload,
 } from "../../types/api";
