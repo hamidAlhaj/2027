@@ -483,7 +483,7 @@ export default function RoadmapPage() {
                                 </p>
                                 <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand">
                                   {t("Open goal details")}
-                                  <ArrowRight size={13} />
+                                  <ArrowRight size={13} className={isRTL ? "rotate-180" : undefined} />
                                 </span>
                               </Link>
                             </li>
