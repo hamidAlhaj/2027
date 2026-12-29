@@ -238,6 +238,15 @@ export class TimeEntriesService {
       dto.goalId ?? null,
     );
 
+    if (
+      (dto.durationMinutes !== undefined || dto.activityDate !== undefined) &&
+      !goalId
+    ) {
+      throw new BadRequestException(
+        "A goal is required for manually recorded time",
+      );
+    }
+
     if (!endAt) {
       const activeEntry = await this.prisma.timeEntry.findFirst({
         where: { userId, endAt: null },
