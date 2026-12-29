@@ -40,7 +40,7 @@ import {
   getDailyActivity,
   updateTimeEntry,
 } from "../../services/api/timeEntries";
-import type { DailyActivity, Goal, Task, TimeEntry } from "../../types/api";
+import type { Goal, Task, TimeEntry } from "../../types/api";
 import {
   TimeEntryFormDialog,
   type TaskOption,
