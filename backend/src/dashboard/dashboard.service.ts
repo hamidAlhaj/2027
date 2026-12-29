@@ -1,26 +1,38 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSummary(userId: string) {
+  async getSummary(userId: string, tzOffsetMinutesValue?: string) {
     const now = new Date();
+    let tzOffsetMinutes = 0;
+
+    if (tzOffsetMinutesValue !== undefined && tzOffsetMinutesValue !== "") {
+      tzOffsetMinutes = Number(tzOffsetMinutesValue);
+      if (
+        !Number.isInteger(tzOffsetMinutes) ||
+        Math.abs(tzOffsetMinutes) > 14 * 60
+      ) {
+        throw new BadRequestException("Invalid tzOffsetMinutes");
+      }
+    }
+
+    // Date-only activity is stored as UTC midnight for the user's local date.
+    const localNow = new Date(now.getTime() - tzOffsetMinutes * 60_000);
     const todayUtcStart = new Date(
-      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
+      Date.UTC(
+        localNow.getUTCFullYear(),
+        localNow.getUTCMonth(),
+        localNow.getUTCDate(),
+      ),
     );
     const todayUtcEnd = new Date(todayUtcStart.getTime() + 24 * 60 * 60 * 1000);
     const localDayStart = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
+      todayUtcStart.getTime() + tzOffsetMinutes * 60_000,
     );
-    const localDayEnd = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-    );
+    const localDayEnd = new Date(localDayStart.getTime() + 24 * 60 * 60 * 1000);
 
     const [
       totalGoals,
