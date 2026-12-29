@@ -52,7 +52,7 @@ import { MilestoneFormDialog } from "./MilestoneFormDialog";
 
 function formatProgressPercent(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0%";
-  if (value < 1) return `${value.toFixed(3)}%`;
+  if (value < 1) return `${Number(value.toFixed(3))}%`;
   return `${Number(value.toFixed(1))}%`;
 }
 
