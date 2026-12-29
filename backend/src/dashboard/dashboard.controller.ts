@@ -1,4 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
+import { CurrentUser, type AuthenticatedUser } from "../auth/auth.types";
 import { DashboardService } from "./dashboard.service";
 
 @Controller("dashboard")
@@ -6,7 +7,7 @@ export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get()
-  getSummary() {
-    return this.dashboardService.getSummary();
+  getSummary(@CurrentUser() user: AuthenticatedUser) {
+    return this.dashboardService.getSummary(user.id);
   }
 }

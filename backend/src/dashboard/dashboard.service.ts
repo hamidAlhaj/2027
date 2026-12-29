@@ -5,7 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSummary() {
+  async getSummary(userId: string) {
     const now = new Date();
 
     const [
@@ -18,24 +18,25 @@ export class DashboardService {
       upcomingTasks,
       upcomingMilestones,
     ] = await Promise.all([
-      this.prisma.goal.count(),
+      this.prisma.goal.count({ where: { userId } }),
 
-      this.prisma.milestone.count(),
+      this.prisma.milestone.count({ where: { userId } }),
 
-      this.prisma.task.count(),
+      this.prisma.task.count({ where: { userId } }),
 
       this.prisma.task.groupBy({
         by: ["status"],
+        where: { userId },
         _count: { _all: true },
       }),
 
       this.prisma.timeEntry.aggregate({
-        where: { durationMinutes: { not: null } },
+        where: { userId, durationMinutes: { not: null } },
         _sum: { durationMinutes: true },
       }),
 
       this.prisma.timeEntry.findFirst({
-        where: { endAt: null },
+        where: { userId, endAt: null },
         orderBy: { startAt: "desc" },
         select: {
           id: true,
@@ -51,6 +52,7 @@ export class DashboardService {
 
       this.prisma.task.findMany({
         where: {
+          userId,
           dueDate: { gte: now },
           status: { notIn: ["DONE", "CANCELLED"] },
           parentId: null,
@@ -68,6 +70,7 @@ export class DashboardService {
 
       this.prisma.milestone.findMany({
         where: {
+          userId,
           dueDate: { gte: now },
           isCompleted: false,
         },

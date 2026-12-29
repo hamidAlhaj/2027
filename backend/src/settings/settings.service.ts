@@ -6,27 +6,27 @@ import { UpdateSettingsDto } from "./dto/update-settings.dto";
 export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSettings() {
+  async getSettings(userId: string) {
     return this.prisma.setting.upsert({
-      where: { id: "default" },
+      where: { userId },
       update: {},
       create: {
-        id: "default",
+        userId,
         theme: "light",
         year: 2027,
       },
     });
   }
 
-  async updateSettings(dto: UpdateSettingsDto) {
+  async updateSettings(userId: string, dto: UpdateSettingsDto) {
     return this.prisma.setting.upsert({
-      where: { id: "default" },
+      where: { userId },
       update: {
         ...(dto.theme !== undefined && { theme: dto.theme }),
         ...(dto.year !== undefined && { year: dto.year }),
       },
       create: {
-        id: "default",
+        userId,
         theme: dto.theme ?? "light",
         year: dto.year ?? 2027,
       },

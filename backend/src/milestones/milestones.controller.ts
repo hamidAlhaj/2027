@@ -8,6 +8,10 @@ import {
   Post,
 } from "@nestjs/common";
 
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from "../auth/auth.types";
 import { MilestonesService } from "./milestones.service";
 import { CreateMilestoneDto } from "./dto/create-milestone.dto";
 import { UpdateMilestoneDto } from "./dto/update-milestone.dto";
@@ -18,32 +22,47 @@ export class MilestonesController {
   constructor(private readonly milestonesService: MilestonesService) {}
 
   @Post("goals/:goalId/milestones")
-  create(@Param("goalId") goalId: string, @Body() dto: CreateMilestoneDto) {
-    return this.milestonesService.create(goalId, dto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("goalId") goalId: string,
+    @Body() dto: CreateMilestoneDto,
+  ) {
+    return this.milestonesService.create(user.id, goalId, dto);
   }
 
   @Get("goals/:goalId/milestones")
-  findAllByGoal(@Param("goalId") goalId: string) {
-    return this.milestonesService.findAllByGoal(goalId);
+  findAllByGoal(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("goalId") goalId: string,
+  ) {
+    return this.milestonesService.findAllByGoal(user.id, goalId);
   }
 
   @Patch("goals/:goalId/milestones/reorder")
-  reorder(@Param("goalId") goalId: string, @Body() dto: ReorderMilestonesDto) {
-    return this.milestonesService.reorder(goalId, dto);
+  reorder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("goalId") goalId: string,
+    @Body() dto: ReorderMilestonesDto,
+  ) {
+    return this.milestonesService.reorder(user.id, goalId, dto);
   }
 
   @Get("milestones/:id")
-  findOne(@Param("id") id: string) {
-    return this.milestonesService.findOne(id);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.milestonesService.findOne(user.id, id);
   }
 
   @Patch("milestones/:id")
-  update(@Param("id") id: string, @Body() dto: UpdateMilestoneDto) {
-    return this.milestonesService.update(id, dto);
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateMilestoneDto,
+  ) {
+    return this.milestonesService.update(user.id, id, dto);
   }
 
   @Delete("milestones/:id")
-  remove(@Param("id") id: string) {
-    return this.milestonesService.remove(id);
+  remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.milestonesService.remove(user.id, id);
   }
 }

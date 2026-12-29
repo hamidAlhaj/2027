@@ -4,12 +4,17 @@ import { RecurrenceFrequency } from "@prisma/client";
 import { CalendarService } from "../src/calendar/calendar.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { RecurringTasksService } from "../src/recurring-tasks/recurring-tasks.service";
-import { createTestPrisma, resetTestDatabase } from "./test-utils";
+import {
+  createTestPrisma,
+  createTestUser,
+  resetTestDatabase,
+} from "./test-utils";
 
 describe("CalendarService and RecurringTasksService (integration)", () => {
   let prisma: PrismaService;
   let calendarService: CalendarService;
   let recurringService: RecurringTasksService;
+  let userId: string;
 
   beforeAll(() => {
     prisma = createTestPrisma();
@@ -19,6 +24,8 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
 
   beforeEach(async () => {
     await resetTestDatabase(prisma);
+    const user = await createTestUser(prisma);
+    userId = user.id;
   });
 
   afterAll(async () => {
@@ -26,9 +33,12 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
   });
 
   it("serializes all-day events as date-only and includes the full end date", async () => {
-    const goal = await prisma.goal.create({ data: { title: "Goal" } });
+    const goal = await prisma.goal.create({
+      data: { userId, title: "Goal" },
+    });
     await prisma.milestone.create({
       data: {
+        userId,
         title: "Milestone",
         goalId: goal.id,
         dueDate: new Date("2027-03-15T00:00:00.000Z"),
@@ -36,19 +46,25 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
     });
     await prisma.task.create({
       data: {
+        userId,
         title: "Task",
         dueDate: new Date("2027-03-15T00:00:00.000Z"),
       },
     });
     const schedule = await prisma.schedule.create({
       data: {
+        userId,
         title: "Schedule",
         startAt: new Date("2027-03-15T15:00:00.000Z"),
         endAt: new Date("2027-03-15T16:00:00.000Z"),
       },
     });
 
-    const march = await calendarService.getEvents("2027-03-01", "2027-03-31");
+    const march = await calendarService.getEvents(
+      userId,
+      "2027-03-01",
+      "2027-03-31",
+    );
     expect(march.map((event) => event.type).sort()).toEqual([
       "milestone",
       "schedule",
@@ -66,16 +82,20 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
     expect(scheduleEvent?.start).toBe(schedule.startAt.toISOString());
     expect(scheduleEvent?.allDay).toBe(false);
 
-    const endOfDay = await calendarService.getEvents("2027-03-15", "2027-03-15");
+    const endOfDay = await calendarService.getEvents(
+      userId,
+      "2027-03-15",
+      "2027-03-15",
+    );
     expect(endOfDay).toHaveLength(3);
 
     await expect(
-      calendarService.getEvents("2027-03-31", "2027-03-01"),
+      calendarService.getEvents(userId, "2027-03-31", "2027-03-01"),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("generates independent, nonduplicate occurrences", async () => {
-    const template = await recurringService.create({
+    const template = await recurringService.create(userId, {
       title: "Daily review",
       frequency: RecurrenceFrequency.DAILY,
       startDate: "2027-01-01T00:00:00.000Z",
@@ -83,6 +103,7 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
     });
 
     const first = await recurringService.generate(
+      userId,
       template.id,
       "2027-01-01",
       "2027-01-05",
@@ -90,6 +111,7 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
     expect(first).toMatchObject({ created: 5, requested: 5, skipped: 0 });
 
     const second = await recurringService.generate(
+      userId,
       template.id,
       "2027-01-01",
       "2027-01-05",
@@ -116,13 +138,15 @@ describe("CalendarService and RecurringTasksService (integration)", () => {
     expect(siblings.every((task) => task.title === "Daily review")).toBe(true);
 
     // Editing or deleting the template never rewrites or deletes occurrences.
-    await recurringService.update(template.id, { title: "Updated template" });
+    await recurringService.update(userId, template.id, {
+      title: "Updated template",
+    });
     const afterTemplateEdit = await prisma.task.findUniqueOrThrow({
       where: { id: tasks[1].id },
     });
     expect(afterTemplateEdit.title).toBe("Daily review");
 
-    await recurringService.remove(template.id);
+    await recurringService.remove(userId, template.id);
     const afterTemplateDelete = await prisma.task.findMany();
     expect(afterTemplateDelete).toHaveLength(5);
     expect(

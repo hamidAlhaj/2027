@@ -33,8 +33,13 @@ async function bootstrap() {
 
   app.enableCors({
     origin: allowedOrigins,
+    credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Client-Platform",
+    ],
   });
 
   if (!isProduction || process.env.SWAGGER_ENABLED === "true") {
@@ -44,6 +49,7 @@ async function bootstrap() {
         "REST API documentation for the 2027 Productivity Planner",
       )
       .setVersion("1.0.0")
+      .addBearerAuth()
       .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);

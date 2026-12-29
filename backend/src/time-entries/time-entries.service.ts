@@ -41,11 +41,11 @@ export class TimeEntriesService {
     );
   }
 
-  private async validateTask(taskId?: string | null) {
+  private async validateTask(userId: string, taskId?: string | null) {
     if (!taskId) return;
 
-    const task = await this.prisma.task.findUnique({
-      where: { id: taskId },
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, userId },
       select: { id: true },
     });
 
@@ -54,7 +54,7 @@ export class TimeEntriesService {
     }
   }
 
-  async create(dto: CreateTimeEntryDto) {
+  async create(userId: string, dto: CreateTimeEntryDto) {
     const startAt = new Date(dto.startAt);
     const endAt = dto.endAt ? new Date(dto.endAt) : null;
 
@@ -62,11 +62,11 @@ export class TimeEntriesService {
       throw new BadRequestException("endAt must be after startAt");
     }
 
-    await this.validateTask(dto.taskId);
+    await this.validateTask(userId, dto.taskId);
 
     if (!endAt) {
       const activeEntry = await this.prisma.timeEntry.findFirst({
-        where: { endAt: null },
+        where: { userId, endAt: null },
         select: { id: true },
       });
 
@@ -78,6 +78,7 @@ export class TimeEntriesService {
     try {
       return await this.prisma.timeEntry.create({
         data: {
+          userId,
           startAt,
           endAt,
           durationMinutes: endAt
@@ -105,20 +106,24 @@ export class TimeEntriesService {
     }
   }
 
-  async findAll(filters: {
-    taskId?: string;
-    from?: string;
-    to?: string;
-    active?: string;
-  }) {
+  async findAll(
+    userId: string,
+    filters: {
+      taskId?: string;
+      from?: string;
+      to?: string;
+      active?: string;
+    },
+  ) {
     const where: {
+      userId: string;
       taskId?: string;
       startAt?: { gte?: Date; lte?: Date };
       endAt?: null;
-    } = {};
+    } = { userId };
 
     if (filters.taskId) {
-      await this.validateTask(filters.taskId);
+      await this.validateTask(userId, filters.taskId);
       where.taskId = filters.taskId;
     }
 
@@ -172,9 +177,9 @@ export class TimeEntriesService {
     });
   }
 
-  async findOne(id: string) {
-    const entry = await this.prisma.timeEntry.findUnique({
-      where: { id },
+  async findOne(userId: string, id: string) {
+    const entry = await this.prisma.timeEntry.findFirst({
+      where: { id, userId },
       include: { task: true },
     });
 
@@ -185,9 +190,9 @@ export class TimeEntriesService {
     return entry;
   }
 
-  async update(id: string, dto: UpdateTimeEntryDto) {
-    const existing = await this.prisma.timeEntry.findUnique({
-      where: { id },
+  async update(userId: string, id: string, dto: UpdateTimeEntryDto) {
+    const existing = await this.prisma.timeEntry.findFirst({
+      where: { id, userId },
     });
 
     if (!existing) {
@@ -210,15 +215,12 @@ export class TimeEntriesService {
 
     const taskId = dto.taskId !== undefined ? dto.taskId : existing.taskId;
 
-    await this.validateTask(taskId);
-
-    if (!existing.endAt && endAt === null && dto.startAt !== undefined) {
-      // Keep the active entry active when its start time is edited.
-    }
+    await this.validateTask(userId, taskId);
 
     if (endAt === null && existing.endAt !== null) {
       const activeEntry = await this.prisma.timeEntry.findFirst({
         where: {
+          userId,
           endAt: null,
           id: { not: id },
         },
@@ -232,7 +234,7 @@ export class TimeEntriesService {
 
     try {
       return await this.prisma.timeEntry.update({
-        where: { id },
+        where: { id, userId },
         data: {
           ...(dto.startAt !== undefined && { startAt }),
           ...(dto.endAt !== undefined && { endAt }),
@@ -260,9 +262,9 @@ export class TimeEntriesService {
     }
   }
 
-  async remove(id: string) {
-    const entry = await this.prisma.timeEntry.findUnique({
-      where: { id },
+  async remove(userId: string, id: string) {
+    const entry = await this.prisma.timeEntry.findFirst({
+      where: { id, userId },
       select: { id: true },
     });
 
@@ -270,7 +272,7 @@ export class TimeEntriesService {
       throw new NotFoundException("Time entry not found");
     }
 
-    await this.prisma.timeEntry.delete({ where: { id } });
+    await this.prisma.timeEntry.delete({ where: { id, userId } });
 
     return {
       message: "Time entry deleted successfully",
