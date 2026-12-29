@@ -27,7 +27,7 @@ export interface TaskOption {
 
 function localDateInput(value?: string | null): string {
   // activityDate is date-only data stored at UTC midnight; preserve its calendar day.
-  if (value && /^\\d{4}-\\d{2}-\\d{2}/.test(value)) {
+  if (value && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     return value.slice(0, 10);
   }
   const date = value ? new Date(value) : new Date();
