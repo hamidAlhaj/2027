@@ -391,6 +391,14 @@ function TimeTrackingCard({
               {formatMinutes(activeMinutes)}
             </dd>
           </div>
+          {timeTracking.todayMinutes !== undefined ? (
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <dt className="text-text-secondary">{t("Today's time")}</dt>
+              <dd className="font-semibold tabular-nums text-text-primary">
+                {formatMinutes(timeTracking.todayMinutes)}
+              </dd>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3 text-sm">
             <dt className="font-medium text-text-primary">{t("Total tracked")}</dt>
             <dd className="font-semibold tabular-nums text-text-primary">
