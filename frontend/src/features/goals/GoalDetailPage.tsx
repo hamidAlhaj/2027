@@ -27,6 +27,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
   formatMinutes,
@@ -49,11 +50,18 @@ import type { Milestone } from "../../types/api";
 import { GoalFormDialog } from "./GoalFormDialog";
 import { MilestoneFormDialog } from "./MilestoneFormDialog";
 
+function formatProgressPercent(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0%";
+  if (value < 1) return `${value.toFixed(3)}%`;
+  return `${Number(value.toFixed(1))}%`;
+}
+
 export default function GoalDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const { data: goal, isPending, isError, error, refetch, isFetching } =
     useQuery({
@@ -81,7 +89,7 @@ export default function GoalDetailPage() {
     onSuccess: async () => {
       await invalidateTaskRelated(queryClient);
       await invalidateGoalRelated(queryClient);
-      notify("Goal deleted.");
+      notify(t("Goal deleted."));
       navigate("/goals");
     },
     onError: (mutationError) =>
@@ -95,7 +103,7 @@ export default function GoalDetailPage() {
       }),
     onSuccess: async () => {
       await invalidateMilestoneRelated(queryClient);
-      notify("Milestone updated.");
+      notify(t("Milestone updated."));
     },
     onError: async (mutationError) => {
       notify(getApiErrorMessage(mutationError), "error");
@@ -107,7 +115,7 @@ export default function GoalDetailPage() {
     mutationFn: (milestoneIds: string[]) => reorderMilestones(id, milestoneIds),
     onSuccess: async () => {
       await invalidateMilestoneRelated(queryClient);
-      notify("Milestone order saved.");
+      notify(t("Milestone order saved."));
     },
     onError: async (mutationError) => {
       notify(getApiErrorMessage(mutationError), "error");
@@ -120,7 +128,7 @@ export default function GoalDetailPage() {
     onSuccess: async () => {
       await invalidateMilestoneRelated(queryClient);
       await invalidateTaskRelated(queryClient);
-      notify("Milestone deleted. Linked tasks were kept.");
+      notify(t("Milestone deleted. Linked tasks were kept."));
       setDeletingMilestone(null);
       setMilestoneDeleteError(null);
     },
@@ -129,7 +137,7 @@ export default function GoalDetailPage() {
   });
 
   if (isPending) {
-    return <LoadingState label="Loading goal..." />;
+    return <LoadingState label={t("Loading goal...")} />;
   }
 
   if (isError) {
@@ -140,10 +148,10 @@ export default function GoalDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
         >
           <ArrowLeft size={16} />
-          Back to goals
+          {t("Back to goals")}
         </Link>
         <ErrorState
-          title="Unable to load goal"
+          title={t("Unable to load goal")}
           message={getApiErrorMessage(error)}
           onRetry={() => void refetch()}
           isRetrying={isFetching}
@@ -194,7 +202,7 @@ export default function GoalDetailPage() {
               <GoalStatusBadge status={goal.status} />
               {overdue ? (
                 <span className="text-xs font-semibold text-crimson">
-                  Target date passed
+                  {t("Target date passed")}
                 </span>
               ) : null}
             </div>
@@ -202,14 +210,14 @@ export default function GoalDetailPage() {
               {goal.title}
             </h2>
             <p className="mt-2 max-w-3xl whitespace-pre-line text-sm text-text-secondary">
-              {goal.description || "No description provided."}
+              {goal.description || t("No description provided.")}
             </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setEditOpen(true)}>
               <Pencil size={15} />
-              Edit goal
+              {t("Edit goal")}
             </Button>
             <Button
               variant="dangerGhost"
@@ -219,42 +227,42 @@ export default function GoalDetailPage() {
               }}
             >
               <Trash2 size={15} />
-              Delete
+              {t("Delete")}
             </Button>
           </div>
         </div>
 
         <dl className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-xs font-medium text-text-muted">Start date</dt>
+            <dt className="text-xs font-medium text-text-muted">{t("Start date")}</dt>
             <dd className="mt-1 flex items-center gap-1.5 text-sm font-medium text-text-primary">
               <CalendarDays size={15} className="text-text-muted" />
-              {formatDateOnly(goal.startDate, "Not set")}
+              {formatDateOnly(goal.startDate, t("Not set"))}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-text-muted">Target date</dt>
+            <dt className="text-xs font-medium text-text-muted">{t("Target date")}</dt>
             <dd
               className={`mt-1 flex items-center gap-1.5 text-sm font-medium ${
                 overdue ? "text-crimson" : "text-text-primary"
               }`}
             >
               <CalendarDays size={15} />
-              {formatDateOnly(goal.targetDate, "Not set")}
+              {formatDateOnly(goal.targetDate, t("Not set"))}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-text-muted">Milestones</dt>
+            <dt className="text-xs font-medium text-text-muted">{t("Milestones")}</dt>
             <dd className="mt-1 flex items-center gap-1.5 text-sm font-medium text-text-primary">
               <MilestoneIcon size={15} className="text-text-muted" />
-              {completedMilestones} of {milestones.length} completed
+              {completedMilestones} {t("of")} {milestones.length} {t("completed")}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-text-muted">Linked tasks</dt>
+            <dt className="text-xs font-medium text-text-muted">{t("Linked tasks")}</dt>
             <dd className="mt-1 flex items-center gap-1.5 text-sm font-medium text-text-primary">
               <ListChecks size={15} className="text-text-muted" />
-              {linkedTasks.length} task{linkedTasks.length === 1 ? "" : "s"}
+              {linkedTasks.length} {t("tasks")}
             </dd>
           </div>
         </dl>
@@ -264,10 +272,10 @@ export default function GoalDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="inline-flex items-center gap-2 text-base font-semibold text-text-primary">
             <Clock3 size={17} className="text-text-muted" />
-            Time budget
+            {t("Time budget")}
           </h3>
           <span className="text-xs text-text-muted">
-            Based on actual tracked time entries only
+            {t("Based on actual tracked time entries only")}
           </span>
         </div>
 
@@ -275,20 +283,20 @@ export default function GoalDetailPage() {
           <>
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
               <div>
-                <p className="text-xs text-text-muted">Target</p>
+                <p className="text-xs text-text-muted">{t("Target")}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums text-text-primary">
                   {formatMinutes(target)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-text-muted">Logged</p>
+                <p className="text-xs text-text-muted">{t("Logged")}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums text-brand">
                   {formatMinutes(goal.loggedMinutes)}
                 </p>
               </div>
               <div>
                 <p className="text-xs text-text-muted">
-                  {exceeded ? "Exceeded by" : "Remaining"}
+                  {exceeded ? t("Exceeded by") : t("Remaining")}
                 </p>
                 <p
                   className={`mt-1 text-2xl font-semibold tabular-nums ${
@@ -310,18 +318,17 @@ export default function GoalDetailPage() {
             />
             <p className="mt-2 text-xs text-text-secondary tabular-nums">
               {target > 0
-                ? `${Math.round((goal.loggedMinutes / target) * 100)}% of target logged`
+                ? `${formatProgressPercent(goal.progressPercent ?? (goal.loggedMinutes / target) * 100)} ${t("of target logged")}`
                 : ""}
             </p>
           </>
         ) : (
           <div className="mt-3 rounded-lg border border-dashed border-border bg-surface-muted px-4 py-5">
             <p className="text-sm font-medium text-text-primary">
-              No time target set
+              {t("No time target set")}
             </p>
             <p className="mt-1 text-sm text-text-secondary">
-              {formatMinutes(goal.loggedMinutes)} tracked so far. Edit this goal
-              to add an optional target in hours.
+              {formatMinutes(goal.loggedMinutes)} {t("tracked so far. Edit this goal to add an optional target in hours.")}
             </p>
           </div>
         )}
@@ -329,8 +336,8 @@ export default function GoalDetailPage() {
 
       <Card>
         <CardHeader
-          title="Milestones"
-          description="Ordered steps toward this goal. Use the arrow buttons to reorder; changes save immediately."
+          title={t("Milestones")}
+          description={t("Ordered steps toward this goal. Use the arrow buttons to reorder; changes save immediately.")}
           icon={<MilestoneIcon size={17} />}
           action={
             <Button
@@ -341,7 +348,7 @@ export default function GoalDetailPage() {
               }}
             >
               <Plus size={15} />
-              Add milestone
+              {t("Add milestone")}
             </Button>
           }
         />
@@ -350,8 +357,8 @@ export default function GoalDetailPage() {
           <div className="p-6">
             <EmptyState
               icon={MilestoneIcon}
-              title="No milestones yet"
-              description="Break this goal into ordered milestones to track key checkpoints."
+              title={t("No milestones yet")}
+              description={t("Break this goal into ordered milestones to track key checkpoints.")}
               action={
                 <Button
                   onClick={() => {
@@ -379,7 +386,7 @@ export default function GoalDetailPage() {
                     onChange={() => toggleMilestoneMutation.mutate(milestone)}
                     disabled={toggleMilestoneMutation.isPending}
                     aria-label={`Mark ${milestone.title} as ${
-                      milestone.isCompleted ? "not completed" : "completed"
+                      milestone.isCompleted ? t("not completed") : t("completed")
                     }`}
                     className="mt-1 h-4 w-4 shrink-0 rounded border-border-strong accent-[var(--brand)]"
                   />
@@ -408,16 +415,16 @@ export default function GoalDetailPage() {
                     >
                       <CalendarDays size={13} />
                       {milestone.dueDate
-                        ? `Due ${formatDateOnly(milestone.dueDate)}`
-                        : "No due date"}
-                      {milestone.isCompleted ? " · Completed" : ""}
+                        ? `${t("Due")} ${formatDateOnly(milestone.dueDate)}`
+                        : t("No due date")}
+                      {milestone.isCompleted ? ` · ${t("Completed")}` : ""}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1 self-end sm:self-start">
                   <IconButton
-                    label={`Move ${milestone.title} up`}
+                    label={`${t("Move")} ${milestone.title} ${t("up")}`}
                     size="sm"
                     disabled={index === 0 || reorderMutation.isPending}
                     onClick={() => moveMilestone(index, -1)}
@@ -425,7 +432,7 @@ export default function GoalDetailPage() {
                     <ArrowUp size={15} />
                   </IconButton>
                   <IconButton
-                    label={`Move ${milestone.title} down`}
+                    label={`${t("Move")} ${milestone.title} ${t("down")}`}
                     size="sm"
                     disabled={
                       index === milestones.length - 1 ||
@@ -436,7 +443,7 @@ export default function GoalDetailPage() {
                     <ArrowDown size={15} />
                   </IconButton>
                   <IconButton
-                    label={`Edit ${milestone.title}`}
+                    label={`${t("Edit")} ${milestone.title}`}
                     size="sm"
                     onClick={() => {
                       setEditingMilestone(milestone);
@@ -446,7 +453,7 @@ export default function GoalDetailPage() {
                     <Pencil size={15} />
                   </IconButton>
                   <IconButton
-                    label={`Delete ${milestone.title}`}
+                    label={`${t("Delete")} ${milestone.title}`}
                     size="sm"
                     variant="dangerGhost"
                     onClick={() => {
@@ -465,27 +472,27 @@ export default function GoalDetailPage() {
 
       <Card>
         <CardHeader
-          title="Linked tasks"
-          description="Tasks linked directly to this goal or through its milestones."
+          title={t("Linked tasks")}
+          description={t("Tasks linked directly to this goal or through its milestones.")}
           icon={<CheckSquare size={17} />}
           action={
             <Link
               to={`/tasks?goalId=${goal.id}`}
               className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
             >
-              Open in tasks
+              {t("Open in tasks")}
             </Link>
           }
         />
 
         {linkedTasks.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-text-secondary">
-            No tasks are linked to this goal yet.{" "}
+            {t("No tasks are linked to this goal yet.")}{" "}
             <Link
               to={`/tasks?goalId=${goal.id}`}
               className="font-semibold text-brand hover:underline"
             >
-              Create a task for this goal
+              {t("Create a task for this goal")}
             </Link>
           </p>
         ) : (
@@ -549,11 +556,11 @@ export default function GoalDetailPage() {
           setDeleteError(null);
         }}
         onConfirm={() => deleteGoalMutation.mutate()}
-        title="Delete goal"
+        title={t("Delete goal")}
         description={`Delete "${goal.title}"? Its ${milestones.length} milestone${
           milestones.length === 1 ? "" : "s"
         } will also be deleted. Linked tasks and tracked time entries are kept but become unlinked from this goal.`}
-        confirmLabel="Delete goal"
+        confirmLabel={t("Delete goal")}
         isPending={deleteGoalMutation.isPending}
         error={deleteError}
       />
@@ -569,13 +576,13 @@ export default function GoalDetailPage() {
             deleteMilestoneMutation.mutate(deletingMilestone.id);
           }
         }}
-        title="Delete milestone"
+        title={t("Delete milestone")}
         description={
           deletingMilestone
             ? `Delete "${deletingMilestone.title}"? Linked tasks are kept and stay linked to this goal, but they will no longer be linked to this milestone.`
             : ""
         }
-        confirmLabel="Delete milestone"
+        confirmLabel={t("Delete milestone")}
         isPending={deleteMilestoneMutation.isPending}
         error={milestoneDeleteError}
       />
