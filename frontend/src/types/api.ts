@@ -10,6 +10,8 @@ export type RecurrenceFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
 
 export type ThemePreference = "light" | "dark";
 
+export type Language = "en" | "ar";
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -90,6 +92,7 @@ export interface DashboardSummary {
 export interface Settings {
   id: string;
   theme: ThemePreference;
+  language: Language;
   year: number;
   createdAt: string;
   updatedAt: string;
@@ -117,6 +120,7 @@ export interface Goal {
   updatedAt: string;
   loggedMinutes: number;
   remainingMinutes: number | null;
+  progressPercent: number | null;
   _count: {
     tasks: number;
     milestones: number;
