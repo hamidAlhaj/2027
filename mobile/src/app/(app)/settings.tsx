@@ -132,7 +132,7 @@ export default function SettingsScreen() {
 
   return (
     <ScreenContainer>
-      <StackHeader title="Settings" subtitle="Account and appearance" />
+      <StackHeader title={t("Settings")} subtitle={t("Account and appearance")} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View>
