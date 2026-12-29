@@ -91,6 +91,37 @@ describe("BackupService authenticated ownership", () => {
     ).toBe("Keep this goal");
   });
 
+  it("rejects time entries whose goal does not match the linked task", async () => {
+    const taskGoal = await createGoal(ownerId, "IELTS");
+    const differentGoal = await createGoal(ownerId, "Personal project");
+    const task = await prisma.task.create({
+      data: {
+        userId: ownerId,
+        title: "Listening practice",
+        goalId: taskGoal.id,
+      },
+    });
+
+    await prisma.timeEntry.create({
+      data: {
+        userId: ownerId,
+        goalId: differentGoal.id,
+        taskId: task.id,
+        startAt: new Date("2027-01-02T12:00:00.000Z"),
+        endAt: new Date("2027-01-02T12:30:00.000Z"),
+        durationMinutes: 30,
+        source: TimeEntrySource.MANUAL,
+        activityDate: new Date("2027-01-02T00:00:00.000Z"),
+        note: "Invalid cross-goal link",
+      },
+    });
+
+    const backup = await service.exportBackup(ownerId);
+    await expect(service.restoreBackup(ownerId, backup)).rejects.toThrow(
+      "does not match the selected task's goal",
+    );
+  });
+
   it("rejects backup IDs owned by another user without modifying their records", async () => {
     const ownerGoal = await createGoal(ownerId, "My goal");
     const other = await createTestUser(prisma, "other@test.local");
