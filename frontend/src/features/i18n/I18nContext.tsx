@@ -606,6 +606,16 @@ const AR: Record<string, string> = {
   "Thu": "خميس",
   "Fri": "جمعة",
   "Sat": "سبت",
+  "Schedules are planned time blocks. They appear on the calendar and are never counted as actual tracked time.": "المواعيد هي فترات زمنية مخططة تظهر في التقويم ولا تُحتسب ضمن الوقت الفعلي المنجز.",
+  "e.g. Deep work: project refactor": "مثال: عمل مركّز على إعادة هيكلة المشروع",
+  "Optional details or goal for this time block": "تفاصيل أو هدف اختياري لهذه الفترة الزمنية",
+  "Local time": "التوقيت المحلي",
+  "Local time; must be after start": "التوقيت المحلي؛ يجب أن يكون بعد وقت البداية",
+  "No linked task": "لا توجد مهمة مرتبطة",
+  "Schedule updated.": "تم تحديث الموعد.",
+  "Schedule created.": "تم إنشاء الموعد.",
+  "Edit schedule block": "تعديل الموعد",
+  "Add schedule block": "إضافة موعد",
 };
  
 interface I18nContextValue {
