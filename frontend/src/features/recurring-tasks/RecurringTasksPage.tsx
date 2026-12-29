@@ -54,11 +54,12 @@ function describeRule(template: RecurringTask, t: (value: string) => string = (v
     }
     const labels = [...days]
       .sort((a, b) => a - b)
-      .map(
-        (day) =>
+      .map((day) => {
+        const short =
           WEEKDAY_OPTIONS.find((option) => option.value === day)?.short ??
-          String(day),
-      )
+          String(day);
+        return t(short);
+      })
       .join(", ");
     return labels ? `${base} ${t("on")} ${labels}` : base;
   }
@@ -139,11 +140,12 @@ function RecurringTemplateCard({
               {weekdays.length > 0
                 ? [...weekdays]
                     .sort((a, b) => a - b)
-                    .map(
-                      (day) =>
+                    .map((day) => {
+                      const label =
                         WEEKDAY_OPTIONS.find((option) => option.value === day)
-                          ?.label ?? day,
-                    )
+                          ?.label ?? String(day);
+                      return t(label);
+                    })
                     .join(", ")
                 : t("Uses the weekday of the start date")}
             </dd>
@@ -290,7 +292,7 @@ export default function RecurringTasksPage() {
           action={
             <Button onClick={openCreate}>
               <Plus size={16} />
-              Add template
+              {t("Add template")}
             </Button>
           }
         />
@@ -335,7 +337,7 @@ export default function RecurringTasksPage() {
         open={Boolean(generatingTemplate)}
         onClose={() => setGeneratingTemplate(null)}
         template={generatingTemplate}
-        describeRule={describeRule}
+        describeRule={(item) => describeRule(item, t)}
       />
 
       <OccurrencesDialog
