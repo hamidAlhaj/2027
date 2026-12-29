@@ -154,7 +154,7 @@ export default function RegisterScreen() {
             }));
           }
         }}
-        placeholder="Repeat your password"
+        placeholder={t("Repeat your password")}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="new-password"
