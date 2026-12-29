@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { useI18n } from "../i18n/I18nContext";
 import { SCHEDULE_STATUS_OPTIONS } from "../../lib/constants";
 import {
   fromDateTimeLocalValue,
@@ -71,6 +72,7 @@ function ScheduleFormDialogContent({
   const formId = useId();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const { t } = useI18n();
 
   const baseStart = defaultStart ?? new Date();
   const baseEnd = defaultEnd ?? new Date(baseStart.getTime() + 60 * 60 * 1000);
@@ -101,7 +103,7 @@ function ScheduleFormDialogContent({
       schedule ? updateSchedule(schedule.id, payload) : createSchedule(payload),
     onSuccess: async () => {
       await invalidateScheduleRelated(queryClient);
-      notify(schedule ? "Schedule updated." : "Schedule created.");
+      notify(t(schedule ? "Schedule updated." : "Schedule created."));
       onClose();
     },
     onError: (error) => setFormError(getApiErrorMessage(error)),
@@ -115,13 +117,13 @@ function ScheduleFormDialogContent({
     const trimmedTitle = title.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 200) {
-      errors.title = "Title must be 200 characters or fewer.";
+      errors.title = t("Title must be 200 characters or fewer.");
     }
 
     if (description.trim().length > 5000) {
-      errors.description = "Description must be 5000 characters or fewer.";
+      errors.description = t("Description must be 5000 characters or fewer.");
     }
 
     const startIso = fromDateTimeLocalValue(startLocal);
@@ -130,15 +132,15 @@ function ScheduleFormDialogContent({
     const endDate = endIso ? new Date(endIso) : null;
 
     if (!startLocal || !startIso || !startDate) {
-      errors.startAt = "Start date and time are required.";
+      errors.startAt = t("Start date and time are required.");
     }
 
     if (!endLocal || !endIso || !endDate) {
-      errors.endAt = "End date and time are required.";
+      errors.endAt = t("End date and time are required.");
     }
 
     if (startDate && endDate && endDate.getTime() <= startDate.getTime()) {
-      errors.endAt = "End time must be after start time.";
+      errors.endAt = t("End time must be after start time.");
     }
 
     if (Object.keys(errors).length > 0) {
@@ -163,8 +165,8 @@ function ScheduleFormDialogContent({
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}
-      title={schedule ? "Edit schedule block" : "Add schedule block"}
-      description="Schedules are planned time blocks. They appear on the calendar and are never counted as actual tracked time."
+      title={t(schedule ? "Edit schedule block" : "Add schedule block")}
+      description={t("Schedules are planned time blocks. They appear on the calendar and are never counted as actual tracked time.")}
       footer={
         <>
           <Button
@@ -172,17 +174,17 @@ function ScheduleFormDialogContent({
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} loading={mutation.isPending}>
-            {schedule ? "Save changes" : "Add schedule"}
+            {schedule ? t("Save changes") : t("Add schedule")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         <FormField
-          label="Title"
+          label={t("Title")}
           htmlFor={`${formId}-title`}
           required
           error={fieldErrors.title}
@@ -191,14 +193,14 @@ function ScheduleFormDialogContent({
             id={`${formId}-title`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Deep work: project refactor"
+            placeholder={t("e.g. Deep work: project refactor")}
             maxLength={200}
             autoFocus
           />
         </FormField>
 
         <FormField
-          label="Description"
+          label={t("Description")}
           htmlFor={`${formId}-description`}
           error={fieldErrors.description}
         >
@@ -207,17 +209,17 @@ function ScheduleFormDialogContent({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={2}
-            placeholder="Optional details or goal for this time block"
+            placeholder={t("Optional details or goal for this time block")}
           />
         </FormField>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
-            label="Start"
+            label={t("Start")}
             htmlFor={`${formId}-start`}
             required
             error={fieldErrors.startAt}
-            hint="Local time"
+            hint={t("Local time")}
           >
             <Input
               id={`${formId}-start`}
@@ -229,11 +231,11 @@ function ScheduleFormDialogContent({
           </FormField>
 
           <FormField
-            label="End"
+            label={t("End")}
             htmlFor={`${formId}-end`}
             required
             error={fieldErrors.endAt}
-            hint="Local time; must be after start"
+            hint={t("Local time; must be after start")}
           >
             <Input
               id={`${formId}-end`}
@@ -246,7 +248,7 @@ function ScheduleFormDialogContent({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Status" htmlFor={`${formId}-status`}>
+          <FormField label={t("Status")} htmlFor={`${formId}-status`}>
             <Select
               id={`${formId}-status`}
               value={status}
@@ -256,19 +258,19 @@ function ScheduleFormDialogContent({
             >
               {SCHEDULE_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </Select>
           </FormField>
 
-          <FormField label="Linked task" htmlFor={`${formId}-task`}>
+          <FormField label={t("Linked task")} htmlFor={`${formId}-task`}>
             <Select
               id={`${formId}-task`}
               value={taskId}
               onChange={(event) => setTaskId(event.target.value)}
             >
-              <option value="">No linked task</option>
+              <option value="">{t("No linked task")}</option>
               {taskOptions.map((task) => (
                 <option key={task.id} value={task.id}>
                   {task.title}
