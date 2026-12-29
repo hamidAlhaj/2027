@@ -7,10 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "../auth/AuthContext";
-import { getSettings } from "../../services/api/settings";
+import { getSettings, updateSettings } from "../../services/api/settings";
 import { queryKeys } from "../../services/api/queryKeys";
 import type { Language } from "../../types/api";
 
@@ -440,6 +440,7 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
+  const queryClient = useQueryClient();
   const [language, setLanguageState] = useState<Language>("en");
   useEffect(() => {
     const stored = window.localStorage.getItem("2027.language");
@@ -456,11 +457,28 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (settingsQuery.data?.language === "ar" || settingsQuery.data?.language === "en") {
-      setLanguageState(settingsQuery.data.language);
-      window.localStorage.setItem("2027.language", settingsQuery.data.language);
+    const savedLanguage = settingsQuery.data?.language;
+    if (savedLanguage !== "ar" && savedLanguage !== "en") return;
+
+    const pendingLanguage = window.localStorage.getItem("2027.pending-language");
+    if (pendingLanguage === "ar" || pendingLanguage === "en") {
+      window.localStorage.removeItem("2027.pending-language");
+      void updateSettings({ language: pendingLanguage })
+        .then((savedSettings) => {
+          setLanguageState(savedSettings.language);
+          window.localStorage.setItem("2027.language", savedSettings.language);
+          queryClient.setQueryData(queryKeys.settings, savedSettings);
+        })
+        .catch(() => {
+          setLanguageState(savedLanguage);
+          window.localStorage.setItem("2027.language", savedLanguage);
+        });
+      return;
     }
-  }, [settingsQuery.data?.language, user?.id]);
+
+    setLanguageState(savedLanguage);
+    window.localStorage.setItem("2027.language", savedLanguage);
+  }, [settingsQuery.data?.language, user?.id, queryClient]);
 
   useEffect(() => {
     const direction = language === "ar" ? "rtl" : "ltr";
@@ -476,7 +494,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLanguage = useCallback((value: Language) => {
     setLanguageState(value);
     window.localStorage.setItem("2027.language", value);
-  }, []);
+    if (status !== "authenticated") {
+      window.localStorage.setItem("2027.pending-language", value);
+    }
+  }, [status]);
 
   const value = useMemo(
     () => ({ language, isRTL: language === "ar", t, setLanguage }),
