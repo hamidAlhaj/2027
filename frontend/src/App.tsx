@@ -12,6 +12,7 @@ import { AuthLoadingScreen } from "./components/layout/AuthLoadingScreen";
 import { ThemeSync } from "./components/layout/ThemeSync";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { AuthProvider } from "./features/auth/AuthProvider";
+import { I18nProvider } from "./features/i18n/I18nContext";
 import { useAuth } from "./features/auth/AuthContext";
 import LoginPage from "./features/auth/LoginPage";
 import RegisterPage from "./features/auth/RegisterPage";
@@ -93,6 +94,7 @@ export default function App() {
   return (
     <ToastProvider>
       <AuthProvider>
+        <I18nProvider>
         <Routes>
           <Route path="/" element={<HomeRoute />} />
           <Route
@@ -125,6 +127,7 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </I18nProvider>
       </AuthProvider>
     </ToastProvider>
   );
