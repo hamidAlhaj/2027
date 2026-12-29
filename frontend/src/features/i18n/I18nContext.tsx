@@ -482,6 +482,10 @@ const AR: Record<string, string> = {
   "Already have an account?": "هل لديك حساب بالفعل؟",
   "Android": "أندرويد",
   "iPhone & iPad": "آيفون وآيباد",
+  "Download Android APK": "تنزيل ملف Android APK",
+  "Install the 2027 Planner directly on your Android device.": "ثبّت مخطط 2027 مباشرة على جهاز Android.",
+  "View on the App Store": "عرض في App Store",
+  "Download 2027 Planner for iPhone and iPad.": "نزّل مخطط 2027 لأجهزة iPhone وiPad.",
 };
  
 interface I18nContextValue {
