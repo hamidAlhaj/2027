@@ -579,6 +579,12 @@ export class TimeEntriesService {
       },
     );
 
+    if (manualMode && !goalId) {
+      throw new BadRequestException(
+        "A goal is required for manually recorded time",
+      );
+    }
+
     if (endAt === null && existing.endAt !== null) {
       const activeEntry = await this.prisma.timeEntry.findFirst({
         where: {
