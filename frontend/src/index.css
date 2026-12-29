@@ -332,3 +332,44 @@
 .fc .fc-daygrid-more-link {
   color: var(--brand);
 }
+
+
+/* Bidirectional layout support for Arabic and English. */
+html[dir="rtl"] body {
+  direction: rtl;
+  text-align: right;
+}
+
+html[dir="ltr"] body {
+  direction: ltr;
+  text-align: left;
+}
+
+html[dir="rtl"] .md\\:pl-64 {
+  padding-left: 0;
+  padding-right: 16rem;
+}
+
+html[dir="rtl"] aside.fixed.inset-y-0.left-0 {
+  left: auto;
+  right: 0;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+
+html[dir="rtl"] .fixed.inset-0 > .flex.h-full.w-72 {
+  margin-left: auto;
+  margin-right: 0;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+
+html[dir="rtl"] input,
+html[dir="rtl"] textarea,
+html[dir="rtl"] select {
+  text-align: right;
+}
+
+html[dir="rtl"] .fc {
+  direction: rtl;
+}
