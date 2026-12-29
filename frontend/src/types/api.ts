@@ -12,6 +12,8 @@ export type ThemePreference = "light" | "dark";
 
 export type Language = "en" | "ar";
 
+export type TimeEntrySource = "MANUAL" | "TIMER" | "POMODORO";
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -59,6 +61,7 @@ export interface DashboardTimeTracking {
   loggedMinutes: number;
   activeMinutes: number;
   totalMinutes: number;
+  todayMinutes?: number;
   activeEntry: ActiveTimeEntry | null;
 }
 
@@ -175,17 +178,23 @@ export interface Task {
 
 export interface TimeEntry {
   id: string;
+  goalId: string | null;
   taskId: string | null;
   startAt: string;
   endAt: string | null;
   durationMinutes: number | null;
+  source: TimeEntrySource;
+  activityDate: string | null;
+  clientSessionId: string | null;
   note: string | null;
   createdAt: string;
   updatedAt: string;
+  goal?: GoalSummary | null;
   task?: {
     id: string;
     title: string;
     status?: TaskStatus;
+    goalId?: string | null;
   } | null;
 }
 
@@ -276,17 +285,44 @@ export interface TaskPayload {
 }
 
 export interface CreateTimeEntryPayload {
-  startAt: string;
+  startAt?: string;
   endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
   taskId?: string | null;
+  source?: TimeEntrySource;
+  clientSessionId?: string | null;
   note?: string | null;
 }
 
 export interface UpdateTimeEntryPayload {
   startAt?: string;
   endAt?: string | null;
+  durationMinutes?: number;
+  activityDate?: string;
+  goalId?: string | null;
   taskId?: string | null;
+  source?: TimeEntrySource;
   note?: string | null;
+}
+
+export interface DailyActivity {
+  date: string;
+  totalMinutes: number;
+  completedMinutes: number;
+  activeMinutes: number;
+  entries: Array<TimeEntry & {
+    isRunning: boolean;
+    elapsedMinutes: number | null;
+    minutes: number;
+  }>;
+  byGoal: Array<{
+    goalId: string | null;
+    goalTitle: string | null;
+    totalMinutes: number;
+    entryCount: number;
+  }>;
 }
 
 export interface SchedulePayload {
