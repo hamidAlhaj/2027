@@ -6,10 +6,7 @@ import { FormField, Input, Select, Textarea } from "../../components/ui/Form";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
-import {
-  TASK_PRIORITY_OPTIONS,
-  TASK_STATUS_OPTIONS,
-} from "../../lib/constants";
+import { TASK_PRIORITY_OPTIONS } from "../../lib/constants";
 import { fromDateInputValue, toDateInputValue } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
 import { getGoal } from "../../services/api/goals";
@@ -21,7 +18,6 @@ import type {
   Task,
   TaskPayload,
   TaskPriority,
-  TaskStatus,
 } from "../../types/api";
 
 export function TaskFormDialog({
@@ -32,6 +28,7 @@ export function TaskFormDialog({
   goals,
   allTasks,
   defaultGoalId,
+  defaultDueDate,
 }: {
   open: boolean;
   onClose: () => void;
@@ -40,6 +37,7 @@ export function TaskFormDialog({
   goals: Goal[];
   allTasks: Task[];
   defaultGoalId?: string | null;
+  defaultDueDate?: string | null;
 }) {
   if (!open) return null;
 
@@ -52,6 +50,7 @@ export function TaskFormDialog({
       goals={goals}
       allTasks={allTasks}
       defaultGoalId={defaultGoalId}
+      defaultDueDate={defaultDueDate}
     />
   );
 }
@@ -64,6 +63,7 @@ function TaskFormDialogContent({
   goals,
   allTasks,
   defaultGoalId,
+  defaultDueDate,
 }: {
   open: boolean;
   onClose: () => void;
@@ -72,6 +72,7 @@ function TaskFormDialogContent({
   goals: Goal[];
   allTasks: Task[];
   defaultGoalId?: string | null;
+  defaultDueDate?: string | null;
 }) {
   const formId = useId();
   const queryClient = useQueryClient();
@@ -82,11 +83,17 @@ function TaskFormDialogContent({
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
-  const [status, setStatus] = useState<TaskStatus>(task?.status ?? "TODO");
+  const [completed, setCompleted] = useState(task?.status === "DONE");
   const [priority, setPriority] = useState<TaskPriority>(
     task?.priority ?? "MEDIUM",
   );
-  const [dueDate, setDueDate] = useState(toDateInputValue(task?.dueDate));
+  const [dueDate, setDueDate] = useState(
+    task
+      ? toDateInputValue(task.dueDate)
+      : defaultDueDate
+        ? toDateInputValue(defaultDueDate)
+        : "",
+  );
   const [estimatedMinutes, setEstimatedMinutes] = useState(
     task?.estimatedMinutes !== null && task?.estimatedMinutes !== undefined
       ? String(task.estimatedMinutes)
@@ -213,11 +220,12 @@ function TaskFormDialogContent({
       ? parentTask!.id
       : parentId || null;
 
+    const nextStatus = completed ? "DONE" : "TODO";
     if (task) {
       mutation.mutate({
         title: trimmedTitle,
         description: description.trim() ? description.trim() : null,
-        status,
+        status: nextStatus,
         priority,
         dueDate: dueDateValue,
         estimatedMinutes: parsedEstimate,
@@ -229,7 +237,7 @@ function TaskFormDialogContent({
       mutation.mutate({
         title: trimmedTitle,
         description: description.trim() ? description.trim() : undefined,
-        status,
+        status: nextStatus,
         priority,
         dueDate: dueDateValue ?? undefined,
         estimatedMinutes: parsedEstimate ?? undefined,
@@ -315,14 +323,11 @@ function TaskFormDialogContent({
           <FormField label={t("Status")} htmlFor={`${formId}-status`}>
             <Select
               id={`${formId}-status`}
-              value={status}
-              onChange={(event) => setStatus(event.target.value as TaskStatus)}
+              value={completed ? "DONE" : "TODO"}
+              onChange={(event) => setCompleted(event.target.value === "DONE")}
             >
-              {TASK_STATUS_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.label)}
-                </option>
-              ))}
+              <option value="TODO">{t("Not completed")}</option>
+              <option value="DONE">{t("Completed")}</option>
             </Select>
           </FormField>
 
