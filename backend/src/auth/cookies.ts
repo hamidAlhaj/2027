@@ -8,7 +8,9 @@ export const REFRESH_COOKIE_PATH = "/api/auth";
 interface RequestLike {
   headers: {
     cookie?: string;
+    "x-forwarded-proto"?: string | string[];
   };
+  secure?: boolean;
 }
 
 interface ResponseLike {
@@ -17,6 +19,14 @@ interface ResponseLike {
 }
 
 type SameSite = "lax" | "strict" | "none";
+
+function isHttpsRequest(request?: RequestLike): boolean {
+  if (!request) return false;
+  if (request.secure) return true;
+  const proto = request.headers["x-forwarded-proto"];
+  const value = Array.isArray(proto) ? proto[0] : proto;
+  return value?.split(",")[0]?.trim().toLowerCase() === "https";
+}
 
 export function readRefreshCookie(request: RequestLike): string | null {
   const header = request.headers.cookie;
@@ -43,7 +53,7 @@ export function readRefreshCookie(request: RequestLike): string | null {
   return null;
 }
 
-function resolveSameSite(config: ConfigService): SameSite {
+function resolveSameSite(config: ConfigService, request?: RequestLike): SameSite {
   const configured = config
     .get<string>("REFRESH_COOKIE_SAME_SITE")
     ?.trim()
@@ -57,17 +67,20 @@ function resolveSameSite(config: ConfigService): SameSite {
     return configured;
   }
 
-  // A production web app and API are commonly hosted on different sites, so
-  // cross-site credentialed requests need SameSite=None (with Secure).
-  return isProduction(config) ? "none" : "lax";
+  // Use SameSite=None over HTTPS so cookies work inside cross-site iframes
+  // and cross-origin deployments; keep Lax on local plain HTTP.
+  return isProduction(config) || isHttpsRequest(request) ? "none" : "lax";
 }
 
-function baseCookieOptions(config: ConfigService): Record<string, unknown> {
-  const sameSite = resolveSameSite(config);
+function baseCookieOptions(
+  config: ConfigService,
+  request?: RequestLike,
+): Record<string, unknown> {
+  const sameSite = resolveSameSite(config, request);
 
   return {
     httpOnly: true,
-    secure: isProduction(config) || sameSite === "none",
+    secure: isProduction(config) || sameSite === "none" || isHttpsRequest(request),
     sameSite,
     path: REFRESH_COOKIE_PATH,
   };
@@ -77,11 +90,12 @@ export function setRefreshCookie(
   response: ResponseLike,
   token: string,
   config: ConfigService,
+  request?: RequestLike,
 ): void {
   const maxAge = getRefreshTokenTtlDays(config) * 24 * 60 * 60 * 1000;
 
   response.cookie(REFRESH_COOKIE_NAME, encodeURIComponent(token), {
-    ...baseCookieOptions(config),
+    ...baseCookieOptions(config, request),
     maxAge,
   });
 }
@@ -89,6 +103,7 @@ export function setRefreshCookie(
 export function clearRefreshCookie(
   response: ResponseLike,
   config: ConfigService,
+  request?: RequestLike,
 ): void {
-  response.clearCookie(REFRESH_COOKIE_NAME, baseCookieOptions(config));
+  response.clearCookie(REFRESH_COOKIE_NAME, baseCookieOptions(config, request));
 }

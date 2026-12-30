@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -9,6 +11,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
   });
+
+  app.set("trust proxy", 1);
 
   app.useBodyParser("json", { limit: "5mb" });
   app.useBodyParser("urlencoded", { extended: true, limit: "5mb" });
@@ -26,16 +30,12 @@ async function bootstrap() {
   const isProduction = process.env.NODE_ENV === "production";
   const configuredOrigins = process.env.CORS_ORIGINS;
 
-  if (isProduction && !configuredOrigins) {
-    throw new Error("CORS_ORIGINS must be configured in production.");
-  }
-
   const allowedOrigins = configuredOrigins
     ? configuredOrigins
         .split(",")
         .map((origin) => origin.trim())
         .filter(Boolean)
-    : ["http://localhost:5173"];
+    : true;
 
   app.enableCors({
     origin: allowedOrigins,
@@ -61,11 +61,38 @@ async function bootstrap() {
     SwaggerModule.setup("docs", app, document);
   }
 
+  // Serve the built React SPA from the same server/port (3000) in AI Studio.
+  const frontendDist = resolve(__dirname, "../../frontend/dist");
+  const indexHtml = join(frontendDist, "index.html");
+
+  if (existsSync(indexHtml)) {
+    app.useStaticAssets(frontendDist, { index: false });
+
+    const expressApp = app.getHttpAdapter().getInstance();
+    expressApp.use((req: any, res: any, next: any) => {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        return next();
+      }
+
+      const reqPath: string = req.path || "";
+      if (
+        reqPath === "/api" ||
+        reqPath.startsWith("/api/") ||
+        reqPath === "/docs" ||
+        reqPath.startsWith("/docs/")
+      ) {
+        return next();
+      }
+
+      return res.sendFile(indexHtml);
+    });
+  }
+
   const port = Number(process.env.PORT) || 3000;
 
-  await app.listen(port);
+  await app.listen(port, "0.0.0.0");
 
-  console.log(`API running on http://localhost:${port}/api`);
+  console.log(`2027 Map running on http://0.0.0.0:${port}`);
 }
 
 bootstrap();

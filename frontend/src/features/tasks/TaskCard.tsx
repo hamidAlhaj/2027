@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
   Clock3,
@@ -9,89 +10,102 @@ import {
   Pencil,
   Plus,
   Repeat2,
-  RotateCcw,
-  Timer,
   Trash2,
 } from "lucide-react";
 
-import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { useI18n } from "../i18n/I18nContext";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { TaskPriorityBadge } from "../../components/ui/EntityBadges";
+import { TASK_STATUS_OPTIONS } from "../../lib/constants";
 import {
   formatDateOnly,
   formatMinutes,
   isPastDateOnly,
   isTodayDateOnly,
 } from "../../lib/dates";
-import type { Task } from "../../types/api";
+import type { Task, TaskStatus } from "../../types/api";
 
 export interface TaskCardProps {
   task: Task;
+  variant?: "kanban" | "list";
+  dragHandle?: ReactNode;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   onAddSubtask: (task: Task) => void;
   onToggleSubtask: (subtask: Task) => void;
   subtaskPendingId?: string | null;
-  onToggleComplete: (task: Task) => void;
+  onStatusChange: (task: Task, status: TaskStatus) => void;
   statusPending?: boolean;
-  onLogTime?: (task: Task) => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
 
 export function TaskCard({
   task,
+  variant = "kanban",
+  dragHandle,
   onEdit,
   onDelete,
   onAddSubtask,
   onToggleSubtask,
   subtaskPendingId,
-  onToggleComplete,
+  onStatusChange,
   statusPending = false,
-  onLogTime,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp = false,
+  canMoveDown = false,
 }: TaskCardProps) {
   const [subtasksOpen, setSubtasksOpen] = useState(false);
   const { t } = useI18n();
 
-  const isDone = task.status === "DONE";
   const subtasks = task.subtasks ?? [];
   const completedSubtasks = subtasks.filter(
     (subtask) => subtask.status === "DONE",
   ).length;
   const hasSubtasks = subtasks.length > 0;
-  const overdue = !isDone && isPastDateOnly(task.dueDate);
-  const dueToday = !isDone && isTodayDateOnly(task.dueDate);
-  const loggedEntries = task._count?.timeEntries ?? task.timeEntries?.length ?? 0;
+  const overdue =
+    task.status !== "DONE" &&
+    task.status !== "CANCELLED" &&
+    isPastDateOnly(task.dueDate);
+  const dueToday =
+    task.status !== "DONE" &&
+    task.status !== "CANCELLED" &&
+    isTodayDateOnly(task.dueDate);
 
   return (
     <article
       className={`rounded-xl border bg-surface p-4 shadow-sm ${
-        overdue ? "border-crimson/40" : isDone ? "border-border/80" : "border-border"
+        overdue ? "border-crimson/40" : "border-border"
       }`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <TaskPriorityBadge priority={task.priority} />
-        <Badge tone={isDone ? "success" : "neutral"}>
-          {isDone ? t("Completed") : t("Not completed")}
-        </Badge>
-        {task.recurringTaskId ? (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted">
-            <Repeat2 size={12} />
-            {t("Recurring")}
-          </span>
-        ) : null}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <TaskPriorityBadge priority={task.priority} />
+          {task.recurringTaskId ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted">
+              <Repeat2 size={12} />
+              {t("Recurring")}
+            </span>
+          ) : null}
+        </div>
+        {dragHandle ? <div className="shrink-0">{dragHandle}</div> : null}
       </div>
 
       <h4
         className={`mt-2 break-words text-sm font-semibold leading-snug ${
-          isDone ? "text-text-muted line-through" : "text-text-primary"
+          task.status === "DONE" || task.status === "CANCELLED"
+            ? "text-text-muted line-through"
+            : "text-text-primary"
         }`}
       >
         {task.title}
       </h4>
 
-      {task.description ? (
+      {variant === "list" && task.description ? (
         <p className="mt-1 line-clamp-2 whitespace-pre-line text-sm text-text-secondary">
           {task.description}
         </p>
@@ -120,14 +134,6 @@ export function TaskCard({
             <Clock3 size={13} className="shrink-0" />
             <dt className="sr-only">{t("Estimate")}</dt>
             <dd>{formatMinutes(task.estimatedMinutes)} {t("estimate")}</dd>
-          </div>
-        ) : null}
-
-        {loggedEntries > 0 ? (
-          <div className="flex items-center gap-1.5">
-            <Timer size={13} className="shrink-0" />
-            <dt className="sr-only">{t("Time logged")}</dt>
-            <dd>{loggedEntries} {t("time entries")}</dd>
           </div>
         ) : null}
 
@@ -221,28 +227,49 @@ export function TaskCard({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <Button
-          size="sm"
-          variant={isDone ? "secondary" : "primary"}
-          loading={statusPending}
-          onClick={() => onToggleComplete(task)}
-        >
-          {!statusPending ? (
-            isDone ? <RotateCcw size={14} /> : <Check size={14} />
-          ) : null}
-          {isDone ? t("Reopen") : t("Mark complete")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label className="sr-only" htmlFor={`status-${task.id}`}>
+            {t("Change status for")} {task.title}
+          </label>
+          <select
+            id={`status-${task.id}`}
+            value={task.status}
+            disabled={statusPending}
+            onChange={(event) =>
+              onStatusChange(task, event.target.value as TaskStatus)
+            }
+            className="rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-medium text-text-primary shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-60"
+          >
+            {TASK_STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-1">
-          {onLogTime ? (
-            <Button
+        <div className="flex flex-wrap items-center gap-0.5">
+          {onMoveUp ? (
+            <IconButton
+              label={`${t("Move")} ${task.title} ${t("up")}`}
               size="sm"
-              variant="secondary"
-              onClick={() => onLogTime(task)}
+              disabled={!canMoveUp}
+              onClick={onMoveUp}
+              className="h-8 w-8"
             >
-              <Timer size={14} />
-              {t("Log time")}
-            </Button>
+              <ArrowUp size={14} />
+            </IconButton>
+          ) : null}
+          {onMoveDown ? (
+            <IconButton
+              label={`${t("Move")} ${task.title} ${t("down")}`}
+              size="sm"
+              disabled={!canMoveDown}
+              onClick={onMoveDown}
+              className="h-8 w-8"
+            >
+              <ArrowDown size={14} />
+            </IconButton>
           ) : null}
           <IconButton
             label={`${t("Add subtask to")} ${task.title}`}

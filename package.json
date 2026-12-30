@@ -1,0 +1,21 @@
+{
+  "name": "planner-2027",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "prisma:generate": "npm run prisma:generate --workspace=backend",
+    "build:frontend": "npm run build --workspace=frontend",
+    "build:backend": "npm run build --workspace=backend",
+    "build": "npm run build:frontend && npm run build:backend",
+    "dev": "npm run build && node backend/dist/main.js",
+    "start": "node backend/dist/main.js",
+    "lint": "npm run lint --workspace=frontend"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

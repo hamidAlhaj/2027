@@ -28,7 +28,9 @@ interface AuthRequestLike {
     authorization?: string;
     cookie?: string;
     "x-client-platform"?: string | string[];
+    "x-forwarded-proto"?: string | string[];
   };
+  secure?: boolean;
   body?: unknown;
 }
 
@@ -65,7 +67,7 @@ export class AuthController {
       return session;
     }
 
-    setRefreshCookie(response, session.refreshToken, this.config);
+    setRefreshCookie(response, session.refreshToken, this.config, request);
 
     return {
       user: session.user,
@@ -123,7 +125,7 @@ export class AuthController {
       return session;
     }
 
-    setRefreshCookie(response, session.refreshToken, this.config);
+    setRefreshCookie(response, session.refreshToken, this.config, request);
 
     return {
       user: session.user,
@@ -143,7 +145,7 @@ export class AuthController {
     const rawToken =
       dto.refreshToken?.trim() || readRefreshCookie(request) || null;
     const result = await this.authService.logout(rawToken);
-    clearRefreshCookie(response, this.config);
+    clearRefreshCookie(response, this.config, request);
     return result;
   }
 

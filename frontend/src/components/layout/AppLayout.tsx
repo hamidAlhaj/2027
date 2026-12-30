@@ -2,11 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   CalendarDays,
-  CalendarRange,
   CheckSquare,
   Clock3,
+  LayoutDashboard,
   Map,
   Menu,
+  Repeat2,
   Settings,
   Target,
   X,
@@ -16,11 +17,12 @@ import { AccountMenu } from "./AccountMenu";
 import { useI18n } from "../../features/i18n/I18nContext";
 
 const navigation = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/goals", label: "Goals", icon: Target },
-  { to: "/daily-tasks", label: "Daily Tasks", icon: CheckSquare },
-  { to: "/weekly-tasks", label: "Weekly Tasks", icon: CalendarDays },
-  { to: "/monthly-tasks", label: "Monthly Tasks", icon: CalendarRange },
+  { to: "/tasks", label: "Tasks", icon: CheckSquare },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/time-tracking", label: "Time Tracking", icon: Clock3 },
+  { to: "/recurring-tasks", label: "Recurring Tasks", icon: Repeat2 },
   { to: "/roadmap", label: "Roadmap", icon: Map },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
@@ -53,6 +55,7 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink
           key={to}
           to={to}
+          end={to === "/"}
           onClick={onNavigate}
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${

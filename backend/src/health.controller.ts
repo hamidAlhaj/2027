@@ -13,7 +13,7 @@ export class HealthController {
 
     return {
       status: "ok",
-      database: "connected",
+      database: this.prisma.isUsingInMemory() ? "in-memory" : "connected",
       project: "2027 Map",
     };
   }
