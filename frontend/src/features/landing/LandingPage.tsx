@@ -403,6 +403,15 @@ export default function LandingPage() {
               <a href="https://www.linkedin.com/in/hamid-al-haj-63437b410/" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">LinkedIn</a>
               <a href="https://x.com/HamidAlhaj_JS" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">X</a>
               <a href="https://hamid-portfolio-11.onrender.com" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">{t("Portfolio")}</a>
+              {downloads.android ? (
+                <a
+                  href={downloads.android.url}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 font-semibold text-on-brand transition hover:bg-brand-hover"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  {t("Download Android APK")}
+                </a>
+              ) : null}
             </div>
           </div>
         </div>
