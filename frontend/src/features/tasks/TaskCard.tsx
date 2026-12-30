@@ -17,7 +17,6 @@ import { IconButton } from "../../components/ui/IconButton";
 import { useI18n } from "../i18n/I18nContext";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { TaskPriorityBadge } from "../../components/ui/EntityBadges";
-import { TASK_STATUS_OPTIONS } from "../../lib/constants";
 import {
   formatDateOnly,
   formatMinutes,
@@ -67,14 +66,9 @@ export function TaskCard({
     (subtask) => subtask.status === "DONE",
   ).length;
   const hasSubtasks = subtasks.length > 0;
-  const overdue =
-    task.status !== "DONE" &&
-    task.status !== "CANCELLED" &&
-    isPastDateOnly(task.dueDate);
-  const dueToday =
-    task.status !== "DONE" &&
-    task.status !== "CANCELLED" &&
-    isTodayDateOnly(task.dueDate);
+  const isCompleted = task.status === "DONE";
+  const overdue = !isCompleted && isPastDateOnly(task.dueDate);
+  const dueToday = !isCompleted && isTodayDateOnly(task.dueDate);
 
   return (
     <article
@@ -97,9 +91,7 @@ export function TaskCard({
 
       <h4
         className={`mt-2 break-words text-sm font-semibold leading-snug ${
-          task.status === "DONE" || task.status === "CANCELLED"
-            ? "text-text-muted line-through"
-            : "text-text-primary"
+          isCompleted ? "text-text-muted line-through" : "text-text-primary"
         }`}
       >
         {task.title}
@@ -227,26 +219,19 @@ export function TaskCard({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label className="sr-only" htmlFor={`status-${task.id}`}>
-            {t("Change status for")} {task.title}
-          </label>
-          <select
-            id={`status-${task.id}`}
-            value={task.status}
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-text-primary shadow-sm transition hover:bg-surface-hover">
+          <input
+            type="checkbox"
+            checked={isCompleted}
             disabled={statusPending}
-            onChange={(event) =>
-              onStatusChange(task, event.target.value as TaskStatus)
+            onChange={() =>
+              onStatusChange(task, isCompleted ? "TODO" : "DONE")
             }
-            className="rounded-lg border border-border-strong bg-surface px-2 py-1 text-xs font-medium text-text-primary shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-focus-ring disabled:opacity-60"
-          >
-            {TASK_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+            aria-label={`${t("Mark")} ${task.title} ${t(isCompleted ? "not completed" : "completed")}`}
+            className="h-3.5 w-3.5 shrink-0 rounded border-border-strong accent-[var(--brand)]"
+          />
+          <span>{t(isCompleted ? "Completed" : "Not completed")}</span>
+        </label>
 
         <div className="flex flex-wrap items-center gap-0.5">
           {onMoveUp ? (

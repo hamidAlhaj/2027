@@ -30,12 +30,26 @@ async function bootstrap() {
   const isProduction = process.env.NODE_ENV === "production";
   const configuredOrigins = process.env.CORS_ORIGINS;
 
-  const allowedOrigins = configuredOrigins
+  const parsedOrigins = configuredOrigins
     ? configuredOrigins
         .split(",")
         .map((origin) => origin.trim())
         .filter(Boolean)
-    : true;
+    : [];
+
+  if (isProduction && parsedOrigins.length === 0) {
+    throw new Error("CORS_ORIGINS must be explicitly configured in production.");
+  }
+
+  const allowedOrigins =
+    parsedOrigins.length > 0
+      ? parsedOrigins
+      : [
+          "http://localhost:5173",
+          "http://127.0.0.1:5173",
+          "http://localhost:3000",
+          "http://127.0.0.1:3000",
+        ];
 
   app.enableCors({
     origin: allowedOrigins,

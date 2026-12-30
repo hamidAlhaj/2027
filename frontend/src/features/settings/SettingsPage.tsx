@@ -1,6 +1,17 @@
 import { useRef, useState, type ChangeEvent } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Globe, LoaderCircle, Moon, Sun, Upload } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Download,
+  Globe,
+  LayoutDashboard,
+  LoaderCircle,
+  Moon,
+  Sun,
+  Upload,
+} from "lucide-react";
 
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
@@ -240,6 +251,31 @@ export default function SettingsPage() {
       {header}
 
       <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+              <LayoutDashboard size={19} />
+            </span>
+            <div>
+              <h3 className="text-base font-semibold text-text-primary">
+                {t("Dashboard")}
+              </h3>
+              <p className="mt-1 text-sm text-text-secondary">
+                {t("View your overview summary of goals, tasks, tracked time and upcoming milestones.")}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/settings/dashboard"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover"
+          >
+            {t("Open Dashboard")}
+            <ArrowRight size={15} className="rtl:rotate-180" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-text-primary">
@@ -455,7 +491,7 @@ export default function SettingsPage() {
         isPending={restoreMutation.isPending}
         error={restoreError}
       >
-        <ul className="list-disc space-y-1 pl-5 text-xs">
+        <ul className="list-disc space-y-1 ps-5 text-xs">
           <li>{t("Records with matching IDs are updated and missing records are added.")}</li>
           <li>{t("Existing records not included in the backup are kept.")}</li>
           <li>{t("Your theme and language preferences are restored.")}</li>

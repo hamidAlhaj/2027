@@ -57,7 +57,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-left shadow-sm transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-start shadow-sm transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand">
           {initial}
@@ -80,7 +80,7 @@ export function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
         <div
           role="menu"
           aria-label={t("Account menu")}
-          className="absolute bottom-full left-0 z-50 mb-2 w-full min-w-56 overflow-hidden rounded-lg border border-border bg-surface p-1.5 shadow-xl"
+          className="absolute bottom-full start-0 z-50 mb-2 w-full min-w-56 overflow-hidden rounded-lg border border-border bg-surface p-1.5 shadow-xl"
         >
           <div className="border-b border-border px-2.5 pb-2 pt-1">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">

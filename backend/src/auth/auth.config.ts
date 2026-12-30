@@ -1,8 +1,6 @@
-import { randomBytes } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 
 const DEV_ACCESS_SECRET = "dev-only-2027-access-secret-change-in-production";
-let ephemeralProdSecret: string | null = null;
 
 export function getAccessTokenSecret(config: ConfigService): string {
   const secret = config.get<string>("JWT_ACCESS_SECRET")?.trim();
@@ -12,13 +10,9 @@ export function getAccessTokenSecret(config: ConfigService): string {
   }
 
   if (config.get<string>("NODE_ENV") === "production") {
-    if (!ephemeralProdSecret) {
-      ephemeralProdSecret = randomBytes(32).toString("hex");
-      console.warn(
-        "[AI Studio] JWT_ACCESS_SECRET not set — using an ephemeral secret for this process.",
-      );
-    }
-    return ephemeralProdSecret;
+    throw new Error(
+      "JWT_ACCESS_SECRET must be configured in production.",
+    );
   }
 
   return DEV_ACCESS_SECRET;

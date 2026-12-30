@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { Public } from "./auth/auth.types";
 import { PrismaService } from "./prisma/prisma.service";
 
@@ -9,11 +9,28 @@ export class HealthController {
   @Public()
   @Get()
   async check() {
-    await this.prisma.$queryRaw`SELECT 1`;
+    if (!process.env.DATABASE_URL?.trim()) {
+      throw new ServiceUnavailableException({
+        status: "error",
+        database: "disconnected",
+        reason: "DATABASE_URL is not configured",
+        project: "2027 Map",
+      });
+    }
+
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      throw new ServiceUnavailableException({
+        status: "error",
+        database: "disconnected",
+        project: "2027 Map",
+      });
+    }
 
     return {
       status: "ok",
-      database: this.prisma.isUsingInMemory() ? "in-memory" : "connected",
+      database: "connected",
       project: "2027 Map",
     };
   }

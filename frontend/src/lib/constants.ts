@@ -1,9 +1,11 @@
 import type {
+  GoalPeriod,
   GoalStatus,
   RecurrenceFrequency,
   ScheduleStatus,
   TaskPriority,
   TaskStatus,
+  TimeEntrySource,
 } from "../types/api";
 
 export type BadgeTone =
@@ -30,6 +32,43 @@ export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = {
   IN_PROGRESS: "In progress",
   COMPLETED: "Completed",
   ON_HOLD: "On hold",
+};
+
+export const GOAL_PERIOD_OPTIONS: Array<{
+  value: GoalPeriod;
+  label: string;
+}> = [
+  { value: "DAILY", label: "Daily" },
+  { value: "WEEKLY", label: "Weekly" },
+  { value: "MONTHLY", label: "Monthly" },
+  { value: "SIX_MONTH", label: "Six-month" },
+  { value: "YEARLY", label: "Yearly" },
+  { value: "CUSTOM", label: "Custom" },
+];
+
+export const GOAL_PERIOD_LABELS: Record<GoalPeriod, string> = {
+  DAILY: "Daily",
+  WEEKLY: "Weekly",
+  MONTHLY: "Monthly",
+  SIX_MONTH: "Six-month",
+  YEARLY: "Yearly",
+  CUSTOM: "Custom",
+};
+
+export const TIME_ENTRY_SOURCE_OPTIONS: Array<{
+  value: TimeEntrySource;
+  label: string;
+  tone: BadgeTone;
+}> = [
+  { value: "MANUAL", label: "Manual adjustment", tone: "warning" },
+  { value: "TIMER", label: "Timer", tone: "brand" },
+  { value: "POMODORO", label: "Pomodoro", tone: "info" },
+];
+
+export const TIME_ENTRY_SOURCE_LABELS: Record<TimeEntrySource, string> = {
+  MANUAL: "Manual adjustment",
+  TIMER: "Timer",
+  POMODORO: "Pomodoro",
 };
 
 export const TASK_STATUS_OPTIONS: Array<{

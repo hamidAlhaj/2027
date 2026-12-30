@@ -19,6 +19,7 @@ import { Button } from "../../components/ui/Button";
 import { Card, CardHeader } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import {
+  GoalPeriodBadge,
   GoalStatusBadge,
   TaskPriorityBadge,
   TaskStatusBadge,
@@ -30,7 +31,7 @@ import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
-  formatMinutes,
+  formatHours,
   isPastDateOnly,
 } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
@@ -147,7 +148,7 @@ export default function GoalDetailPage() {
           to="/goals"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} className="rtl:rotate-180" />
           {t("Back to goals")}
         </Link>
         <ErrorState
@@ -190,8 +191,8 @@ export default function GoalDetailPage() {
           to="/goals"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
         >
-          <ArrowLeft size={16} />
-          Back to goals
+          <ArrowLeft size={16} className="rtl:rotate-180" />
+          {t("Back to goals")}
         </Link>
       </div>
 
@@ -200,6 +201,7 @@ export default function GoalDetailPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <GoalStatusBadge status={goal.status} />
+              <GoalPeriodBadge period={goal.period} />
               {overdue ? (
                 <span className="text-xs font-semibold text-crimson">
                   {t("Target date passed")}
@@ -285,13 +287,13 @@ export default function GoalDetailPage() {
               <div>
                 <p className="text-xs text-text-muted">{t("Target")}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums text-text-primary">
-                  {formatMinutes(target)}
+                  {formatHours(target)}
                 </p>
               </div>
               <div>
                 <p className="text-xs text-text-muted">{t("Logged")}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums text-brand">
-                  {formatMinutes(goal.loggedMinutes)}
+                  {formatHours(goal.loggedMinutes)}
                 </p>
               </div>
               <div>
@@ -303,7 +305,7 @@ export default function GoalDetailPage() {
                     exceeded ? "text-crimson" : "text-text-primary"
                   }`}
                 >
-                  {formatMinutes(
+                  {formatHours(
                     exceeded ? goal.loggedMinutes - target : goal.remainingMinutes,
                   )}
                 </p>
@@ -313,7 +315,7 @@ export default function GoalDetailPage() {
               className="mt-4"
               value={goal.loggedMinutes}
               max={target}
-              label={`${goal.title} time progress`}
+              label={`${goal.title} ${t("time progress")}`}
               tone={exceeded ? "crimson" : "brand"}
             />
             <p className="mt-2 text-xs text-text-secondary tabular-nums">
@@ -328,10 +330,31 @@ export default function GoalDetailPage() {
               {t("No time target set")}
             </p>
             <p className="mt-1 text-sm text-text-secondary">
-              {formatMinutes(goal.loggedMinutes)} {t("tracked so far. Edit this goal to add an optional target in hours.")}
+              {formatHours(goal.loggedMinutes)} {t("tracked so far. Edit this goal to add an optional target in hours.")}
             </p>
           </div>
         )}
+
+        <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+          <div className="rounded-lg bg-surface-muted px-3 py-2.5">
+            <p className="text-xs text-text-muted">{t("Timer")}</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
+              {formatHours(goal.timerMinutes ?? 0)}
+            </p>
+          </div>
+          <div className="rounded-lg bg-surface-muted px-3 py-2.5">
+            <p className="text-xs text-text-muted">{t("Pomodoro")}</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
+              {formatHours(goal.pomodoroMinutes ?? 0)}
+            </p>
+          </div>
+          <div className="rounded-lg bg-surface-muted px-3 py-2.5">
+            <p className="text-xs text-text-muted">{t("Manual adjustment")}</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
+              {formatHours(goal.manualMinutes ?? 0)}
+            </p>
+          </div>
+        </div>
       </section>
 
       <Card>
@@ -367,7 +390,7 @@ export default function GoalDetailPage() {
                   }}
                 >
                   <Plus size={16} />
-                  Add milestone
+                  {t("Add milestone")}
                 </Button>
               }
             />
@@ -477,7 +500,7 @@ export default function GoalDetailPage() {
           icon={<CheckSquare size={17} />}
           action={
             <Link
-              to={`/tasks?goalId=${goal.id}`}
+              to={`/tasks/daily?goalId=${goal.id}`}
               className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
             >
               {t("Open in tasks")}
@@ -489,7 +512,7 @@ export default function GoalDetailPage() {
           <p className="px-5 py-8 text-center text-sm text-text-secondary">
             {t("No tasks are linked to this goal yet.")}{" "}
             <Link
-              to={`/tasks?goalId=${goal.id}`}
+              to={`/tasks/daily?goalId=${goal.id}`}
               className="font-semibold text-brand hover:underline"
             >
               {t("Create a task for this goal")}
@@ -516,10 +539,10 @@ export default function GoalDetailPage() {
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
                     <span className="inline-flex items-center gap-1">
                       <CalendarDays size={12} />
-                      {formatDateOnly(task.dueDate, "No due date")}
+                      {formatDateOnly(task.dueDate, t("No due date"))}
                     </span>
                     {task.milestone ? (
-                      <span>Milestone: {task.milestone.title}</span>
+                      <span>{t("Milestone:")} {task.milestone.title}</span>
                     ) : null}
                   </p>
                 </div>
@@ -557,9 +580,7 @@ export default function GoalDetailPage() {
         }}
         onConfirm={() => deleteGoalMutation.mutate()}
         title={t("Delete goal")}
-        description={`Delete "${goal.title}"? Its ${milestones.length} milestone${
-          milestones.length === 1 ? "" : "s"
-        } will also be deleted. Linked tasks and tracked time entries are kept but become unlinked from this goal.`}
+        description={`${t("Delete")} "${goal.title}"? ${t("Its milestones will also be deleted. Linked tasks and tracked time entries are kept but become unlinked from this goal.")}`}
         confirmLabel={t("Delete goal")}
         isPending={deleteGoalMutation.isPending}
         error={deleteError}
@@ -579,7 +600,7 @@ export default function GoalDetailPage() {
         title={t("Delete milestone")}
         description={
           deletingMilestone
-            ? `Delete "${deletingMilestone.title}"? Linked tasks are kept and stay linked to this goal, but they will no longer be linked to this milestone.`
+            ? `${t("Delete")} "${deletingMilestone.title}"? ${t("Linked tasks are kept and stay linked to this goal, but they will no longer be linked to this milestone.")}`
             : ""
         }
         confirmLabel={t("Delete milestone")}

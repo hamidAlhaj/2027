@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
+import { GoalPeriod, TaskStatus, TimeEntrySource } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateGoalDto } from "./dto/create-goal.dto";
@@ -16,6 +17,10 @@ const GOAL_COUNT_INCLUDE = {
     },
   },
 } as const;
+
+function roundHours(minutes: number): number {
+  return Math.round((minutes / 60) * 100) / 100;
+}
 
 @Injectable()
 export class GoalsService {
@@ -47,8 +52,9 @@ export class GoalsService {
       ],
     };
 
-    const [completed, activeEntries] = await Promise.all([
-      this.prisma.timeEntry.aggregate({
+    const [completedBySource, activeEntries] = await Promise.all([
+      this.prisma.timeEntry.groupBy({
+        by: ["source"],
         where: {
           userId,
           durationMinutes: { not: null },
@@ -62,22 +68,32 @@ export class GoalsService {
           endAt: null,
           ...goalMatch,
         },
-        select: { startAt: true },
+        select: { startAt: true, source: true },
       }),
     ]);
 
-    const completedMinutes = completed._sum.durationMinutes ?? 0;
-    const activeMinutes = activeEntries.reduce(
-      (total, entry) =>
-        total +
-        Math.max(
-          0,
-          Math.floor((now.getTime() - entry.startAt.getTime()) / 60000),
-        ),
-      0,
-    );
+    const sourceTotals: Record<TimeEntrySource, number> = {
+      [TimeEntrySource.MANUAL]: 0,
+      [TimeEntrySource.TIMER]: 0,
+      [TimeEntrySource.POMODORO]: 0,
+    };
 
-    const loggedMinutes = completedMinutes + activeMinutes;
+    for (const row of completedBySource) {
+      sourceTotals[row.source] += row._sum.durationMinutes ?? 0;
+    }
+
+    for (const entry of activeEntries) {
+      const elapsed = Math.max(
+        0,
+        Math.floor((now.getTime() - entry.startAt.getTime()) / 60000),
+      );
+      sourceTotals[entry.source] += elapsed;
+    }
+
+    const manualMinutes = sourceTotals[TimeEntrySource.MANUAL];
+    const timerMinutes = sourceTotals[TimeEntrySource.TIMER];
+    const pomodoroMinutes = sourceTotals[TimeEntrySource.POMODORO];
+    const loggedMinutes = manualMinutes + timerMinutes + pomodoroMinutes;
     const remainingMinutes =
       targetMinutes === null
         ? null
@@ -89,8 +105,15 @@ export class GoalsService {
 
     return {
       loggedMinutes,
+      manualMinutes,
+      timerMinutes,
+      pomodoroMinutes,
       remainingMinutes,
       progressPercent,
+      targetHours: targetMinutes === null ? null : roundHours(targetMinutes),
+      loggedHours: roundHours(loggedMinutes),
+      remainingHours:
+        remainingMinutes === null ? null : roundHours(remainingMinutes),
     };
   }
 
@@ -126,6 +149,7 @@ export class GoalsService {
         title: dto.title,
         description: dto.description,
         status: dto.status,
+        period: dto.period ?? GoalPeriod.CUSTOM,
         startDate: dto.startDate ? new Date(dto.startDate) : null,
         targetDate: dto.targetDate ? new Date(dto.targetDate) : null,
         targetMinutes: dto.targetMinutes ?? null,
@@ -148,6 +172,151 @@ export class GoalsService {
     return Promise.all(
       goals.map((goal) => this.withTimeSummary(userId, goal)),
     );
+  }
+
+  async getRoadmap(userId: string) {
+    const now = new Date();
+    const todayStartUtc = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+    );
+
+    const goals = await this.prisma.goal.findMany({
+      where: { userId },
+      orderBy: [{ startDate: "asc" }, { targetDate: "asc" }, { createdAt: "desc" }],
+      include: {
+        milestones: {
+          where: { userId },
+          orderBy: [{ sortOrder: "asc" }, { dueDate: "asc" }],
+          include: {
+            tasks: {
+              where: { userId, parentId: null },
+              orderBy: [{ sortOrder: "asc" }, { dueDate: "asc" }],
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                priority: true,
+                dueDate: true,
+                estimatedMinutes: true,
+                milestoneId: true,
+                goalId: true,
+              },
+            },
+          },
+        },
+        tasks: {
+          where: { userId, parentId: null },
+          orderBy: [{ sortOrder: "asc" }, { dueDate: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            priority: true,
+            dueDate: true,
+            estimatedMinutes: true,
+            milestoneId: true,
+            goalId: true,
+          },
+        },
+        ...GOAL_COUNT_INCLUDE,
+      },
+    });
+
+    let totalMilestones = 0;
+    let completedMilestones = 0;
+    let upcomingMilestones = 0;
+    let overdueMilestones = 0;
+
+    const enrichedGoals = await Promise.all(
+      goals.map(async (goal) => {
+        const timeSummary = await this.getTimeSummary(
+          userId,
+          goal.id,
+          goal.targetMinutes,
+        );
+
+        const milestones = goal.milestones.map((milestone) => {
+          const dueMs = milestone.dueDate
+            ? Date.UTC(
+                milestone.dueDate.getUTCFullYear(),
+                milestone.dueDate.getUTCMonth(),
+                milestone.dueDate.getUTCDate(),
+              )
+            : null;
+          const isOverdue =
+            !milestone.isCompleted && dueMs !== null && dueMs < todayStartUtc;
+          const isUpcoming =
+            !milestone.isCompleted && dueMs !== null && dueMs >= todayStartUtc;
+
+          totalMilestones += 1;
+          if (milestone.isCompleted) {
+            completedMilestones += 1;
+          } else if (isOverdue) {
+            overdueMilestones += 1;
+          } else if (isUpcoming) {
+            upcomingMilestones += 1;
+          }
+
+          const taskTotal = milestone.tasks.length;
+          const taskCompleted = milestone.tasks.filter(
+            (t) => t.status === TaskStatus.DONE,
+          ).length;
+
+          return {
+            ...milestone,
+            isOverdue,
+            isUpcoming,
+            taskSummary: {
+              total: taskTotal,
+              completed: taskCompleted,
+              active: taskTotal - taskCompleted,
+            },
+          };
+        });
+
+        const unlinkedTasks = goal.tasks.filter((task) => !task.milestoneId);
+        const taskTotal = goal.tasks.length;
+        const taskCompleted = goal.tasks.filter(
+          (task) => task.status === TaskStatus.DONE,
+        ).length;
+
+        const milestoneCompletedCount = milestones.filter(
+          (m) => m.isCompleted,
+        ).length;
+
+        return {
+          ...goal,
+          ...timeSummary,
+          milestones,
+          unlinkedTasks,
+          milestoneSummary: {
+            total: milestones.length,
+            completed: milestoneCompletedCount,
+            upcoming: milestones.filter((m) => m.isUpcoming).length,
+            overdue: milestones.filter((m) => m.isOverdue).length,
+          },
+          taskSummary: {
+            total: taskTotal,
+            completed: taskCompleted,
+            active: taskTotal - taskCompleted,
+          },
+        };
+      }),
+    );
+
+    return {
+      generatedAt: now.toISOString(),
+      summary: {
+        totalGoals: enrichedGoals.length,
+        totalMilestones,
+        completedMilestones,
+        upcomingMilestones,
+        overdueMilestones,
+      },
+      goals: enrichedGoals,
+    };
   }
 
   async findOne(userId: string, id: string) {
@@ -214,6 +383,7 @@ export class GoalsService {
           description: dto.description,
         }),
         ...(dto.status !== undefined && { status: dto.status }),
+        ...(dto.period !== undefined && { period: dto.period }),
         ...(dto.startDate !== undefined && { startDate }),
         ...(dto.targetDate !== undefined && { targetDate }),
         ...(dto.targetMinutes !== undefined && {
@@ -246,3 +416,4 @@ export class GoalsService {
     };
   }
 }
+

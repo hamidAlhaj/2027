@@ -14,6 +14,7 @@ import {
   type AuthenticatedUser,
 } from "../auth/auth.types";
 import { TimeEntriesService } from "./time-entries.service";
+import { TimeEntrySource } from "@prisma/client";
 import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
 import { UpdateTimeEntryDto } from "./dto/update-time-entry.dto";
 
@@ -46,6 +47,7 @@ export class TimeEntriesController {
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("active") active?: string,
+    @Query("source") source?: TimeEntrySource,
   ) {
     return this.timeEntriesService.findAll(user.id, {
       taskId,
@@ -53,6 +55,7 @@ export class TimeEntriesController {
       from,
       to,
       active,
+      source,
     });
   }
 

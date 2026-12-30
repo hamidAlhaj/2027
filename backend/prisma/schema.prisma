@@ -16,6 +16,15 @@ enum GoalStatus {
   ON_HOLD
 }
 
+enum GoalPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  SIX_MONTH
+  YEARLY
+  CUSTOM
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -89,6 +98,7 @@ model Goal {
   title         String
   description   String?    @db.Text
   status        GoalStatus @default(NOT_STARTED)
+  period        GoalPeriod @default(CUSTOM)
   startDate     DateTime?
   targetDate    DateTime?
   targetMinutes Int?

@@ -117,8 +117,8 @@ export function formatMinutes(minutes?: number | null): string {
 
 export function formatHours(minutes?: number | null): string {
   const safeMinutes = Math.max(0, minutes ?? 0);
-  const hours = safeMinutes / 60;
-  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)}h`;
+  const hours = Math.round((safeMinutes / 60) * 100) / 100;
+  return `${hours}h`;
 }
 
 export function minutesToHoursInput(minutes?: number | null): string {

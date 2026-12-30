@@ -33,6 +33,11 @@ export class GoalsController {
     return this.goalsService.findAll(user.id);
   }
 
+  @Get("roadmap")
+  getRoadmap(@CurrentUser() user: AuthenticatedUser) {
+    return this.goalsService.getRoadmap(user.id);
+  }
+
   @Get(":id")
   findOne(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.goalsService.findOne(user.id, id);

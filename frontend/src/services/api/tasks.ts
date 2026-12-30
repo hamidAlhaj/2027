@@ -1,8 +1,41 @@
 import { apiClient } from "./client";
-import type { Task, TaskPayload, TaskStatus } from "../../types/api";
+import type {
+  Task,
+  TaskPayload,
+  TaskPeriod,
+  TaskStatus,
+} from "../../types/api";
 
-export async function getTasks(): Promise<Task[]> {
-  const { data } = await apiClient.get<Task[]>("/tasks");
+export interface TaskFilters {
+  status?: TaskStatus;
+  completed?: boolean;
+  goalId?: string;
+  milestoneId?: string;
+  period?: TaskPeriod;
+  date?: string;
+  from?: string;
+  to?: string;
+  tzOffsetMinutes?: number;
+}
+
+export async function getTasks(filters?: TaskFilters): Promise<Task[]> {
+  const params: Record<string, string | number> = {};
+
+  if (filters?.status) params.status = filters.status;
+  if (filters?.completed !== undefined) {
+    params.completed = String(filters.completed);
+  }
+  if (filters?.goalId) params.goalId = filters.goalId;
+  if (filters?.milestoneId) params.milestoneId = filters.milestoneId;
+  if (filters?.period) params.period = filters.period;
+  if (filters?.date) params.date = filters.date;
+  if (filters?.from) params.from = filters.from;
+  if (filters?.to) params.to = filters.to;
+  if (filters?.tzOffsetMinutes !== undefined) {
+    params.tzOffsetMinutes = filters.tzOffsetMinutes;
+  }
+
+  const { data } = await apiClient.get<Task[]>("/tasks", { params });
   return data;
 }
 

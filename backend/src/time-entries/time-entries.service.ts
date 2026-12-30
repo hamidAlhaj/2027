@@ -302,9 +302,17 @@ export class TimeEntriesService {
       from?: string;
       to?: string;
       active?: string;
+      source?: TimeEntrySource;
     },
   ) {
     const where: Prisma.TimeEntryWhereInput = { userId };
+
+    if (filters.source) {
+      if (!Object.values(TimeEntrySource).includes(filters.source)) {
+        throw new BadRequestException("Invalid time entry source");
+      }
+      where.source = filters.source;
+    }
 
     if (filters.taskId) {
       const task = await this.prisma.task.findFirst({

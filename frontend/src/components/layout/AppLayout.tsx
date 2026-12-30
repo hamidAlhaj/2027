@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import {
+  CalendarCheck2,
   CalendarDays,
-  CheckSquare,
+  CalendarRange,
   Clock3,
-  LayoutDashboard,
   Map,
   Menu,
-  Repeat2,
   Settings,
   Target,
   X,
@@ -17,12 +16,11 @@ import { AccountMenu } from "./AccountMenu";
 import { useI18n } from "../../features/i18n/I18nContext";
 
 const navigation = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/goals", label: "Goals", icon: Target },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
+  { to: "/tasks/daily", label: "Daily Tasks", icon: CalendarCheck2 },
+  { to: "/tasks/weekly", label: "Weekly Tasks", icon: CalendarRange },
+  { to: "/tasks/monthly", label: "Monthly Tasks", icon: CalendarDays },
   { to: "/time-tracking", label: "Time Tracking", icon: Clock3 },
-  { to: "/recurring-tasks", label: "Recurring Tasks", icon: Repeat2 },
   { to: "/roadmap", label: "Roadmap", icon: Map },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
@@ -92,7 +90,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-app-bg text-text-primary">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-surface px-4 py-6 md:flex">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 flex-col border-e border-border bg-surface px-4 py-6 md:flex">
         <div className="px-2">
           <div className="flex items-center gap-2.5">
             <BrandMark />
@@ -114,7 +112,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="md:pl-64">
+      <div className="md:ps-64">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 md:hidden">
           <div className="flex items-center gap-2">
             <BrandMark size="sm" />
@@ -149,7 +147,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-label={t("Navigation menu")}
-            className="flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-surface p-4 shadow-xl"
+            className="flex h-full w-72 max-w-[85vw] flex-col border-e border-border bg-surface p-4 shadow-xl"
           >
             <div className="flex items-center justify-between px-2 pb-4">
               <div className="flex items-center gap-2">

@@ -16,7 +16,10 @@ import {
 
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
-import { GoalStatusBadge } from "../../components/ui/EntityBadges";
+import {
+  GoalPeriodBadge,
+  GoalStatusBadge,
+} from "../../components/ui/EntityBadges";
 import { Select, Input } from "../../components/ui/Form";
 import { IconButton } from "../../components/ui/IconButton";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -26,16 +29,19 @@ import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
-  formatMinutes,
+  formatHours,
   parseDateOnly,
   todayDateOnly,
 } from "../../lib/dates";
-import { GOAL_STATUS_OPTIONS } from "../../lib/constants";
+import {
+  GOAL_PERIOD_OPTIONS,
+  GOAL_STATUS_OPTIONS,
+} from "../../lib/constants";
 import { getApiErrorMessage } from "../../services/api/client";
 import { deleteGoal, getGoals } from "../../services/api/goals";
 import { invalidateGoalRelated } from "../../services/api/invalidation";
 import { queryKeys } from "../../services/api/queryKeys";
-import type { Goal, GoalStatus } from "../../types/api";
+import type { Goal, GoalPeriod, GoalStatus } from "../../types/api";
 import { GoalFormDialog } from "./GoalFormDialog";
 
 type DateFilter = "all" | "active" | "overdue" | "undated";
@@ -91,6 +97,7 @@ function GoalCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <GoalStatusBadge status={goal.status} />
+            <GoalPeriodBadge period={goal.period} />
             {isOverdue ? (
               <span className="text-xs font-semibold text-crimson">{t("Overdue")}</span>
             ) : null}
@@ -154,7 +161,7 @@ function GoalCard({
           </span>
           {hasTarget ? (
             <span className="tabular-nums">
-              {formatMinutes(logged)} / {formatMinutes(target)}
+              {formatHours(logged)} / {formatHours(target)}
             </span>
           ) : (
             <span>{t("No time target set")}</span>
@@ -171,13 +178,13 @@ function GoalCard({
             />
             <p className="mt-2 text-xs text-text-secondary tabular-nums">
               {exceeded
-                ? `${t("Exceeded target by")} ${formatMinutes(logged - target)} · ${formatProgressPercent(progressPercent)}`
-                : `${formatProgressPercent(progressPercent)} · ${formatMinutes(logged)} ${t("logged")} · ${formatMinutes(remaining)} ${t("remaining")}`}
+                ? `${t("Exceeded target by")} ${formatHours(logged - target)} · ${formatProgressPercent(progressPercent)}`
+                : `${formatProgressPercent(progressPercent)} · ${formatHours(logged)} ${t("logged")} · ${formatHours(remaining)} ${t("remaining")}`}
             </p>
           </>
         ) : (
           <p className="mt-2 text-xs text-text-muted tabular-nums">
-            {formatMinutes(logged)} {t("tracked so far")}
+            {formatHours(logged)} {t("tracked so far")}
           </p>
         )}
       </div>
@@ -186,12 +193,12 @@ function GoalCard({
         <div className="flex items-center gap-3 text-text-secondary">
           <span className="inline-flex items-center gap-1.5">
             <Milestone size={15} />
-            {goal._count.milestones} {t("milestones")}
-            {goal._count.milestones === 1 ? "" : "s"}
+            {goal._count.milestones}{" "}
+            {t(goal._count.milestones === 1 ? "milestone" : "milestones")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <ListChecks size={15} />
-            {goal._count.tasks} {t("tasks")}
+            {goal._count.tasks} {t(goal._count.tasks === 1 ? "task" : "tasks")}
           </span>
         </div>
         <Link
@@ -199,7 +206,7 @@ function GoalCard({
           className="inline-flex items-center gap-1 font-semibold text-brand hover:text-brand-hover hover:underline"
         >
           {t("View details")}
-          <ArrowRight size={14} />
+          <ArrowRight size={14} className="rtl:rotate-180" />
         </Link>
       </div>
     </article>
@@ -217,6 +224,7 @@ export default function GoalsPage() {
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<GoalStatus | "ALL">("ALL");
+  const [periodFilter, setPeriodFilter] = useState<GoalPeriod | "ALL">("ALL");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
@@ -243,6 +251,9 @@ export default function GoalsPage() {
 
     return goals.filter((goal) => {
       if (statusFilter !== "ALL" && goal.status !== statusFilter) return false;
+      if (periodFilter !== "ALL" && (goal.period ?? "CUSTOM") !== periodFilter) {
+        return false;
+      }
 
       if (
         needle &&
@@ -262,7 +273,7 @@ export default function GoalsPage() {
 
       return true;
     });
-  }, [goals, search, statusFilter, dateFilter]);
+  }, [goals, search, statusFilter, periodFilter, dateFilter]);
 
   const openCreate = () => {
     setEditingGoal(null);
@@ -275,7 +286,10 @@ export default function GoalsPage() {
   };
 
   const hasFilters =
-    search.trim() !== "" || statusFilter !== "ALL" || dateFilter !== "all";
+    search.trim() !== "" ||
+    statusFilter !== "ALL" ||
+    periodFilter !== "ALL" ||
+    dateFilter !== "all";
 
   return (
     <div className="space-y-6">
@@ -292,19 +306,19 @@ export default function GoalsPage() {
 
       <section
         aria-label={t("Goal filters")}
-        className="grid gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5"
       >
         <div className="relative">
           <Search
             size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-muted"
           />
           <Input
             aria-label={t("Search goals")}
             placeholder={t("Search goals...")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
+            className="ps-9"
           />
         </div>
 
@@ -317,6 +331,21 @@ export default function GoalsPage() {
         >
           <option value="ALL">{t("All statuses")}</option>
           {GOAL_STATUS_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {t(option.label)}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          aria-label={t("Filter by period")}
+          value={periodFilter}
+          onChange={(event) =>
+            setPeriodFilter(event.target.value as GoalPeriod | "ALL")
+          }
+        >
+          <option value="ALL">{t("All periods")}</option>
+          {GOAL_PERIOD_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {t(option.label)}
             </option>
@@ -345,6 +374,7 @@ export default function GoalsPage() {
               onClick={() => {
                 setSearch("");
                 setStatusFilter("ALL");
+                setPeriodFilter("ALL");
                 setDateFilter("all");
               }}
             >
@@ -386,6 +416,7 @@ export default function GoalsPage() {
               onClick={() => {
                 setSearch("");
                 setStatusFilter("ALL");
+                setPeriodFilter("ALL");
                 setDateFilter("all");
               }}
             >

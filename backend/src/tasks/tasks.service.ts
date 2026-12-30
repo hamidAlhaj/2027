@@ -197,25 +197,173 @@ export class TasksService {
     });
   }
 
+  private parseAnchorDate(dateValue?: string, tzOffsetMinutes = 0): Date {
+    if (dateValue && dateValue.trim() !== "") {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue.trim());
+      if (!match) {
+        throw new BadRequestException("date must use the YYYY-MM-DD format");
+      }
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      if (
+        date.getUTCFullYear() !== year ||
+        date.getUTCMonth() !== month - 1 ||
+        date.getUTCDate() !== day
+      ) {
+        throw new BadRequestException("Invalid date");
+      }
+      return date;
+    }
+
+    const now = new Date();
+    const localNow = new Date(now.getTime() - tzOffsetMinutes * 60_000);
+    return new Date(
+      Date.UTC(
+        localNow.getUTCFullYear(),
+        localNow.getUTCMonth(),
+        localNow.getUTCDate(),
+      ),
+    );
+  }
+
+  private resolvePeriodRange(
+    period: "daily" | "weekly" | "monthly",
+    dateValue?: string,
+    tzOffsetMinutesValue?: string,
+  ): { start: Date; end: Date } {
+    if (period !== "daily" && period !== "weekly" && period !== "monthly") {
+      throw new BadRequestException(
+        "period must be daily, weekly, or monthly",
+      );
+    }
+
+    let tzOffsetMinutes = 0;
+    if (tzOffsetMinutesValue !== undefined && tzOffsetMinutesValue !== "") {
+      tzOffsetMinutes = Number(tzOffsetMinutesValue);
+      if (
+        !Number.isFinite(tzOffsetMinutes) ||
+        Math.abs(tzOffsetMinutes) > 14 * 60
+      ) {
+        throw new BadRequestException("Invalid tzOffsetMinutes");
+      }
+    }
+
+    const anchorUtc = this.parseAnchorDate(dateValue, tzOffsetMinutes);
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    if (period === "daily") {
+      return {
+        start: anchorUtc,
+        end: new Date(anchorUtc.getTime() + dayMs),
+      };
+    }
+
+    if (period === "weekly") {
+      // ISO week: Monday (1) through Sunday (0 -> 6 offset).
+      const dow = anchorUtc.getUTCDay();
+      const offsetFromMonday = dow === 0 ? 6 : dow - 1;
+      const start = new Date(anchorUtc.getTime() - offsetFromMonday * dayMs);
+      const end = new Date(start.getTime() + 7 * dayMs);
+      return { start, end };
+    }
+
+    const start = new Date(
+      Date.UTC(anchorUtc.getUTCFullYear(), anchorUtc.getUTCMonth(), 1),
+    );
+    const end = new Date(
+      Date.UTC(anchorUtc.getUTCFullYear(), anchorUtc.getUTCMonth() + 1, 1),
+    );
+    return { start, end };
+  }
+
   async findAll(
     userId: string,
     filters: {
       status?: TaskStatus;
+      completed?: string;
       goalId?: string;
       milestoneId?: string;
+      period?: "daily" | "weekly" | "monthly";
+      date?: string;
+      from?: string;
+      to?: string;
+      tzOffsetMinutes?: string;
     },
   ) {
+    const where: Prisma.TaskWhereInput = {
+      userId,
+      parentId: null,
+    };
+
+    if (filters.status) {
+      where.status = filters.status;
+    } else if (filters.completed === "true") {
+      where.status = TaskStatus.DONE;
+    } else if (filters.completed === "false") {
+      where.status = { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS] };
+    }
+
+    if (filters.goalId) {
+      where.goalId = filters.goalId;
+    }
+
+    if (filters.milestoneId) {
+      where.milestoneId = filters.milestoneId;
+    }
+
+    let rangeStart: Date | null = null;
+    let rangeEnd: Date | null = null;
+
+    if (filters.period) {
+      const range = this.resolvePeriodRange(
+        filters.period,
+        filters.date,
+        filters.tzOffsetMinutes,
+      );
+      rangeStart = range.start;
+      rangeEnd = range.end;
+    } else if (filters.from || filters.to) {
+      if (filters.from) {
+        const parsed = new Date(filters.from);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new BadRequestException("Invalid from date");
+        }
+        rangeStart = parsed;
+      }
+      if (filters.to) {
+        const parsed = new Date(filters.to);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new BadRequestException("Invalid to date");
+        }
+        rangeEnd = parsed;
+      }
+      if (rangeStart && rangeEnd && rangeStart > rangeEnd) {
+        throw new BadRequestException("from must be before to");
+      }
+    }
+
+    if (rangeStart || rangeEnd) {
+      const dateFilter: Prisma.DateTimeNullableFilter = {};
+      if (rangeStart) dateFilter.gte = rangeStart;
+      if (rangeEnd) {
+        if (filters.period) {
+          dateFilter.lt = rangeEnd;
+        } else {
+          dateFilter.lte = rangeEnd;
+        }
+      }
+
+      where.OR = [
+        { dueDate: dateFilter },
+        { dueDate: null, occurrenceDate: dateFilter },
+      ];
+    }
+
     return this.prisma.task.findMany({
-      where: {
-        userId,
-        ...(filters.status && { status: filters.status }),
-        ...(filters.goalId && { goalId: filters.goalId }),
-        ...(filters.milestoneId && {
-          milestoneId: filters.milestoneId,
-        }),
-        parentId: null,
-      },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      where,
+      orderBy: [{ sortOrder: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
       include: {
         ...TASK_SUMMARY_INCLUDE,
         subtasks: {

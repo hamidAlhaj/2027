@@ -788,6 +788,113 @@ const AR: Record<string, string> = {
   Planned: "مخطط",
   "Goal start": "بداية الهدف",
   "Goal target": "الهدف المستهدف",
+  // Navigation & Tasks period views
+  "Daily Tasks": "المهام اليومية",
+  "Weekly Tasks": "المهام الأسبوعية",
+  "Monthly Tasks": "المهام الشهرية",
+  "Period navigation": "التنقل بين الفترات",
+  "Previous period": "الفترة السابقة",
+  "Next period": "الفترة التالية",
+  "Select date": "اختر تاريخاً",
+  Board: "لوحة",
+  "Filter by completion": "تصفية حسب الإنجاز",
+  "No tasks scheduled for this period": "لا توجد مهام مجدولة لهذه الفترة",
+  "Create a task for this date range or manage recurring templates to generate occurrences.":
+    "أنشئ مهمة لهذا النطاق الزمني أو أدِر قوالب المهام المتكررة لإنشاء التكرارات.",
+  "Try adjusting the search, status, priority, goal or milestone filters.":
+    "جرّب تعديل البحث أو الحالة أو الأولوية أو الهدف أو المرحلة.",
+  "No tasks here. Drop a task or toggle completion.":
+    "لا توجد مهام هنا. اسحب مهمة أو غيّر حالة إنجازها.",
+  "Task marked as completed.": "تم تحديد المهمة كمكتملة.",
+  "Task marked as not completed.": "تم تحديد المهمة كغير مكتملة.",
+  Mark: "تحديد",
+  "Focus on tasks due today or any selected day. Toggle completion, manage subtasks, and access recurring tasks or calendar.":
+    "ركّز على المهام المستحقة اليوم أو في أي يوم تختاره. حدّد الإنجاز وأدِر المهام الفرعية وانتقل للمهام المتكررة أو التقويم.",
+  "Plan and complete tasks across the selected week using consistent backend date filtering.":
+    "خطط لمهام الأسبوع المحدد وأنجزها باستخدام تصفية تواريخ موحدة من الخادم.",
+  "Review and manage all tasks across the selected month with consistent completion tracking.":
+    "راجع وأدِر جميع المهام خلال الشهر المحدد مع تتبع موحد لحالة الإنجاز.",
+  "Add task": "إضافة مهمة",
+  // Goals periods & detail
+  Period: "الفترة",
+  "All periods": "كل الفترات",
+  "Filter by period": "تصفية حسب الفترة",
+  "Six-month": "ستة أشهر",
+  Yearly: "سنوي",
+  Custom: "مخصص",
+  milestone: "مرحلة",
+  task: "مهمة",
+  "Milestone:": "المرحلة:",
+  // Roadmap
+  "Roadmap view": "عرض خارطة الطريق",
+  "Goals overview": "ملخص الأهداف",
+  Timeline: "الخط الزمني",
+  "Roadmap summary": "ملخص خارطة الطريق",
+  "Completed milestones": "المراحل المكتملة",
+  "Overdue milestones": "المراحل المتأخرة",
+  "Milestone status": "حالة المرحلة",
+  Upcoming: "قادم",
+  "tasks completed": "مهام مكتملة",
+  "Try changing the goal status or milestone filter.":
+    "جرّب تغيير حالة الهدف أو تصفية المراحل.",
+  "Add start, target, or milestone due dates to view the chronological timeline.":
+    "أضف تواريخ البدء أو الهدف أو استحقاق المراحل لعرض الخط الزمني.",
+  "Create goals with dates, milestones, and linked tasks to build your live 2027 roadmap.":
+    "أنشئ أهدافاً بتواريخ ومراحل ومهام مرتبطة لبناء خارطة طريق 2027 المباشرة.",
+  "Live overview of goals, milestones, linked tasks, dates, progress, and tracked vs remaining hours.":
+    "نظرة مباشرة على الأهداف والمراحل والمهام المرتبطة والتواريخ والتقدم والساعات المنجزة والمتبقية.",
+  // Time tracking & Hourglass integration slot
+  "Manual adjustment": "تعديل يدوي",
+  Timer: "مؤقت",
+  Pomodoro: "بومودورو",
+  "All sources": "كل المصادر",
+  "Filter history by source": "تصفية السجل حسب المصدر",
+  "Timer mode": "وضع المؤقت",
+  Countdown: "عد تنازلي",
+  "Elapsed timer": "مؤقت تصاعدي",
+  "Duration (minutes)": "المدة (بالدقائق)",
+  "25 min focus followed by a 5 min local-only break. Focus sessions are saved once; breaks are never counted.":
+    "25 دقيقة تركيز تليها 5 دقائق استراحة محلية فقط. تُحفظ جلسات التركيز مرة واحدة ولا تُحسب الاستراحات أبداً.",
+  "Start a countdown, Pomodoro (25/5), or elapsed timer, or record manual adjustments. Break sessions never count as focused work.":
+    "ابدأ مؤقت عد تنازلي أو بومودورو (25/5) أو مؤقتاً تصاعدياً، أو أضف تعديلات يدوية. لا تُحتسب جلسات الاستراحة ضمن العمل المركز.",
+  "Only one timer can run at a time. Pause freezes progress, resume continues, and reset restores the starting state.":
+    "يمكن تشغيل مؤقت واحد فقط في كل مرة. الإيقاف المؤقت يجمّد التقدم، والاستئناف يتابع، وإعادة الضبط تعيد الحالة الأصلية.",
+  "Enter a countdown duration between 1 and 240 minutes.":
+    "أدخل مدة عد تنازلي بين 1 و240 دقيقة.",
+  "Countdown running": "العد التنازلي يعمل",
+  "Countdown complete and time saved.": "اكتمل العد التنازلي وتم حفظ الوقت.",
+  Resume: "استئناف",
+  Reset: "إعادة ضبط",
+  "Timer reset.": "تمت إعادة ضبط المؤقت.",
+  "Stop & save": "إيقاف وحفظ",
+  "Stop & save focus": "إيقاف وحفظ التركيز",
+  "Break paused": "الاستراحة متوقفة مؤقتاً",
+  "Break complete.": "اكتملت الاستراحة.",
+  Ready: "جاهز",
+  "5 min break": "استراحة 5 دقائق",
+  "25 min focus": "تركيز 25 دقيقة",
+  countdown: "عد تنازلي",
+  "Session progress": "تقدم الجلسة",
+  elapsed: "منقضٍ",
+  "Hourglass animation slot connected to live timer state. Waiting for the supplied animation source files.":
+    "موضع الساعة الرملية متصل بحالة المؤقت الفعلية. بانتظار ملفات الرسوم المتحركة المرفقة.",
+  "completed entry": "سجل مكتمل",
+  "completed entries": "سجلات مكتملة",
+  "Unassigned task": "مهمة غير محددة",
+  "Unassigned entry": "سجل غير مرتبط",
+  entries: "سجلات",
+  "Start the timer above or add a manual adjustment to begin tracking actual work.":
+    "ابدأ المؤقت أعلاه أو أضف تعديلاً يدوياً لبدء تتبع العمل الفعلي.",
+  "Try choosing another task, source, or clearing the date filters.":
+    "جرّب اختيار مهمة أو مصدر آخر أو مسح عوامل تصفية التاريخ.",
+  "Delete this time entry": "حذف سجل الوقت هذا",
+  "Goal and daily totals will be recalculated automatically. This action cannot be undone.":
+    "سيتم إعادة حساب إجماليات الهدف واليوم تلقائياً. لا يمكن التراجع عن هذا الإجراء.",
+  // Settings & Dashboard
+  "Open Dashboard": "فتح لوحة التحكم",
+  "View your overview summary of goals, tasks, tracked time and upcoming milestones.":
+    "اعرض ملخصاً شاملاً لأهدافك ومهامك ووقتك المسجل ومراحلك القادمة.",
+  "Back to Settings": "العودة إلى الإعدادات",
 };
 
 interface I18nContextValue {

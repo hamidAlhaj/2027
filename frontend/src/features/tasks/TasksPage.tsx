@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   DndContext,
   DragOverlay,
@@ -20,34 +20,34 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { addDays, addMonths, endOfWeek, format, startOfWeek } from "date-fns";
 import {
+  CalendarDays,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Columns3,
   GripVertical,
   Plus,
+  Repeat2,
   Rows3,
   Search,
 } from "lucide-react";
 
+import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
-import { TaskStatusBadge, TaskPriorityBadge } from "../../components/ui/EntityBadges";
+import { TaskPriorityBadge } from "../../components/ui/EntityBadges";
 import { Input, Select } from "../../components/ui/Form";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
-import {
-  TASK_PRIORITY_OPTIONS,
-  TASK_STATUS_LABELS,
-  TASK_STATUS_OPTIONS,
-} from "../../lib/constants";
+import { TASK_PRIORITY_OPTIONS } from "../../lib/constants";
 import { isPastDateOnly, parseDateOnly, todayDateOnly } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
 import { getGoals } from "../../services/api/goals";
-import {
-  invalidateTaskRelated,
-} from "../../services/api/invalidation";
+import { invalidateTaskRelated } from "../../services/api/invalidation";
 import { queryKeys } from "../../services/api/queryKeys";
 import {
   deleteTask,
@@ -57,15 +57,20 @@ import {
 } from "../../services/api/tasks";
 import type {
   Task,
+  TaskPeriod,
   TaskPriority,
   TaskStatus,
 } from "../../types/api";
 import { TaskCard, type TaskCardProps } from "./TaskCard";
 import { TaskFormDialog } from "./TaskFormDialog";
 
-const STATUSES: TaskStatus[] = ["TODO", "IN_PROGRESS", "DONE", "CANCELLED"];
+type CompletionBucket = "ACTIVE" | "COMPLETED";
 
-type DueFilter = "all" | "overdue" | "today" | "week" | "hasdate" | "nodate";
+const BUCKETS: CompletionBucket[] = ["ACTIVE", "COMPLETED"];
+
+function bucketForStatus(status: TaskStatus): CompletionBucket {
+  return status === "DONE" ? "COMPLETED" : "ACTIVE";
+}
 
 function sortByOrder(tasks: Task[]): Task[] {
   return [...tasks].sort(
@@ -76,63 +81,48 @@ function sortByOrder(tasks: Task[]): Task[] {
   );
 }
 
-function applyOrderToTasks(
-  tasks: Task[],
-  status: TaskStatus,
-  orderedIds: string[],
-): Task[] {
-  const indexById = new Map(orderedIds.map((id, index) => [id, index]));
-
-  return tasks.map((task) => {
-    if (task.status !== status) return task;
-    const nextIndex = indexById.get(task.id);
-    return nextIndex === undefined ? task : { ...task, sortOrder: nextIndex };
-  });
+function shiftAnchorDate(
+  anchorDate: string,
+  period: TaskPeriod,
+  direction: -1 | 1,
+): string {
+  const parsed = parseDateOnly(anchorDate) ?? new Date();
+  if (period === "daily") {
+    return format(addDays(parsed, direction), "yyyy-MM-dd");
+  }
+  if (period === "weekly") {
+    return format(addDays(parsed, direction * 7), "yyyy-MM-dd");
+  }
+  return format(addMonths(parsed, direction), "yyyy-MM-dd");
 }
 
-function applyMoveToTasks(
-  tasks: Task[],
-  activeId: string,
-  sourceStatus: TaskStatus,
-  targetStatus: TaskStatus,
-  targetOrderIds: string[],
-): Task[] {
-  const activeTask = tasks.find((task) => task.id === activeId);
-  if (!activeTask) return tasks;
+function periodRangeLabel(anchorDate: string, period: TaskPeriod): string {
+  const parsed = parseDateOnly(anchorDate) ?? new Date();
+  if (period === "daily") {
+    return format(parsed, "EEEE, MMM d, yyyy");
+  }
+  if (period === "weekly") {
+    const start = startOfWeek(parsed, { weekStartsOn: 1 });
+    const end = endOfWeek(parsed, { weekStartsOn: 1 });
+    return `${format(start, "MMM d")} – ${format(end, "MMM d, yyyy")}`;
+  }
+  return format(parsed, "MMMM yyyy");
+}
 
-  const sourceRemaining = sortByOrder(
-    tasks.filter((task) => task.status === sourceStatus && task.id !== activeId),
-  );
-  const sourceOrder = new Map(sourceRemaining.map((task, index) => [task.id, index]));
-  const targetOrder = new Map(
-    targetOrderIds.map((id, index) => [id, index]),
-  );
+function periodTitle(period: TaskPeriod): string {
+  if (period === "daily") return "Daily Tasks";
+  if (period === "weekly") return "Weekly Tasks";
+  return "Monthly Tasks";
+}
 
-  return tasks.map((task) => {
-    if (task.id === activeId) {
-      return {
-        ...task,
-        status: targetStatus,
-        sortOrder: targetOrder.get(task.id) ?? task.sortOrder,
-        completedAt:
-          targetStatus === "DONE"
-            ? new Date().toISOString()
-            : task.completedAt,
-      };
-    }
-
-    if (sourceStatus !== targetStatus && task.status === sourceStatus) {
-      const nextIndex = sourceOrder.get(task.id);
-      return nextIndex === undefined ? task : { ...task, sortOrder: nextIndex };
-    }
-
-    if (task.status === targetStatus) {
-      const nextIndex = targetOrder.get(task.id);
-      return nextIndex === undefined ? task : { ...task, sortOrder: nextIndex };
-    }
-
-    return task;
-  });
+function periodDescription(period: TaskPeriod): string {
+  if (period === "daily") {
+    return "Focus on tasks due today or any selected day. Toggle completion, manage subtasks, and access recurring tasks or calendar.";
+  }
+  if (period === "weekly") {
+    return "Plan and complete tasks across the selected week using consistent backend date filtering.";
+  }
+  return "Review and manage all tasks across the selected month with consistent completion tracking.";
 }
 
 function SortableTaskCard({
@@ -141,6 +131,7 @@ function SortableTaskCard({
   ...cardProps
 }: TaskCardProps & { variant: "kanban" | "list" }) {
   const { t } = useI18n();
+  const bucket = bucketForStatus(task.status);
   const {
     attributes,
     listeners,
@@ -151,7 +142,7 @@ function SortableTaskCard({
     isDragging,
   } = useSortable({
     id: task.id,
-    data: { type: "task", status: task.status },
+    data: { type: "task", bucket },
   });
 
   const style = {
@@ -185,32 +176,35 @@ function SortableTaskCard({
 }
 
 function TaskGroup({
-  status,
+  bucket,
   tasks,
   variant,
   cardPropsFor,
 }: {
-  status: TaskStatus;
+  bucket: CompletionBucket;
   tasks: Task[];
   variant: "kanban" | "list";
   cardPropsFor: (task: Task) => Omit<TaskCardProps, "task">;
 }) {
   const { t } = useI18n();
   const { setNodeRef, isOver } = useDroppable({
-    id: `column-${status}`,
-    data: { type: "column", status },
+    id: `column-${bucket}`,
+    data: { type: "column", bucket },
   });
+
+  const isCompleted = bucket === "COMPLETED";
+  const label = isCompleted ? t("Completed") : t("Not completed");
 
   return (
     <section
       ref={setNodeRef}
-      aria-label={`${t(TASK_STATUS_LABELS[status])} ${t("tasks")}`}
+      aria-label={`${label} ${t("tasks")}`}
       className={`rounded-xl border bg-surface-muted/60 p-3 transition ${
         isOver ? "border-brand ring-2 ring-brand/30" : "border-border"
       }`}
     >
       <div className="mb-3 flex items-center justify-between gap-2 px-1">
-        <TaskStatusBadge status={status} />
+        <Badge tone={isCompleted ? "success" : "neutral"}>{label}</Badge>
         <span className="text-xs font-semibold text-text-muted tabular-nums">
           {tasks.length}
         </span>
@@ -228,7 +222,7 @@ function TaskGroup({
           {tasks.length === 0 ? (
             <p className="flex min-h-24 items-center justify-center rounded-lg border border-dashed border-border bg-surface px-3 py-4 text-center text-xs text-text-muted">
               {variant === "kanban"
-                ? t("No tasks here. Drop a task or change its status.")
+                ? t("No tasks here. Drop a task or toggle completion.")
                 : t("No tasks in this status.")}
             </p>
           ) : (
@@ -247,17 +241,33 @@ function TaskGroup({
   );
 }
 
-export default function TasksPage() {
+export default function TasksPage({
+  period = "daily",
+}: {
+  period?: TaskPeriod;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const goalFilter = searchParams.get("goalId") ?? "ALL";
+  const [anchorDate, setAnchorDate] = useState(() => todayDateOnly());
+  const tzOffsetMinutes = useMemo(() => new Date().getTimezoneOffset(), []);
+
+  const periodQueryKey = useMemo(
+    () => [...queryKeys.tasks, period, anchorDate] as const,
+    [period, anchorDate],
+  );
 
   const tasksQuery = useQuery({
-    queryKey: queryKeys.tasks,
-    queryFn: getTasks,
+    queryKey: periodQueryKey,
+    queryFn: () =>
+      getTasks({
+        period,
+        date: anchorDate,
+        tzOffsetMinutes,
+      }),
   });
   const goalsQuery = useQuery({
     queryKey: queryKeys.goals,
@@ -266,12 +276,13 @@ export default function TasksPage() {
 
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<TaskStatus | "ALL">("ALL");
+  const [completionFilter, setCompletionFilter] = useState<
+    "ALL" | "ACTIVE" | "COMPLETED"
+  >("ALL");
   const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "ALL">(
     "ALL",
   );
   const [milestoneFilter, setMilestoneFilter] = useState<string>("ALL");
-  const [dueFilter, setDueFilter] = useState<DueFilter>("all");
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
   const [statusPendingId, setStatusPendingId] = useState<string | null>(null);
@@ -319,7 +330,10 @@ export default function TasksPage() {
   const milestoneOptions = useMemo(() => {
     const byId = new Map<string, string>();
     for (const task of tasks) {
-      if (task.milestone && (!goalFilter || goalFilter === "ALL" || task.goalId === goalFilter)) {
+      if (
+        task.milestone &&
+        (!goalFilter || goalFilter === "ALL" || task.goalId === goalFilter)
+      ) {
         byId.set(task.milestone.id, task.milestone.title);
       }
     }
@@ -339,11 +353,12 @@ export default function TasksPage() {
 
   const filteredTasks = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    const today = parseDateOnly(todayDateOnly());
-    const todayMs = today ? today.getTime() : 0;
 
     return tasks.filter((task) => {
-      if (statusFilter !== "ALL" && task.status !== statusFilter) return false;
+      const bucket = bucketForStatus(task.status);
+      if (completionFilter !== "ALL" && bucket !== completionFilter) {
+        return false;
+      }
       if (priorityFilter !== "ALL" && task.priority !== priorityFilter) {
         return false;
       }
@@ -362,54 +377,25 @@ export default function TasksPage() {
         if (!matchesSelf && !matchesSubtask) return false;
       }
 
-      if (dueFilter !== "all") {
-        const due = parseDateOnly(task.dueDate);
-        const isOpen = task.status !== "DONE" && task.status !== "CANCELLED";
-
-        if (dueFilter === "nodate" && due) return false;
-        if (dueFilter === "hasdate" && !due) return false;
-        if (
-          dueFilter === "overdue" &&
-          !(due && isOpen && due.getTime() < todayMs)
-        ) {
-          return false;
-        }
-        if (
-          dueFilter === "today" &&
-          !(due && due.getTime() === todayMs)
-        ) {
-          return false;
-        }
-        if (
-          dueFilter === "week" &&
-          !(
-            due &&
-            due.getTime() >= todayMs &&
-            due.getTime() <= todayMs + 7 * 86400000
-          )
-        ) {
-          return false;
-        }
-      }
-
       return true;
     });
   }, [
     tasks,
     search,
-    statusFilter,
+    completionFilter,
     priorityFilter,
     goalFilter,
     milestoneFilter,
-    dueFilter,
   ]);
 
-  const filteredByStatus = useMemo(() => {
-    const map = new Map<TaskStatus, Task[]>();
-    for (const status of STATUSES) {
+  const filteredByBucket = useMemo(() => {
+    const map = new Map<CompletionBucket, Task[]>();
+    for (const bucket of BUCKETS) {
       map.set(
-        status,
-        sortByOrder(filteredTasks.filter((task) => task.status === status)),
+        bucket,
+        sortByOrder(
+          filteredTasks.filter((task) => bucketForStatus(task.status) === bucket),
+        ),
       );
     }
     return map;
@@ -417,18 +403,16 @@ export default function TasksPage() {
 
   const hasFilters =
     search.trim() !== "" ||
-    statusFilter !== "ALL" ||
+    completionFilter !== "ALL" ||
     priorityFilter !== "ALL" ||
     goalFilter !== "ALL" ||
-    milestoneFilter !== "ALL" ||
-    dueFilter !== "all";
+    milestoneFilter !== "ALL";
 
   const clearFilters = () => {
     setSearch("");
-    setStatusFilter("ALL");
+    setCompletionFilter("ALL");
     setPriorityFilter("ALL");
     setMilestoneFilter("ALL");
-    setDueFilter("all");
     if (goalFilter !== "ALL") {
       const next = new URLSearchParams(searchParams);
       next.delete("goalId");
@@ -466,10 +450,14 @@ export default function TasksPage() {
     try {
       await updateTask(task.id, { status: nextStatus });
       await invalidateTaskRelated(queryClient);
-      notify(`${t("Task moved to")} ${t(TASK_STATUS_LABELS[nextStatus])}.`);
+      notify(
+        nextStatus === "DONE"
+          ? t("Task marked as completed.")
+          : t("Task marked as not completed."),
+      );
     } catch (error) {
       notify(getApiErrorMessage(error), "error");
-      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
+      await invalidateTaskRelated(queryClient);
     } finally {
       setStatusPendingId(null);
     }
@@ -477,34 +465,25 @@ export default function TasksPage() {
 
   const handleMoveTask = async (task: Task, direction: -1 | 1) => {
     if (reordering) return;
-    const ordered = sortByOrder(
+    const sameStatus = sortByOrder(
       tasks.filter((item) => item.status === task.status),
     );
-    const index = ordered.findIndex((item) => item.id === task.id);
+    const index = sameStatus.findIndex((item) => item.id === task.id);
     const nextIndex = index + direction;
-    if (index < 0 || nextIndex < 0 || nextIndex >= ordered.length) return;
+    if (index < 0 || nextIndex < 0 || nextIndex >= sameStatus.length) return;
 
-    const newOrderIds = ordered.map((item) => item.id);
+    const newOrderIds = sameStatus.map((item) => item.id);
     [newOrderIds[index], newOrderIds[nextIndex]] = [
       newOrderIds[nextIndex],
       newOrderIds[index],
     ];
 
-    const previous = queryClient.getQueryData<Task[]>(queryKeys.tasks);
     setReordering(true);
-    queryClient.setQueryData<Task[]>(queryKeys.tasks, (old) =>
-      old ? applyOrderToTasks(old, task.status, newOrderIds) : old,
-    );
-
     try {
       await reorderTasks(task.status, newOrderIds);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
+      await invalidateTaskRelated(queryClient);
     } catch (error) {
-      if (previous) {
-        queryClient.setQueryData(queryKeys.tasks, previous);
-      }
       notify(getApiErrorMessage(error), "error");
-      await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
     } finally {
       setReordering(false);
     }
@@ -526,95 +505,25 @@ export default function TasksPage() {
 
     const overId = String(over.id);
     const overData = over.data.current as
-      | { type?: string; status?: TaskStatus }
+      | { type?: string; bucket?: CompletionBucket }
       | undefined;
 
-    let targetStatus: TaskStatus;
-    let targetWithoutActive: Task[];
-    let insertIndex: number;
+    const sourceBucket = bucketForStatus(activeTask.status);
+    let targetBucket: CompletionBucket = sourceBucket;
 
-    if (overData?.type === "task") {
-      const overTask = tasksQuery.data.find((task) => task.id === overId);
-      if (!overTask) return;
-      targetStatus = overTask.status;
-      targetWithoutActive = sortByOrder(
-        tasksQuery.data.filter(
-          (task) => task.status === targetStatus && task.id !== activeTask.id,
-        ),
-      );
-      const overIndex = targetWithoutActive.findIndex(
-        (task) => task.id === overId,
-      );
-      insertIndex = overIndex < 0 ? targetWithoutActive.length : overIndex;
+    if (overData?.bucket) {
+      targetBucket = overData.bucket;
+    } else if (overId.startsWith("column-")) {
+      targetBucket = overId.replace("column-", "") as CompletionBucket;
     } else {
-      targetStatus =
-        overData?.status ??
-        (overId.startsWith("column-")
-          ? (overId.replace("column-", "") as TaskStatus)
-          : activeTask.status);
-      targetWithoutActive = sortByOrder(
-        tasksQuery.data.filter(
-          (task) => task.status === targetStatus && task.id !== activeTask.id,
-        ),
-      );
-      insertIndex = targetWithoutActive.length;
+      const overTask = tasksQuery.data.find((task) => task.id === overId);
+      if (overTask) targetBucket = bucketForStatus(overTask.status);
     }
 
-    const targetOrder = [...targetWithoutActive];
-    targetOrder.splice(insertIndex, 0, activeTask);
-    const targetOrderIds = targetOrder.map((task) => task.id);
-
-    if (targetStatus === activeTask.status) {
-      const currentIds = sortByOrder(
-        tasksQuery.data.filter((task) => task.status === targetStatus),
-      ).map((task) => task.id);
-
-      if (
-        currentIds.length === targetOrderIds.length &&
-        currentIds.every((id, index) => id === targetOrderIds[index])
-      ) {
-        return;
-      }
-
-      const previous = tasksQuery.data;
-      queryClient.setQueryData<Task[]>(queryKeys.tasks, (old) =>
-        old ? applyOrderToTasks(old, targetStatus, targetOrderIds) : old,
-      );
-
-      try {
-        await reorderTasks(targetStatus, targetOrderIds);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
-        notify(t("Task order saved."));
-      } catch (error) {
-        queryClient.setQueryData(queryKeys.tasks, previous);
-        notify(getApiErrorMessage(error), "error");
-        await queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
-      }
-      return;
-    }
-
-    const previous = tasksQuery.data;
-    queryClient.setQueryData<Task[]>(queryKeys.tasks, (old) =>
-      old
-        ? applyMoveToTasks(
-            old,
-            activeTask.id,
-            activeTask.status,
-            targetStatus,
-            targetOrderIds,
-          )
-        : old,
-    );
-
-    try {
-      await updateTask(activeTask.id, { status: targetStatus });
-      await reorderTasks(targetStatus, targetOrderIds);
-      await invalidateTaskRelated(queryClient);
-      notify(`${t("Task moved to")} ${t(TASK_STATUS_LABELS[targetStatus])}.`);
-    } catch (error) {
-      queryClient.setQueryData(queryKeys.tasks, previous);
-      notify(getApiErrorMessage(error), "error");
-      await invalidateTaskRelated(queryClient);
+    if (targetBucket !== sourceBucket) {
+      const nextStatus: TaskStatus =
+        targetBucket === "COMPLETED" ? "DONE" : "TODO";
+      await handleStatusChange(activeTask, nextStatus);
     }
   };
 
@@ -660,10 +569,24 @@ export default function TasksPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("Tasks")}
-        description={t("Organize tasks and subtasks in Kanban or list view. Drag cards or use the move buttons and status controls to update progress.")}
+        title={t(periodTitle(period))}
+        description={t(periodDescription(period))}
         actions={
           <>
+            <Link
+              to="/recurring-tasks"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-xs font-semibold text-text-secondary shadow-sm transition hover:bg-surface-hover hover:text-text-primary"
+            >
+              <Repeat2 size={15} />
+              {t("Recurring Tasks")}
+            </Link>
+            <Link
+              to="/calendar"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-xs font-semibold text-text-secondary shadow-sm transition hover:bg-surface-hover hover:text-text-primary"
+            >
+              <CalendarDays size={15} />
+              {t("Calendar")}
+            </Link>
             <div
               role="group"
               aria-label={t("Task view")}
@@ -680,7 +603,7 @@ export default function TasksPage() {
                 }`}
               >
                 <Columns3 size={15} />
-                Kanban
+                {t("Board")}
               </button>
               <button
                 type="button"
@@ -693,48 +616,93 @@ export default function TasksPage() {
                 }`}
               >
                 <Rows3 size={15} />
-                List
+                {t("List")}
               </button>
             </div>
             <Button onClick={openCreateTask}>
               <Plus size={16} />
-              Add task
+              {t("Add task")}
             </Button>
           </>
         }
       />
 
       <section
-        aria-label={t("Task filters")}
-        className="grid gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+        aria-label={t("Period navigation")}
+        className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
       >
-        <div className="relative sm:col-span-2 lg:col-span-1 xl:col-span-2">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={t("Previous period")}
+            onClick={() => setAnchorDate(shiftAnchorDate(anchorDate, period, -1))}
+          >
+            <ChevronLeft size={16} className="rtl:rotate-180" />
+          </Button>
+          <p className="min-w-44 text-center text-sm font-semibold text-text-primary">
+            {periodRangeLabel(anchorDate, period)}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={t("Next period")}
+            onClick={() => setAnchorDate(shiftAnchorDate(anchorDate, period, 1))}
+          >
+            <ChevronRight size={16} className="rtl:rotate-180" />
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="date"
+            aria-label={t("Select date")}
+            value={anchorDate}
+            onChange={(event) => {
+              if (event.target.value) setAnchorDate(event.target.value);
+            }}
+            className="w-auto"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setAnchorDate(todayDateOnly())}
+          >
+            {t("Today")}
+          </Button>
+        </div>
+      </section>
+
+      <section
+        aria-label={t("Task filters")}
+        className="grid gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5"
+      >
+        <div className="relative sm:col-span-2 lg:col-span-1">
           <Search
             size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-muted"
           />
           <Input
             aria-label={t("Search tasks and subtasks")}
             placeholder={t("Search tasks and subtasks...")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="pl-9"
+            className="ps-9"
           />
         </div>
 
         <Select
-          aria-label={t("Filter by status")}
-          value={statusFilter}
+          aria-label={t("Filter by completion")}
+          value={completionFilter}
           onChange={(event) =>
-            setStatusFilter(event.target.value as TaskStatus | "ALL")
+            setCompletionFilter(
+              event.target.value as "ALL" | "ACTIVE" | "COMPLETED",
+            )
           }
         >
-          <option value="ALL">{t("All statuses")}</option>
-          {TASK_STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          <option value="ALL">{t("All tasks")}</option>
+          <option value="ACTIVE">{t("Not completed")}</option>
+          <option value="COMPLETED">{t("Completed")}</option>
         </Select>
 
         <Select
@@ -747,7 +715,7 @@ export default function TasksPage() {
           <option value="ALL">{t("All priorities")}</option>
           {TASK_PRIORITY_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {t(option.label)}
             </option>
           ))}
         </Select>
@@ -778,24 +746,10 @@ export default function TasksPage() {
           ))}
         </Select>
 
-        <div className="flex items-center gap-2">
-          <Select
-            aria-label={t("Filter by due date")}
-            value={dueFilter}
-            onChange={(event) => setDueFilter(event.target.value as DueFilter)}
-          >
-            <option value="all">{t("Any due date")}</option>
-            <option value="overdue">{t("Overdue")}</option>
-            <option value="today">{t("Due today")}</option>
-            <option value="week">{t("Next 7 days")}</option>
-            <option value="hasdate">{t("Has due date")}</option>
-            <option value="nodate">{t("No due date")}</option>
-          </Select>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-5">
           <p className="text-xs text-text-muted tabular-nums">
-            {t("Showing")} {filteredTasks.length} {t("of")} {tasks.length} {t("top-level tasks")}
+            {t("Showing")} {filteredTasks.length} {t("of")} {tasks.length}{" "}
+            {t("top-level tasks")}
           </p>
           {hasFilters ? (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
@@ -820,12 +774,12 @@ export default function TasksPage() {
       ) : tasks.length === 0 ? (
         <EmptyState
           icon={CheckSquare}
-          title={t("No tasks yet")}
-          description={t("Create your first task or break work into subtasks. Tasks can be linked to goals and milestones.")}
+          title={t("No tasks scheduled for this period")}
+          description={t("Create a task for this date range or manage recurring templates to generate occurrences.")}
           action={
             <Button onClick={openCreateTask}>
               <Plus size={16} />
-              Add task
+              {t("Add task")}
             </Button>
           }
         />
@@ -833,7 +787,7 @@ export default function TasksPage() {
         <EmptyState
           icon={Search}
           title={t("No tasks match your filters")}
-          description={t("Try adjusting the search, status, priority, goal, milestone or due date filters.")}
+          description={t("Try adjusting the search, status, priority, goal or milestone filters.")}
           action={
             <Button variant="secondary" onClick={clearFilters}>
               {t("Clear filters")}
@@ -850,16 +804,14 @@ export default function TasksPage() {
         >
           <div
             className={
-              viewMode === "kanban"
-                ? "grid gap-4 md:grid-cols-2 xl:grid-cols-4"
-                : "space-y-5"
+              viewMode === "kanban" ? "grid gap-4 md:grid-cols-2" : "space-y-5"
             }
           >
-            {STATUSES.map((status) => (
+            {BUCKETS.map((bucket) => (
               <TaskGroup
-                key={status}
-                status={status}
-                tasks={filteredByStatus.get(status) ?? []}
+                key={bucket}
+                bucket={bucket}
+                tasks={filteredByBucket.get(bucket) ?? []}
                 variant={viewMode}
                 cardPropsFor={cardPropsFor}
               />
@@ -874,9 +826,11 @@ export default function TasksPage() {
                   {activeDragTask.title}
                 </p>
                 <p className="mt-1 text-xs text-text-secondary">
-                  {TASK_STATUS_LABELS[activeDragTask.status]}
+                  {activeDragTask.status === "DONE"
+                    ? t("Completed")
+                    : t("Not completed")}
                   {isPastDateOnly(activeDragTask.dueDate)
-                    ? " · Past due"
+                    ? ` · ${t("Past due")}`
                     : ""}
                 </p>
               </div>
@@ -897,6 +851,7 @@ export default function TasksPage() {
         goals={goals}
         allTasks={tasks}
         defaultGoalId={goalFilter !== "ALL" ? goalFilter : null}
+        defaultDueDate={anchorDate}
       />
 
       <ConfirmDialog
@@ -921,7 +876,7 @@ export default function TasksPage() {
         error={deleteError}
       >
         {deletingTask && deletingSubtaskCount > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-xs text-text-secondary">
+          <ul className="list-disc space-y-1 ps-5 text-xs text-text-secondary">
             {(deletingTask.subtasks ?? []).map((subtask) => (
               <li key={subtask.id}>{subtask.title}</li>
             ))}

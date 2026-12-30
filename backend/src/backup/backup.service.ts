@@ -4,6 +4,7 @@ import {
   Injectable,
 } from "@nestjs/common";
 import {
+  GoalPeriod,
   GoalStatus,
   Prisma,
   RecurrenceFrequency,
@@ -19,6 +20,7 @@ const BACKUP_APP = "2027 Productivity Planner";
 const BACKUP_SCHEMA_VERSION = 1;
 
 const GOAL_STATUS_VALUES = Object.values(GoalStatus);
+const GOAL_PERIOD_VALUES = Object.values(GoalPeriod);
 const TASK_STATUS_VALUES = Object.values(TaskStatus);
 const TASK_PRIORITY_VALUES = Object.values(TaskPriority);
 const RECURRENCE_FREQUENCY_VALUES = Object.values(RecurrenceFrequency);
@@ -34,6 +36,7 @@ interface BackupGoal {
   title: string;
   description: string | null;
   status: GoalStatus;
+  period?: GoalPeriod;
   startDate: Date | null;
   targetDate: Date | null;
   targetMinutes: number | null;
@@ -318,6 +321,10 @@ function parseGoals(value: unknown): BackupGoal[] {
       title: requireString(obj, "title", path, 150),
       description: requireNullableString(obj, "description", path, 5000),
       status: parseEnumValue(obj.status, GOAL_STATUS_VALUES, `${path}.status`),
+      period:
+        obj.period === undefined || obj.period === null
+          ? GoalPeriod.CUSTOM
+          : parseEnumValue(obj.period, GOAL_PERIOD_VALUES, `${path}.period`),
       startDate: parseNullableDate(obj.startDate, `${path}.startDate`),
       targetDate: parseNullableDate(obj.targetDate, `${path}.targetDate`),
       targetMinutes: parseNullableInt(
@@ -975,6 +982,7 @@ export class BackupService {
               title: goal.title,
               description: goal.description,
               status: goal.status,
+              period: goal.period ?? GoalPeriod.CUSTOM,
               startDate: goal.startDate,
               targetDate: goal.targetDate,
               targetMinutes: goal.targetMinutes,

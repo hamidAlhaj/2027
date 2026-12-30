@@ -154,7 +154,7 @@ export default function CalendarPage() {
 
   const tasksQuery = useQuery({
     queryKey: queryKeys.tasks,
-    queryFn: getTasks,
+    queryFn: () => getTasks(),
   });
 
   const schedulesQuery = useQuery({

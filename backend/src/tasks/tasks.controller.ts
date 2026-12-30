@@ -35,13 +35,25 @@ export class TasksController {
   findAll(
     @CurrentUser() user: AuthenticatedUser,
     @Query("status") status?: TaskStatus,
+    @Query("completed") completed?: string,
     @Query("goalId") goalId?: string,
     @Query("milestoneId") milestoneId?: string,
+    @Query("period") period?: "daily" | "weekly" | "monthly",
+    @Query("date") date?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("tzOffsetMinutes") tzOffsetMinutes?: string,
   ) {
     return this.tasksService.findAll(user.id, {
       status,
+      completed,
       goalId,
       milestoneId,
+      period,
+      date,
+      from,
+      to,
+      tzOffsetMinutes,
     });
   }
 

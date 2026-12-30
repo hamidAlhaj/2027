@@ -38,14 +38,7 @@ function HomeRoute() {
     return <LandingPage />;
   }
 
-  return (
-    <>
-      <ThemeSync />
-      <AppLayout>
-        <DashboardPage />
-      </AppLayout>
-    </>
-  );
+  return <Navigate to="/goals" replace />;
 }
 
 function ProtectedLayout() {
@@ -84,7 +77,7 @@ function PublicOnlyRoute({ children }: { children: ReactNode }) {
   }
 
   if (status === "authenticated") {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/goals" replace />;
   }
 
   return <>{children}</>;
@@ -117,15 +110,19 @@ export default function App() {
           <Route element={<ProtectedLayout />}>
             <Route path="/goals" element={<GoalsPage />} />
             <Route path="/goals/:id" element={<GoalDetailPage />} />
-            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/tasks" element={<Navigate to="/tasks/daily" replace />} />
+            <Route path="/tasks/daily" element={<TasksPage period="daily" />} />
+            <Route path="/tasks/weekly" element={<TasksPage period="weekly" />} />
+            <Route path="/tasks/monthly" element={<TasksPage period="monthly" />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/time-tracking" element={<TimeTrackingPage />} />
             <Route path="/recurring-tasks" element={<RecurringTasksPage />} />
             <Route path="/roadmap" element={<RoadmapPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings/dashboard" element={<DashboardPage />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/goals" replace />} />
         </Routes>
         </I18nProvider>
       </AuthProvider>

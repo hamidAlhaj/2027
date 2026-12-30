@@ -2,12 +2,11 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   ArrowRight,
   CalendarDays,
   Circle,
   CircleCheck,
-  CircleDot,
-  CircleX,
   Clock3,
   ListChecks,
   Milestone,
@@ -26,7 +25,6 @@ import {
 import { PageHeader } from "../../components/ui/PageHeader";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { EmptyState, ErrorState } from "../../components/ui/States";
-import { TASK_STATUS_LABELS } from "../../lib/constants";
 import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
@@ -39,28 +37,10 @@ import { queryKeys } from "../../services/api/queryKeys";
 import type {
   DashboardSummary,
   DashboardTimeTracking,
-  TaskStatus,
   TaskStatusCount,
   UpcomingMilestone,
   UpcomingTask,
 } from "../../types/api";
-
-const TASK_STATUS_ORDER: TaskStatus[] = [
-  "TODO",
-  "IN_PROGRESS",
-  "DONE",
-  "CANCELLED",
-];
-
-const TASK_STATUS_META: Record<
-  TaskStatus,
-  { icon: LucideIcon; tone: string }
-> = {
-  TODO: { icon: Circle, tone: "text-text-muted" },
-  IN_PROGRESS: { icon: CircleDot, tone: "text-info" },
-  DONE: { icon: CircleCheck, tone: "text-success" },
-  CANCELLED: { icon: CircleX, tone: "text-text-muted" },
-};
 
 function isEmptyDashboard(data: DashboardSummary): boolean {
   const { overview, timeTracking, upcomingTasks, upcomingMilestones } = data;
@@ -115,7 +95,7 @@ function StatCard({
           className="inline-flex shrink-0 items-center gap-1 font-semibold text-brand hover:text-brand-hover hover:underline"
         >
           {t("View")}
-          <ArrowRight size={14} />
+          <ArrowRight size={14} className="rtl:rotate-180" />
         </Link>
       </div>
     </article>
@@ -164,7 +144,7 @@ function OverviewCards({ data }: { data: DashboardSummary }) {
           </>
         }
         detail={`${overview.completionRate}% ${t("complete")}`}
-        linkTo="/tasks"
+        linkTo="/tasks/daily"
       >
         <ProgressBar
           className="mt-3"
@@ -195,11 +175,11 @@ function UpcomingTasksCard({ tasks }: { tasks: UpcomingTask[] }) {
         icon={<CalendarDays size={16} />}
         action={
           <Link
-            to="/tasks"
+            to="/tasks/daily"
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
           >
             {t("View all")}
-            <ArrowRight size={14} />
+            <ArrowRight size={14} className="rtl:rotate-180" />
           </Link>
         }
       />
@@ -213,7 +193,7 @@ function UpcomingTasksCard({ tasks }: { tasks: UpcomingTask[] }) {
           {tasks.map((task) => (
             <li key={task.id}>
               <Link
-                to="/tasks"
+                to="/tasks/daily"
                 className="flex flex-col gap-2 px-5 py-3.5 transition hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
@@ -255,7 +235,7 @@ function UpcomingMilestonesCard({
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
           >
             {t("View goals")}
-            <ArrowRight size={14} />
+            <ArrowRight size={14} className="rtl:rotate-180" />
           </Link>
         }
       />
@@ -305,6 +285,8 @@ function TaskStatusCard({
   const counts = new Map(
     tasksByStatus.map((item) => [item.status, item.count]),
   );
+  const completedCount = counts.get("DONE") ?? 0;
+  const notCompletedCount = Math.max(0, totalTasks - completedCount);
 
   return (
     <Card>
@@ -325,26 +307,24 @@ function TaskStatusCard({
           </p>
         ) : (
           <ul className="space-y-3">
-            {TASK_STATUS_ORDER.map((status) => {
-              const meta = TASK_STATUS_META[status];
-              const StatusIcon = meta.icon;
-              const count = counts.get(status) ?? 0;
-
-              return (
-                <li
-                  key={status}
-                  className="flex items-center justify-between gap-3"
-                >
-                  <span className="flex items-center gap-2 text-sm text-text-secondary">
-                    <StatusIcon size={15} className={meta.tone} />
-                    {t(TASK_STATUS_LABELS[status])}
-                  </span>
-                  <span className="text-sm font-semibold text-text-primary tabular-nums">
-                    {count}
-                  </span>
-                </li>
-              );
-            })}
+            <li className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-sm text-text-secondary">
+                <Circle size={15} className="text-text-muted" />
+                {t("Not completed")}
+              </span>
+              <span className="text-sm font-semibold text-text-primary tabular-nums">
+                {notCompletedCount}
+              </span>
+            </li>
+            <li className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-sm text-text-secondary">
+                <CircleCheck size={15} className="text-success" />
+                {t("Completed")}
+              </span>
+              <span className="text-sm font-semibold text-text-primary tabular-nums">
+                {completedCount}
+              </span>
+            </li>
           </ul>
         )}
       </div>
@@ -372,7 +352,7 @@ function TimeTrackingCard({
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover hover:underline"
           >
             {t("Open")}
-            <ArrowRight size={14} />
+            <ArrowRight size={14} className="rtl:rotate-180" />
           </Link>
         }
       />
@@ -481,6 +461,13 @@ export default function DashboardPage() {
   if (isError) {
     return (
       <div className="space-y-6">
+        <Link
+          to="/settings"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft size={16} className="rtl:rotate-180" />
+          {t("Back to Settings")}
+        </Link>
         <PageHeader
           title={t("Dashboard")}
           description={t("Live summary of your productivity plan.")}
@@ -499,6 +486,13 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <Link
+        to="/settings"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
+      >
+        <ArrowLeft size={16} className="rtl:rotate-180" />
+        {t("Back to Settings")}
+      </Link>
       <PageHeader
         title={t("Dashboard")}
         description={t("Live summary of your productivity plan.")}
@@ -526,9 +520,9 @@ export default function DashboardPage() {
             <>
               <Button onClick={() => navigate("/goals")}>
                 {t("Go to Goals")}
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="rtl:rotate-180" />
               </Button>
-              <Button variant="secondary" onClick={() => navigate("/tasks")}>
+              <Button variant="secondary" onClick={() => navigate("/tasks/daily")}>
                 {t("Go to Tasks")}
               </Button>
             </>

@@ -9,7 +9,7 @@ import {
   MinLength,
 } from "class-validator";
 
-import { GoalStatus } from "@prisma/client";
+import { GoalPeriod, GoalStatus } from "@prisma/client";
 
 export class UpdateGoalDto {
   @IsOptional()
@@ -26,6 +26,10 @@ export class UpdateGoalDto {
   @IsOptional()
   @IsEnum(GoalStatus)
   status?: GoalStatus;
+
+  @IsOptional()
+  @IsEnum(GoalPeriod)
+  period?: GoalPeriod;
 
   @IsOptional()
   @IsDateString()

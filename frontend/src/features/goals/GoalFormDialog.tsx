@@ -11,14 +11,22 @@ import {
   minutesToHoursInput,
   toDateInputValue,
 } from "../../lib/dates";
-import { GOAL_STATUS_OPTIONS } from "../../lib/constants";
+import {
+  GOAL_PERIOD_OPTIONS,
+  GOAL_STATUS_OPTIONS,
+} from "../../lib/constants";
 import {
   createGoal,
   updateGoal,
 } from "../../services/api/goals";
 import { invalidateGoalRelated } from "../../services/api/invalidation";
 import { getApiErrorMessage } from "../../services/api/client";
-import type { Goal, GoalPayload, GoalStatus } from "../../types/api";
+import type {
+  Goal,
+  GoalPayload,
+  GoalPeriod,
+  GoalStatus,
+} from "../../types/api";
 
 export function GoalFormDialog({
   open,
@@ -53,6 +61,7 @@ function GoalFormDialogContent({
   const [status, setStatus] = useState<GoalStatus>(
     goal?.status ?? "NOT_STARTED",
   );
+  const [period, setPeriod] = useState<GoalPeriod>(goal?.period ?? "CUSTOM");
   const [startDate, setStartDate] = useState(
     toDateInputValue(goal?.startDate),
   );
@@ -126,6 +135,7 @@ function GoalFormDialogContent({
       title: trimmedTitle,
       description: description.trim() ? description.trim() : null,
       status,
+      period,
       startDate: fromDateInputValue(startDate),
       targetDate: fromDateInputValue(targetDate),
       targetMinutes,
@@ -190,7 +200,7 @@ function GoalFormDialogContent({
           />
         </FormField>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <FormField label={t("Status")} htmlFor={`${formId}-status`}>
             <Select
               id={`${formId}-status`}
@@ -200,6 +210,22 @@ function GoalFormDialogContent({
               }
             >
               {GOAL_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.label)}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          <FormField label={t("Period")} htmlFor={`${formId}-period`}>
+            <Select
+              id={`${formId}-period`}
+              value={period}
+              onChange={(event) =>
+                setPeriod(event.target.value as GoalPeriod)
+              }
+            >
+              {GOAL_PERIOD_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {t(option.label)}
                 </option>

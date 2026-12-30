@@ -3,11 +3,14 @@ import type {
   CreateTimeEntryPayload,
   DailyActivity,
   TimeEntry,
+  TimeEntrySource,
   UpdateTimeEntryPayload,
 } from "../../types/api";
 
 export interface TimeEntryFilters {
   taskId?: string;
+  goalId?: string;
+  source?: TimeEntrySource;
   from?: string;
   to?: string;
   active?: boolean;
@@ -30,6 +33,8 @@ export async function getTimeEntries(
   const params: Record<string, string> = {};
 
   if (filters?.taskId) params.taskId = filters.taskId;
+  if (filters?.goalId) params.goalId = filters.goalId;
+  if (filters?.source) params.source = filters.source;
   if (filters?.from) params.from = filters.from;
   if (filters?.to) params.to = filters.to;
   if (filters?.active) params.active = "true";
