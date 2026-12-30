@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,7 +13,6 @@ import {
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useI18n } from "../../../features/i18n/I18nContext";
 import {
   addMonths,
   eachDayOfInterval,
@@ -38,16 +39,28 @@ import { Card } from "../../../components/ui/Card";
 import { IconButton } from "../../../components/ui/IconButton";
 import { ErrorView, LoadingView } from "../../../components/ui/States";
 import { TextField } from "../../../components/ui/TextField";
+import { useI18n } from "../../../features/i18n/I18nContext";
+import {
+  isTaskCompleted,
+  SCHEDULE_STATUS_OPTIONS,
+} from "../../../lib/constants";
 import {
   combineLocalDateTime,
   formatTime,
   parseDateOnly,
   toDateInput,
+  toTimeInput,
 } from "../../../lib/dates";
-import { getApiErrorMessage } from "../../../services/api/client";
 import { getCalendarEvents } from "../../../services/api/calendar";
+import { getApiErrorMessage } from "../../../services/api/client";
+import { invalidateCalendarRelated } from "../../../services/api/invalidation";
 import { queryKeys } from "../../../services/api/queryKeys";
-import { createSchedule } from "../../../services/api/schedules";
+import {
+  createSchedule,
+  deleteSchedule,
+  getSchedule,
+  updateSchedule,
+} from "../../../services/api/schedules";
 import { useAppTheme } from "../../../theme/ThemeContext";
 import type {
   CalendarEvent,
@@ -57,14 +70,36 @@ import type {
 
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const ARABIC_MONTHS = [
-  "كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران",
-  "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول",
+  "كانون الثاني",
+  "شباط",
+  "آذار",
+  "نيسان",
+  "أيار",
+  "حزيران",
+  "تموز",
+  "آب",
+  "أيلول",
+  "تشرين الأول",
+  "تشرين الثاني",
+  "كانون الأول",
 ];
 const ARABIC_WEEKDAYS = [
-  "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت",
+  "الأحد",
+  "الاثنين",
+  "الثلاثاء",
+  "الأربعاء",
+  "الخميس",
+  "الجمعة",
+  "السبت",
 ];
 const ARABIC_WEEKDAYS_SHORT = [
-  "أحد", "اثن", "ثلا", "أرب", "خمي", "جمع", "سبت",
+  "أحد",
+  "اثن",
+  "ثلا",
+  "أرب",
+  "خمي",
+  "جمع",
+  "سبت",
 ];
 
 function formatCalendarMonth(date: Date, language: "ar" | "en") {
@@ -73,7 +108,11 @@ function formatCalendarMonth(date: Date, language: "ar" | "en") {
     : format(date, "MMMM yyyy");
 }
 
-function formatCalendarDate(date: Date, language: "ar" | "en", includeYear = false) {
+function formatCalendarDate(
+  date: Date,
+  language: "ar" | "en",
+  includeYear = false,
+) {
   if (language === "ar") {
     const weekday = ARABIC_WEEKDAYS[date.getDay()];
     const base = `${weekday}، ${date.getDate()} ${ARABIC_MONTHS[date.getMonth()]}`;
@@ -94,7 +133,7 @@ function eventDate(event: CalendarEvent): Date | null {
 export default function CalendarScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { t, language } = useI18n();
+  const { t, language, isRTL } = useI18n();
   const queryClient = useQueryClient();
 
   const today = useMemo(() => new Date(), []);
@@ -102,10 +141,16 @@ export default function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState(() => today);
 
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(
+    null,
+  );
   const [scheduleTitle, setScheduleTitle] = useState("");
   const [scheduleDescription, setScheduleDescription] = useState("");
   const [scheduleStart, setScheduleStart] = useState("09:00");
   const [scheduleEnd, setScheduleEnd] = useState("10:00");
+  const [scheduleStatus, setScheduleStatus] =
+    useState<ScheduleStatus>("PLANNED");
+  const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [scheduleErrors, setScheduleErrors] = useState<Record<string, string>>(
     {},
   );
@@ -130,7 +175,7 @@ export default function CalendarScreen() {
     queryFn: () => getCalendarEvents(from, to),
   });
 
-  const events = eventsQuery.data ?? [];
+  const events = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data]);
 
   const eventsByDay = useMemo(() => {
     const selected: CalendarEvent[] = [];
@@ -164,29 +209,123 @@ export default function CalendarScreen() {
     setSelectedDate(now);
   };
 
-  const createScheduleMutation = useMutation({
-    mutationFn: createSchedule,
+  const resetScheduleModal = () => {
+    setScheduleModalOpen(false);
+    setEditingScheduleId(null);
+    setScheduleTitle("");
+    setScheduleDescription("");
+    setScheduleStart("09:00");
+    setScheduleEnd("10:00");
+    setScheduleStatus("PLANNED");
+    setScheduleErrors({});
+    setScheduleFormError(null);
+    setLoadingSchedule(false);
+  };
+
+  const saveScheduleMutation = useMutation({
+    mutationFn: (variables: {
+      id: string | null;
+      title: string;
+      description: string | null;
+      startAt: string;
+      endAt: string;
+      status: ScheduleStatus;
+    }) =>
+      variables.id
+        ? updateSchedule(variables.id, {
+            title: variables.title,
+            description: variables.description,
+            startAt: variables.startAt,
+            endAt: variables.endAt,
+            status: variables.status,
+          })
+        : createSchedule({
+            title: variables.title,
+            description: variables.description,
+            startAt: variables.startAt,
+            endAt: variables.endAt,
+            status: variables.status,
+          }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["calendar"] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-      ]);
-      setScheduleModalOpen(false);
-      setScheduleTitle("");
-      setScheduleDescription("");
-      setScheduleStart("09:00");
-      setScheduleEnd("10:00");
-      setScheduleErrors({});
-      setScheduleFormError(null);
+      await invalidateCalendarRelated(queryClient);
+      resetScheduleModal();
     },
     onError: (mutationError) =>
       setScheduleFormError(getApiErrorMessage(mutationError)),
   });
 
-  const openScheduleModal = () => {
+  const deleteScheduleMutation = useMutation({
+    mutationFn: (id: string) => deleteSchedule(id),
+    onSuccess: async () => {
+      await invalidateCalendarRelated(queryClient);
+      resetScheduleModal();
+    },
+    onError: (mutationError) =>
+      Alert.alert(
+        t("Unable to delete schedule"),
+        getApiErrorMessage(mutationError),
+      ),
+  });
+
+  const openCreateScheduleModal = () => {
+    setEditingScheduleId(null);
+    setScheduleTitle("");
+    setScheduleDescription("");
+    setScheduleStart("09:00");
+    setScheduleEnd("10:00");
+    setScheduleStatus("PLANNED");
     setScheduleErrors({});
     setScheduleFormError(null);
     setScheduleModalOpen(true);
+  };
+
+  const openEditScheduleModal = async (event: CalendarEvent) => {
+    const rawId = event.id.startsWith("schedule-")
+      ? event.id.slice("schedule-".length)
+      : event.id;
+    setEditingScheduleId(rawId);
+    setScheduleTitle(event.title);
+    setScheduleDescription("");
+    setScheduleStart(
+      event.start ? toTimeInput(parseISO(event.start)) : "09:00",
+    );
+    setScheduleEnd(event.end ? toTimeInput(parseISO(event.end)) : "10:00");
+    setScheduleStatus((event.status as ScheduleStatus) ?? "PLANNED");
+    setScheduleErrors({});
+    setScheduleFormError(null);
+    setScheduleModalOpen(true);
+    setLoadingSchedule(true);
+
+    try {
+      const full = await getSchedule(rawId);
+      setScheduleTitle(full.title);
+      setScheduleDescription(full.description ?? "");
+      setScheduleStart(toTimeInput(parseISO(full.startAt)));
+      setScheduleEnd(toTimeInput(parseISO(full.endAt)));
+      setScheduleStatus(full.status);
+    } catch {
+      // Keep event values loaded in the modal so user can still inspect or retry.
+    } finally {
+      setLoadingSchedule(false);
+    }
+  };
+
+  const handleConfirmDeleteSchedule = () => {
+    if (!editingScheduleId) return;
+    Alert.alert(
+      t("Delete schedule"),
+      t('Delete "{title}"? This cannot be undone.', {
+        title: scheduleTitle,
+      }),
+      [
+        { text: t("Cancel"), style: "cancel" },
+        {
+          text: t("Delete"),
+          style: "destructive",
+          onPress: () => deleteScheduleMutation.mutate(editingScheduleId),
+        },
+      ],
+    );
   };
 
   const handleSaveSchedule = () => {
@@ -219,18 +358,22 @@ export default function CalendarScreen() {
     setScheduleFormError(null);
     if (Object.keys(errors).length > 0 || !start || !end) return;
 
-    createScheduleMutation.mutate({
+    saveScheduleMutation.mutate({
+      id: editingScheduleId,
       title: trimmedTitle,
       description: scheduleDescription.trim()
         ? scheduleDescription.trim()
         : null,
       startAt: start.toISOString(),
       endAt: end.toISOString(),
+      status: scheduleStatus,
     });
   };
 
   const handleEventPress = (event: CalendarEvent) => {
-    if (event.type === "task" && event.id.startsWith("task-")) {
+    if (event.type === "schedule") {
+      void openEditScheduleModal(event);
+    } else if (event.type === "task" && event.id.startsWith("task-")) {
       router.push(`/tasks/${event.id.slice("task-".length)}`);
     } else if (event.type === "milestone" && event.goalId) {
       router.push(`/goals/${event.goalId}`);
@@ -264,7 +407,9 @@ export default function CalendarScreen() {
           <Text style={[styles.emptyAgendaTitle, { color: colors.textPrimary }]}>
             {t("Nothing scheduled")}
           </Text>
-          <Text style={[styles.emptyAgendaText, { color: colors.textSecondary }]}>
+          <Text
+            style={[styles.emptyAgendaText, { color: colors.textSecondary }]}
+          >
             {t("No tasks, milestones or schedules on this day.")}
           </Text>
         </Card>
@@ -276,28 +421,33 @@ export default function CalendarScreen() {
         {eventsByDay.map((event, index) => {
           const start = event.allDay ? null : parseISO(event.start);
           const end = event.end ? parseISO(event.end) : null;
-          const navigable =
-            (event.type === "task" && event.id.startsWith("task-")) ||
-            (event.type === "milestone" && Boolean(event.goalId));
+          const isStruck =
+            event.type === "milestone"
+              ? Boolean(event.isCompleted)
+              : event.type === "task"
+                ? isTaskCompleted(event.status as TaskStatus)
+                : event.status === "COMPLETED" || event.status === "CANCELLED";
 
           return (
             <Pressable
               key={event.id}
               onPress={() => handleEventPress(event)}
-              disabled={!navigable}
-              accessibilityRole={navigable ? "button" : undefined}
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.agendaRow,
                 index > 0 && {
                   borderTopWidth: 1,
                   borderTopColor: colors.border,
                 },
-                pressed && navigable && { backgroundColor: colors.surfaceHover },
+                pressed && { backgroundColor: colors.surfaceHover },
               ]}
             >
               <View style={styles.agendaTime}>
                 <Text
-                  style={[styles.agendaTimeText, { color: colors.textSecondary }]}
+                  style={[
+                    styles.agendaTimeText,
+                    { color: colors.textSecondary },
+                  ]}
                 >
                   {event.allDay
                     ? t("All day")
@@ -322,13 +472,8 @@ export default function CalendarScreen() {
                   style={[
                     styles.agendaTitle,
                     {
-                      color: colors.textPrimary,
-                      textDecorationLine:
-                        event.isCompleted ||
-                        event.status === "DONE" ||
-                        event.status === "CANCELLED"
-                          ? "line-through"
-                          : "none",
+                      color: isStruck ? colors.textMuted : colors.textPrimary,
+                      textDecorationLine: isStruck ? "line-through" : "none",
                     },
                   ]}
                   numberOfLines={2}
@@ -344,26 +489,32 @@ export default function CalendarScreen() {
                     <TaskStatusBadge status={event.status as TaskStatus} />
                   ) : (
                     <SimplePill
-                      label={event.isCompleted ? t("Completed") : t("Milestone")}
+                      label={event.isCompleted ? "Completed" : "Milestone"}
                       tone={event.isCompleted ? "brand" : "warning"}
                     />
                   )}
                 </View>
               </View>
 
-              {navigable ? (
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={colors.textMuted}
-                />
-              ) : null}
+              <Ionicons
+                name={isRTL ? "chevron-back" : "chevron-forward"}
+                size={16}
+                color={colors.textMuted}
+              />
             </Pressable>
           );
         })}
       </Card>
     );
   };
+
+  const weekdayLabels =
+    language === "ar"
+      ? ARABIC_WEEKDAYS_SHORT.slice(1).concat(ARABIC_WEEKDAYS_SHORT[0])
+      : WEEKDAY_LABELS;
+
+  const isBusy =
+    saveScheduleMutation.isPending || deleteScheduleMutation.isPending;
 
   return (
     <ScreenContainer>
@@ -379,11 +530,21 @@ export default function CalendarScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={eventsQuery.isFetching && !eventsQuery.isPending}
+            onRefresh={() => void eventsQuery.refetch()}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
         <Card style={styles.calendarCard}>
           <View style={styles.monthHeader}>
             <IconButton
-              icon="chevron-back"
+              icon={isRTL ? "chevron-forward" : "chevron-back"}
               accessibilityLabel={t("Previous month")}
               onPress={() => changeMonth(-1)}
             />
@@ -391,14 +552,14 @@ export default function CalendarScreen() {
               {formatCalendarMonth(monthDate, language)}
             </Text>
             <IconButton
-              icon="chevron-forward"
+              icon={isRTL ? "chevron-back" : "chevron-forward"}
               accessibilityLabel={t("Next month")}
               onPress={() => changeMonth(1)}
             />
           </View>
 
           <View style={styles.weekdayRow}>
-            {(language === "ar" ? ARABIC_WEEKDAYS_SHORT.slice(1).concat(ARABIC_WEEKDAYS_SHORT[0]) : WEEKDAY_LABELS).map((label) => (
+            {weekdayLabels.map((label) => (
               <Text
                 key={label}
                 style={[styles.weekdayLabel, { color: colors.textMuted }]}
@@ -416,7 +577,9 @@ export default function CalendarScreen() {
               const dayEvents = eventsForDay(day);
               const hasSchedule = dayEvents.some((e) => e.type === "schedule");
               const hasTask = dayEvents.some((e) => e.type === "task");
-              const hasMilestone = dayEvents.some((e) => e.type === "milestone");
+              const hasMilestone = dayEvents.some(
+                (e) => e.type === "milestone",
+              );
 
               return (
                 <Pressable
@@ -481,24 +644,26 @@ export default function CalendarScreen() {
 
           <View style={[styles.legend, { borderTopColor: colors.border }]}>
             <View style={styles.legendItem}>
-              <View
-                style={[styles.dot, { backgroundColor: colors.brand }]}
-              />
-              <Text style={[styles.legendText, { color: colors.textSecondary }]}>
+              <View style={[styles.dot, { backgroundColor: colors.brand }]} />
+              <Text
+                style={[styles.legendText, { color: colors.textSecondary }]}
+              >
                 {t("Schedule")}
               </Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.dot, { backgroundColor: colors.info }]} />
-              <Text style={[styles.legendText, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.legendText, { color: colors.textSecondary }]}
+              >
                 {t("Task due")}
               </Text>
             </View>
             <View style={styles.legendItem}>
-              <View
-                style={[styles.dot, { backgroundColor: colors.warning }]}
-              />
-              <Text style={[styles.legendText, { color: colors.textSecondary }]}>
+              <View style={[styles.dot, { backgroundColor: colors.warning }]} />
+              <Text
+                style={[styles.legendText, { color: colors.textSecondary }]}
+              >
                 {t("Milestone")}
               </Text>
             </View>
@@ -506,7 +671,7 @@ export default function CalendarScreen() {
         </Card>
 
         <View style={styles.agendaHeader}>
-          <View>
+          <View style={styles.agendaHeaderText}>
             <Text style={[styles.agendaDate, { color: colors.textPrimary }]}>
               {formatCalendarDate(selectedDate, language)}
             </Text>
@@ -515,14 +680,30 @@ export default function CalendarScreen() {
               {eventsByDay.length === 1 ? t("item") : t("items")}
             </Text>
           </View>
-          <Button
-            label={t("Add schedule")}
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            onPress={openScheduleModal}
-            icon={<Ionicons name="add" size={16} color={colors.textPrimary} />}
-          />
+          <View style={styles.agendaActions}>
+            <Button
+              label={t("Task")}
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onPress={() =>
+                router.push(`/task-form?dueDate=${toDateInput(selectedDate)}`)
+              }
+              icon={
+                <Ionicons name="add" size={16} color={colors.textPrimary} />
+              }
+            />
+            <Button
+              label={t("Schedule")}
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
+              onPress={openCreateScheduleModal}
+              icon={
+                <Ionicons name="add" size={16} color={colors.textPrimary} />
+              }
+            />
+          </View>
         </View>
 
         {renderAgenda()}
@@ -533,7 +714,7 @@ export default function CalendarScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => {
-          if (!createScheduleMutation.isPending) setScheduleModalOpen(false);
+          if (!isBusy) resetScheduleModal();
         }}
       >
         <KeyboardAvoidingView
@@ -547,9 +728,11 @@ export default function CalendarScreen() {
             ]}
           >
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-              {t("Add schedule")}
+              {editingScheduleId ? t("Edit schedule") : t("Add schedule")}
             </Text>
-            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>
+            <Text
+              style={[styles.modalSubtitle, { color: colors.textSecondary }]}
+            >
               {formatCalendarDate(selectedDate, language, true)}
             </Text>
 
@@ -560,7 +743,7 @@ export default function CalendarScreen() {
               placeholder={t("e.g. Deep work session")}
               maxLength={200}
               error={scheduleErrors.title}
-              editable={!createScheduleMutation.isPending}
+              editable={!isBusy && !loadingSchedule}
               required
             />
 
@@ -573,7 +756,7 @@ export default function CalendarScreen() {
                   placeholder="09:00"
                   keyboardType="numbers-and-punctuation"
                   error={scheduleErrors.start}
-                  editable={!createScheduleMutation.isPending}
+                  editable={!isBusy && !loadingSchedule}
                   required
                 />
               </View>
@@ -585,11 +768,50 @@ export default function CalendarScreen() {
                   placeholder="10:00"
                   keyboardType="numbers-and-punctuation"
                   error={scheduleErrors.end}
-                  editable={!createScheduleMutation.isPending}
+                  editable={!isBusy && !loadingSchedule}
                   required
                 />
               </View>
             </View>
+
+            {editingScheduleId ? (
+              <View style={styles.statusRow}>
+                {SCHEDULE_STATUS_OPTIONS.map((option) => {
+                  const selected = scheduleStatus === option.value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => setScheduleStatus(option.value)}
+                      disabled={isBusy}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={[
+                        styles.statusChip,
+                        {
+                          backgroundColor: selected
+                            ? colors.brand
+                            : colors.surfaceMuted,
+                          borderColor: selected ? colors.brand : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusChipText,
+                          {
+                            color: selected
+                              ? colors.onBrand
+                              : colors.textSecondary,
+                          },
+                        ]}
+                      >
+                        {t(option.label)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             <TextField
               label={t("Description")}
@@ -597,7 +819,7 @@ export default function CalendarScreen() {
               onChangeText={setScheduleDescription}
               placeholder={t("Optional details")}
               multiline
-              editable={!createScheduleMutation.isPending}
+              editable={!isBusy && !loadingSchedule}
             />
 
             {scheduleFormError ? (
@@ -621,20 +843,46 @@ export default function CalendarScreen() {
               <Button
                 label={t("Cancel")}
                 variant="secondary"
-                onPress={() => setScheduleModalOpen(false)}
-                disabled={createScheduleMutation.isPending}
+                onPress={resetScheduleModal}
+                disabled={isBusy}
                 style={styles.modalAction}
               />
               <Button
                 label={
-                  createScheduleMutation.isPending ? t("Saving...") : t("Add")
+                  saveScheduleMutation.isPending
+                    ? t("Saving...")
+                    : editingScheduleId
+                      ? t("Save")
+                      : t("Add")
                 }
                 onPress={handleSaveSchedule}
-                loading={createScheduleMutation.isPending}
-                disabled={createScheduleMutation.isPending}
+                loading={saveScheduleMutation.isPending}
+                disabled={isBusy || loadingSchedule}
                 style={styles.modalAction}
               />
             </View>
+
+            {editingScheduleId ? (
+              <Button
+                label={
+                  deleteScheduleMutation.isPending
+                    ? t("Deleting...")
+                    : t("Delete schedule")
+                }
+                variant="dangerGhost"
+                size="sm"
+                onPress={handleConfirmDeleteSchedule}
+                loading={deleteScheduleMutation.isPending}
+                disabled={isBusy}
+                icon={
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color={colors.crimson}
+                  />
+                }
+              />
+            ) : null}
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -722,7 +970,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  agendaHeaderText: {
+    flexShrink: 1,
+  },
+  agendaActions: {
+    flexDirection: "row",
+    gap: 8,
   },
   agendaDate: {
     fontSize: 16,
@@ -757,7 +1013,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   agendaTime: {
-    width: 56,
+    width: 58,
     gap: 1,
   },
   agendaTimeText: {
@@ -806,6 +1062,21 @@ const styles = StyleSheet.create({
   },
   timeField: {
     flex: 1,
+  },
+  statusRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  statusChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  statusChipText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   errorBanner: {
     borderWidth: 1,

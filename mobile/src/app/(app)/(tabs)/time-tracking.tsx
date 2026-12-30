@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer, ScreenHeader } from "../../../components/layout/Screen";
+import { SimplePill } from "../../../components/ui/Badges";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { IconButton } from "../../../components/ui/IconButton";
@@ -24,9 +27,10 @@ import { ErrorView, LoadingView } from "../../../components/ui/States";
 import { TextField } from "../../../components/ui/TextField";
 import { useI18n } from "../../../features/i18n/I18nContext";
 import {
-  elapsedSeconds,
+  formatCountdownSeconds,
   formatDateOnly,
-  formatElapsed,
+  formatDurationSeconds,
+  formatHours,
   formatMinutes,
   formatTime,
   isValidDateInputValue,
@@ -34,6 +38,14 @@ import {
   toDateInput,
   todayDateOnly,
 } from "../../../lib/dates";
+import {
+  computeActiveTimerSnapshot,
+  DEFAULT_COUNTDOWN_MINUTES,
+  isTimeEntryPaused,
+  POMODORO_BREAK_SECONDS,
+  POMODORO_FOCUS_SECONDS,
+  type TimerDisplayMode,
+} from "../../../lib/timerAccounting";
 import { getApiErrorMessage } from "../../../services/api/client";
 import { getGoals } from "../../../services/api/goals";
 import { invalidateTimeRelated } from "../../../services/api/invalidation";
@@ -44,6 +56,9 @@ import {
   deleteTimeEntry,
   getDailyActivity,
   getTimeEntries,
+  pauseTimeEntry,
+  resumeTimeEntry,
+  stopTimeEntry,
   updateTimeEntry,
 } from "../../../services/api/timeEntries";
 import { useAppTheme } from "../../../theme/ThemeContext";
@@ -57,8 +72,7 @@ import type {
 
 const NO_GOAL = "__none__";
 const NO_TASK = "__none__";
-const POMODORO_FOCUS_SECONDS = 25 * 60;
-const POMODORO_BREAK_SECONDS = 5 * 60;
+const COUNTDOWN_PRESETS = [15, 25, 45, 60];
 
 interface TaskOption {
   id: string;
@@ -92,16 +106,9 @@ function flattenTaskOptionsForGoal(
   return options;
 }
 
-function formatCountdown(totalSeconds: number): string {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const minutes = Math.floor(safe / 60);
-  const seconds = safe % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-function createSessionId(): string {
+function createSessionId(prefix: string): string {
   const random = Math.random().toString(36).slice(2, 10);
-  return `pomodoro-${Date.now()}-${random}`;
+  return `${prefix}-${Date.now()}-${random}`;
 }
 
 function entryDateLabel(entry: TimeEntry): string {
@@ -114,6 +121,7 @@ export default function TimeTrackingScreen() {
   const { t, isRTL } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{ goalId?: string; taskId?: string }>();
 
   const entriesQuery = useQuery({
     queryKey: queryKeys.timeEntries,
@@ -134,21 +142,38 @@ export default function TimeTrackingScreen() {
 
   const activeEntry = entries.find((entry) => entry.endAt === null) ?? null;
   const activeEntryId = activeEntry?.id;
-  const activeIsPomodoro = activeEntry?.source === "POMODORO";
+  const activePaused = activeEntry ? isTimeEntryPaused(activeEntry) : false;
 
   const [tab, setTab] = useState<"track" | "daily">("track");
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [timerKind, setTimerKind] = useState<"standard" | "pomodoro">("standard");
+  const [timerMode, setTimerMode] = useState<TimerDisplayMode>("pomodoro");
+  const [countdownMinutesText, setCountdownMinutesText] = useState(
+    String(DEFAULT_COUNTDOWN_MINUTES),
+  );
   const [breakEndsAt, setBreakEndsAt] = useState<number | null>(null);
-  const pomodoroSessionRef = useRef<string | null>(null);
-  const completedPomodoroRef = useRef<string | null>(null);
+  const clientSessionRef = useRef<string | null>(null);
+  const autoCompletedRef = useRef<string | null>(null);
+  const appliedParamsRef = useRef<string>("");
 
+  // Sync timer clock and server state whenever the app returns to foreground.
   useEffect(() => {
-    if (!activeEntryId && breakEndsAt === null) return;
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        setNowMs(Date.now());
+        void invalidateTimeRelated(queryClient);
+      }
+    });
+    return () => subscription.remove();
+  }, [queryClient]);
+
+  // Tick once per second strictly while running or during a break.
+  useEffect(() => {
+    const shouldTick = (activeEntryId && !activePaused) || breakEndsAt !== null;
+    if (!shouldTick) return;
 
     const interval = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(interval);
-  }, [activeEntryId, breakEndsAt]);
+  }, [activeEntryId, activePaused, breakEndsAt]);
 
   useEffect(() => {
     if (breakEndsAt !== null && nowMs >= breakEndsAt) {
@@ -161,12 +186,38 @@ export default function TimeTrackingScreen() {
     ? Math.ceil((breakEndsAt - nowMs) / 1000)
     : 0;
 
-  // Timer / Pomodoro setup
+  // Timer setup
   const [timerGoalId, setTimerGoalId] = useState(NO_GOAL);
   const [timerTaskId, setTimerTaskId] = useState(NO_TASK);
   const [timerGoalPickerOpen, setTimerGoalPickerOpen] = useState(false);
   const [timerTaskPickerOpen, setTimerTaskPickerOpen] = useState(false);
   const [timerError, setTimerError] = useState<string | null>(null);
+
+  // Apply deep-link params (e.g. from Goal Details / Task Details) once per param combo.
+  useEffect(() => {
+    const pGoal = typeof params.goalId === "string" ? params.goalId : "";
+    const pTask = typeof params.taskId === "string" ? params.taskId : "";
+    const key = `${pGoal}|${pTask}`;
+    if (!pGoal && !pTask) return;
+    if (appliedParamsRef.current === key) return;
+
+    if (pGoal && goals.some((g) => g.id === pGoal)) {
+      setTimerGoalId(pGoal);
+      if (pTask && tasks.some((item) => item.id === pTask)) {
+        setTimerTaskId(pTask);
+      } else {
+        setTimerTaskId(NO_TASK);
+      }
+      appliedParamsRef.current = key;
+    } else if (!pGoal && pTask) {
+      const matched = tasks.find((item) => item.id === pTask);
+      if (matched) {
+        if (matched.goalId) setTimerGoalId(matched.goalId);
+        setTimerTaskId(matched.id);
+        appliedParamsRef.current = key;
+      }
+    }
+  }, [params.goalId, params.taskId, goals, tasks]);
 
   // Manual entry form
   const [formOpen, setFormOpen] = useState(false);
@@ -195,23 +246,22 @@ export default function TimeTrackingScreen() {
       goalId: string;
       taskId: string | null;
       source: "TIMER" | "POMODORO";
-      clientSessionId?: string;
+      plannedSeconds?: number;
+      clientSessionId: string;
     }) =>
       createTimeEntry({
         startAt: new Date().toISOString(),
         goalId: payload.goalId,
         taskId: payload.taskId,
         source: payload.source,
-        ...(payload.clientSessionId
-          ? { clientSessionId: payload.clientSessionId }
-          : {}),
+        plannedSeconds: payload.plannedSeconds,
+        clientSessionId: payload.clientSessionId,
       }),
-    onSuccess: async (_saved, variables) => {
+    onSuccess: async () => {
       setTimerError(null);
+      setBreakEndsAt(null);
       setNowMs(Date.now());
-      if (variables.source === "POMODORO") {
-        pomodoroSessionRef.current = null;
-      }
+      clientSessionRef.current = null;
       await invalidateTimeRelated(queryClient);
     },
     onError: async (error) => {
@@ -220,29 +270,48 @@ export default function TimeTrackingScreen() {
     },
   });
 
+  const pauseMutation = useMutation({
+    mutationFn: (id: string) => pauseTimeEntry(id),
+    onSuccess: async () => {
+      setTimerError(null);
+      setNowMs(Date.now());
+      await invalidateTimeRelated(queryClient);
+    },
+    onError: async (error) => {
+      Alert.alert(t("Unable to pause timer"), getApiErrorMessage(error));
+      await invalidateTimeRelated(queryClient);
+    },
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: (id: string) => resumeTimeEntry(id),
+    onSuccess: async () => {
+      setTimerError(null);
+      setNowMs(Date.now());
+      await invalidateTimeRelated(queryClient);
+    },
+    onError: async (error) => {
+      Alert.alert(t("Unable to resume timer"), getApiErrorMessage(error));
+      await invalidateTimeRelated(queryClient);
+    },
+  });
+
   const stopMutation = useMutation({
     mutationFn: (variables: {
       entry: TimeEntry;
-      endAt?: string;
       completedPomodoro?: boolean;
-      breakAfterSeconds?: number;
-    }) => {
-      const minimumEnd = new Date(variables.entry.startAt).getTime() + 1000;
-      const endAt =
-        variables.endAt ??
-        new Date(Math.max(Date.now(), minimumEnd)).toISOString();
-      return updateTimeEntry(variables.entry.id, { endAt });
-    },
+      completedCountdown?: boolean;
+    }) => stopTimeEntry(variables.entry.id),
     onSuccess: async (_data, variables) => {
       setTimerError(null);
+      autoCompletedRef.current = null;
+      setNowMs(Date.now());
 
       if (variables.completedPomodoro) {
-        completedPomodoroRef.current = null;
-        setBreakEndsAt(
-          Date.now() + (variables.breakAfterSeconds ?? POMODORO_BREAK_SECONDS) * 1000,
-        );
-        setNowMs(Date.now());
+        setBreakEndsAt(Date.now() + POMODORO_BREAK_SECONDS * 1000);
         Alert.alert(t("Focus complete. Take a 5 minute break."));
+      } else if (variables.completedCountdown) {
+        Alert.alert(t("Countdown finished and saved."));
       }
 
       await invalidateTimeRelated(queryClient);
@@ -253,29 +322,34 @@ export default function TimeTrackingScreen() {
     },
   });
 
-  // Auto-save a Pomodoro focus session after 25 minutes, exactly once.
+  const activeSnapshot = activeEntry
+    ? computeActiveTimerSnapshot(activeEntry, nowMs)
+    : null;
+
+  // Auto-stop Pomodoro focus or countdown exactly once when remaining reaches 0.
   useEffect(() => {
-    if (!activeEntry || activeEntry.source !== "POMODORO") {
-      if (!activeEntry) completedPomodoroRef.current = null;
+    if (!activeEntry || !activeSnapshot) {
+      if (!activeEntry) autoCompletedRef.current = null;
       return;
     }
-
-    const targetEndMs =
-      new Date(activeEntry.startAt).getTime() + POMODORO_FOCUS_SECONDS * 1000;
+    if (activeSnapshot.isPaused) return;
+    if (activeSnapshot.mode === "elapsed") return;
 
     if (
-      nowMs >= targetEndMs &&
-      completedPomodoroRef.current !== activeEntry.id &&
-      !stopMutation.isPending
+      activeSnapshot.totalSeconds > 0 &&
+      activeSnapshot.remainingSeconds <= 0 &&
+      autoCompletedRef.current !== activeEntry.id &&
+      !stopMutation.isPending &&
+      !pauseMutation.isPending
     ) {
-      completedPomodoroRef.current = activeEntry.id;
+      autoCompletedRef.current = activeEntry.id;
       stopMutation.mutate({
         entry: activeEntry,
-        endAt: new Date(targetEndMs).toISOString(),
-        completedPomodoro: true,
+        completedPomodoro: activeSnapshot.mode === "pomodoro",
+        completedCountdown: activeSnapshot.mode === "countdown",
       });
     }
-  }, [activeEntry, nowMs, stopMutation]);
+  }, [activeEntry, activeSnapshot, stopMutation, pauseMutation.isPending]);
 
   const saveMutation = useMutation({
     mutationFn: (variables: {
@@ -308,10 +382,8 @@ export default function TimeTrackingScreen() {
     (total, entry) => total + (entry.durationMinutes ?? 0),
     0,
   );
-  const activeElapsed = activeEntry
-    ? elapsedSeconds(activeEntry.startAt, nowMs)
-    : 0;
-  const activeMinutes = Math.floor(activeElapsed / 60);
+  const activeElapsedSeconds = activeSnapshot?.elapsedSeconds ?? 0;
+  const activeMinutes = Math.floor(activeElapsedSeconds / 60);
   const totalTracked = completedMinutes + activeMinutes;
 
   const goalPickerOptions = goals.map((goal) => ({
@@ -338,6 +410,9 @@ export default function TimeTrackingScreen() {
   ];
 
   const selectedTimerGoal = goals.find((goal) => goal.id === timerGoalId);
+  const activeGoal = activeEntry?.goalId
+    ? goals.find((goal) => goal.id === activeEntry.goalId)
+    : undefined;
   const selectedTimerTask = timerTaskOptions.find(
     (task) => task.id === timerTaskId,
   );
@@ -360,7 +435,9 @@ export default function TimeTrackingScreen() {
   const openCreateEntry = () => {
     setEditingEntry(null);
     resetForm();
-    if (goals.length === 1) {
+    if (selectedTimerGoal) {
+      setFormGoalId(selectedTimerGoal.id);
+    } else if (goals.length === 1) {
       setFormGoalId(goals[0].id);
     }
     setFormOpen(true);
@@ -438,10 +515,6 @@ export default function TimeTrackingScreen() {
       errors.minutes = t("Duration must be between 1 minute and 24 hours.");
     }
 
-    if (minutes > 59 && !errors.minutes) {
-      errors.minutes = t("Minutes must be a whole number between 0 and 59.");
-    }
-
     if (!isValidDateInputValue(trimmedDate)) {
       errors.date = t("Use the format YYYY-MM-DD.");
     }
@@ -484,7 +557,7 @@ export default function TimeTrackingScreen() {
     }
   };
 
-  const handleStartTimer = (source: "TIMER" | "POMODORO") => {
+  const handleStartTimer = () => {
     setTimerError(null);
 
     if (timerGoalId === NO_GOAL) {
@@ -492,53 +565,123 @@ export default function TimeTrackingScreen() {
       return;
     }
 
-    setNowMs(Date.now());
+    let source: "TIMER" | "POMODORO" = "TIMER";
+    let plannedSeconds: number | undefined;
 
-    if (source === "POMODORO") {
-      if (!pomodoroSessionRef.current) {
-        pomodoroSessionRef.current = createSessionId();
+    if (timerMode === "pomodoro") {
+      source = "POMODORO";
+      plannedSeconds = POMODORO_FOCUS_SECONDS;
+    } else if (timerMode === "countdown") {
+      const minutes = Number(countdownMinutesText.trim());
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+        setTimerError(
+          t("Countdown duration must be between 1 and 1440 minutes."),
+        );
+        return;
       }
-      startTimerMutation.mutate({
-        goalId: timerGoalId,
-        taskId: timerTaskId === NO_TASK ? null : timerTaskId,
-        source,
-        clientSessionId: pomodoroSessionRef.current,
-      });
-      return;
+      plannedSeconds = minutes * 60;
     }
 
+    if (!clientSessionRef.current) {
+      clientSessionRef.current = createSessionId(timerMode);
+    }
+
+    setNowMs(Date.now());
     startTimerMutation.mutate({
       goalId: timerGoalId,
       taskId: timerTaskId === NO_TASK ? null : timerTaskId,
       source,
+      plannedSeconds,
+      clientSessionId: clientSessionRef.current,
     });
   };
 
+  const renderGoalProgressPill = (goal?: Goal) => {
+    if (!goal) return null;
+    return (
+      <View
+        style={[
+          styles.goalProgressBox,
+          { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+        ]}
+      >
+        <View style={styles.goalProgressRow}>
+          <Text
+            style={[styles.goalProgressTitle, { color: colors.textPrimary }]}
+            numberOfLines={1}
+          >
+            {goal.title}
+          </Text>
+          <Text style={[styles.goalProgressValue, { color: colors.brand }]}>
+            {formatHours(goal.loggedMinutes)}
+            {goal.targetMinutes ? ` / ${formatHours(goal.targetMinutes)}` : ""}
+          </Text>
+        </View>
+        {goal.targetMinutes ? (
+          <>
+            <ProgressBar
+              percent={goal.progressPercent ?? 0}
+              height={5}
+            />
+            <Text style={[styles.goalProgressMeta, { color: colors.textSecondary }]}>
+              {formatHours(goal.remainingMinutes ?? 0)} {t("remaining")}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    );
+  };
+
   const renderTimerCard = () => {
-    if (activeEntry) {
-      const isPomodoroActive = activeIsPomodoro;
-      const remainingPomodoro = Math.max(
-        0,
-        POMODORO_FOCUS_SECONDS - activeElapsed,
-      );
-      const pomodoroPercent =
-        (activeElapsed / POMODORO_FOCUS_SECONDS) * 100;
+    if (activeEntry && activeSnapshot) {
+      const paused = activeSnapshot.isPaused;
+      const isPomodoro = activeSnapshot.mode === "pomodoro";
+      const isCountdown = activeSnapshot.mode === "countdown";
+      const isBusy =
+        pauseMutation.isPending ||
+        resumeMutation.isPending ||
+        stopMutation.isPending;
+
+      const badgeLabel = paused
+        ? t("TIMER PAUSED")
+        : isPomodoro
+          ? t("Focus session").toUpperCase()
+          : isCountdown
+            ? t("COUNTDOWN RUNNING")
+            : t("TIMER RUNNING");
+
+      const displayTime =
+        isPomodoro || isCountdown
+          ? formatCountdownSeconds(activeSnapshot.remainingSeconds)
+          : formatDurationSeconds(activeSnapshot.elapsedSeconds);
 
       return (
         <Card
           style={[
             styles.timerCard,
-            { backgroundColor: colors.brandSoft, borderColor: colors.brand },
+            {
+              backgroundColor: paused ? colors.warningSoft : colors.brandSoft,
+              borderColor: paused ? colors.warning : colors.brand,
+            },
           ]}
         >
           <View style={styles.timerRunningLabel}>
-            <View style={[styles.liveDot, { backgroundColor: colors.brand }]} />
-            <Text style={[styles.timerLabel, { color: colors.brand }]}>
-              {isPomodoroActive
-                ? t("Focus session").toUpperCase()
-                : t("TIMER RUNNING")}
+            <View
+              style={[
+                styles.liveDot,
+                { backgroundColor: paused ? colors.warning : colors.brand },
+              ]}
+            />
+            <Text
+              style={[
+                styles.timerLabel,
+                { color: paused ? colors.warning : colors.brand },
+              ]}
+            >
+              {badgeLabel}
             </Text>
           </View>
+
           <Text
             style={[styles.timerTaskTitle, { color: colors.textPrimary }]}
             numberOfLines={2}
@@ -560,50 +703,63 @@ export default function TimeTrackingScreen() {
             {formatTime(activeEntry.startAt)}
           </Text>
 
-          {isPomodoroActive ? (
-            <>
-              <Text
-                style={[styles.elapsed, { color: colors.textPrimary }]}
-                accessibilityLabel={`${t("Focus remaining")} ${formatCountdown(
-                  remainingPomodoro,
-                )}`}
-              >
-                {formatCountdown(remainingPomodoro)}
-              </Text>
-              <ProgressBar percent={pomodoroPercent} height={6} />
-              <Text
-                style={[styles.timerHelp, { color: colors.textSecondary }]}
-              >
-                {t("Break time is never recorded as productive time.")}
-              </Text>
-            </>
-          ) : (
-            <Text
-              style={[styles.elapsed, { color: colors.textPrimary }]}
-              accessibilityLabel={`Elapsed time ${formatElapsed(
-                activeEntry.startAt,
-                nowMs,
-              )}`}
-            >
-              {formatElapsed(activeEntry.startAt, nowMs)}
-            </Text>
-          )}
+          <Text
+            style={[styles.elapsed, { color: colors.textPrimary }]}
+            accessibilityLabel={displayTime}
+          >
+            {displayTime}
+          </Text>
 
-          <Button
-            label={
-              stopMutation.isPending
-                ? t("Stopping...")
-                : isPomodoroActive
-                  ? t("Stop focus")
-                  : t("Stop timer")
-            }
-            onPress={() => stopMutation.mutate({ entry: activeEntry })}
-            loading={stopMutation.isPending}
-            disabled={stopMutation.isPending}
-            icon={
-              <Ionicons name="stop" size={16} color={colors.onBrand} />
-            }
-          />
+          {isPomodoro || isCountdown ? (
+            <ProgressBar percent={activeSnapshot.progress * 100} height={8} />
+          ) : null}
+
+          <Text style={[styles.timerHelp, { color: colors.textSecondary }]}>
+            {paused
+              ? t("Paused time is never counted toward your goal.")
+              : isPomodoro
+                ? t("Break time is never recorded as productive time.")
+                : t("Focused time is saved on the server and synced across devices.")}
+          </Text>
+
+          {renderGoalProgressPill(activeGoal)}
+
+          <View style={styles.timerControlsRow}>
+            {paused ? (
+              <Button
+                label={resumeMutation.isPending ? t("Resuming...") : t("Resume")}
+                variant="secondary"
+                onPress={() => resumeMutation.mutate(activeEntry.id)}
+                loading={resumeMutation.isPending}
+                disabled={isBusy}
+                style={styles.controlFlex}
+                icon={
+                  <Ionicons name="play" size={16} color={colors.textPrimary} />
+                }
+              />
+            ) : (
+              <Button
+                label={pauseMutation.isPending ? t("Pausing...") : t("Pause")}
+                variant="secondary"
+                onPress={() => pauseMutation.mutate(activeEntry.id)}
+                loading={pauseMutation.isPending}
+                disabled={isBusy}
+                style={styles.controlFlex}
+                icon={
+                  <Ionicons name="pause" size={16} color={colors.textPrimary} />
+                }
+              />
+            )}
+
+            <Button
+              label={stopMutation.isPending ? t("Saving...") : t("Stop & save")}
+              onPress={() => stopMutation.mutate({ entry: activeEntry })}
+              loading={stopMutation.isPending}
+              disabled={isBusy}
+              style={styles.controlFlex}
+              icon={<Ionicons name="stop" size={16} color={colors.onBrand} />}
+            />
+          </View>
         </Card>
       );
     }
@@ -623,8 +779,16 @@ export default function TimeTrackingScreen() {
             </Text>
           </View>
           <Text style={[styles.elapsed, { color: colors.textPrimary }]}>
-            {formatCountdown(breakRemainingSeconds)}
+            {formatCountdownSeconds(breakRemainingSeconds)}
           </Text>
+          <ProgressBar
+            percent={
+              ((POMODORO_BREAK_SECONDS - breakRemainingSeconds) /
+                POMODORO_BREAK_SECONDS) *
+              100
+            }
+            height={7}
+          />
           <Text style={[styles.timerHelp, { color: colors.textSecondary }]}>
             {t("Break time is never recorded as productive time.")}
           </Text>
@@ -647,54 +811,99 @@ export default function TimeTrackingScreen() {
         </View>
         <Text style={[styles.timerHelp, { color: colors.textSecondary }]}>
           {t(
-            "Only one timer can run at a time. Elapsed time is calculated from the saved start time and updates live.",
+            "Only one timer can run at a time. Pause, resume, and stop stay synced with the server.",
           )}
         </Text>
 
-        <View style={styles.timerKindRow}>
-          {(["standard", "pomodoro"] as const).map((kind) => {
-            const selected = timerKind === kind;
+        <View
+          style={[
+            styles.modeSegmented,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+          ]}
+        >
+          {(
+            [
+              { value: "pomodoro", label: "Pomodoro" },
+              { value: "countdown", label: "Countdown" },
+              { value: "elapsed", label: "Elapsed" },
+            ] as const
+          ).map((item) => {
+            const selected = timerMode === item.value;
             return (
               <Pressable
-                key={kind}
+                key={item.value}
                 onPress={() => {
-                  setTimerKind(kind);
+                  setTimerMode(item.value);
                   setTimerError(null);
+                  clientSessionRef.current = null;
                 }}
                 disabled={startTimerMutation.isPending}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 style={[
-                  styles.timerKindOption,
-                  {
-                    backgroundColor: selected
-                      ? colors.brandSoft
-                      : colors.surfaceMuted,
-                    borderColor: selected ? colors.brand : colors.border,
-                  },
+                  styles.modeOption,
+                  selected && { backgroundColor: colors.surface },
                 ]}
               >
                 <Text
                   style={[
-                    styles.timerKindText,
+                    styles.modeOptionText,
                     { color: selected ? colors.brand : colors.textSecondary },
                   ]}
                 >
-                  {kind === "standard"
-                    ? t("Standard timer")
-                    : t("Pomodoro 25/5")}
+                  {t(item.label)}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
-        {timerKind === "pomodoro" ? (
+        {timerMode === "pomodoro" ? (
           <Text style={[styles.timerHelp, { color: colors.textSecondary }]}>
             {t(
-              "Pomodoro sessions are saved once to the selected goal. Breaks are never counted.",
+              "25-minute focus session followed by a 5-minute break. Breaks are never counted.",
             )}
           </Text>
+        ) : timerMode === "countdown" ? (
+          <View style={styles.countdownConfig}>
+            <View style={styles.presetRow}>
+              {COUNTDOWN_PRESETS.map((preset) => {
+                const active = countdownMinutesText === String(preset);
+                return (
+                  <Pressable
+                    key={preset}
+                    onPress={() => setCountdownMinutesText(String(preset))}
+                    style={[
+                      styles.presetChip,
+                      {
+                        backgroundColor: active
+                          ? colors.brandSoft
+                          : colors.surfaceMuted,
+                        borderColor: active ? colors.brand : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        { color: active ? colors.brand : colors.textSecondary },
+                      ]}
+                    >
+                      {preset}m
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextField
+              label={t("Duration (minutes)")}
+              value={countdownMinutesText}
+              onChangeText={setCountdownMinutesText}
+              keyboardType="number-pad"
+              placeholder="25"
+              editable={!startTimerMutation.isPending}
+            />
+          </View>
         ) : null}
 
         <View style={styles.field}>
@@ -717,6 +926,8 @@ export default function TimeTrackingScreen() {
             }
           />
         </View>
+
+        {renderGoalProgressPill(selectedTimerGoal)}
 
         <View style={styles.field}>
           <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
@@ -745,16 +956,16 @@ export default function TimeTrackingScreen() {
           label={
             startTimerMutation.isPending
               ? t("Starting...")
-              : timerKind === "pomodoro"
-                ? t("Start focus")
-                : t("Start timer")
+              : timerMode === "pomodoro"
+                ? t("Start focus (25m)")
+                : timerMode === "countdown"
+                  ? t("Start countdown")
+                  : t("Start timer")
           }
-          onPress={() => handleStartTimer(timerKind === "pomodoro" ? "POMODORO" : "TIMER")}
+          onPress={handleStartTimer}
           loading={startTimerMutation.isPending}
           disabled={startTimerMutation.isPending}
-          icon={
-            <Ionicons name="play" size={16} color={colors.onBrand} />
-          }
+          icon={<Ionicons name="play" size={16} color={colors.onBrand} />}
         />
         {timerError ? (
           <Text
@@ -782,9 +993,7 @@ export default function TimeTrackingScreen() {
               {t("No goals yet")}
             </Text>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              {t(
-                "No goals yet. Create a goal first to track time toward it.",
-              )}
+              {t("No goals yet. Create a goal first to track time toward it.")}
             </Text>
             <Button
               label={t("Create goal")}
@@ -817,7 +1026,11 @@ export default function TimeTrackingScreen() {
               {formatMinutes(totalTracked)}
             </Text>
             <Text style={[styles.summaryMeta, { color: colors.textSecondary }]}>
-              {activeEntry ? t("Includes running timer") : t("Logged time")}
+              {activeEntry
+                ? activePaused
+                  ? t("Includes paused timer")
+                  : t("Includes running timer")
+                : t("Logged time")}
             </Text>
           </Card>
         </View>
@@ -845,7 +1058,11 @@ export default function TimeTrackingScreen() {
           ) : (
             <Card style={styles.entriesCard}>
               {entries.map((entry, index) => {
-                const isRunning = entry.endAt === null;
+                const isActive = entry.endAt === null;
+                const snap = isActive
+                  ? computeActiveTimerSnapshot(entry, nowMs)
+                  : null;
+                const isPaused = Boolean(snap?.isPaused);
                 const sourceLabel =
                   entry.source === "POMODORO"
                     ? t("Pomodoro")
@@ -875,22 +1092,11 @@ export default function TimeTrackingScreen() {
                         >
                           {entry.goal?.title ?? t("No goal")}
                         </Text>
-                        {isRunning ? (
-                          <View
-                            style={[
-                              styles.runningPill,
-                              { backgroundColor: colors.brandSoft },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.runningPillText,
-                                { color: colors.brand },
-                              ]}
-                            >
-                              {t("Running")}
-                            </Text>
-                          </View>
+                        {isActive ? (
+                          <SimplePill
+                            label={isPaused ? "Paused" : "Running"}
+                            tone={isPaused ? "warning" : "brand"}
+                          />
                         ) : null}
                       </View>
 
@@ -924,14 +1130,16 @@ export default function TimeTrackingScreen() {
                         style={[
                           styles.entryDuration,
                           {
-                            color: isRunning
-                              ? colors.brand
+                            color: isActive
+                              ? isPaused
+                                ? colors.warning
+                                : colors.brand
                               : colors.textPrimary,
                           },
                         ]}
                       >
-                        {isRunning
-                          ? formatElapsed(entry.startAt, nowMs)
+                        {isActive && snap
+                          ? formatDurationSeconds(snap.elapsedSeconds)
                           : formatMinutes(entry.durationMinutes ?? 0)}
                       </Text>
 
@@ -948,7 +1156,7 @@ export default function TimeTrackingScreen() {
                     </View>
 
                     <View style={styles.entryActions}>
-                      {!isRunning ? (
+                      {!isActive ? (
                         <Pressable
                           onPress={() => openEditEntry(entry)}
                           accessibilityRole="button"
@@ -1015,13 +1223,25 @@ export default function TimeTrackingScreen() {
     );
 
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={dailyQuery.isFetching && !dailyQuery.isPending}
+            onRefresh={() => void dailyQuery.refetch()}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
         <Card style={styles.dateCard}>
           <View style={styles.dateNavRow}>
             <IconButton
               icon={isRTL ? "chevron-forward" : "chevron-back"}
               accessibilityLabel={t("Previous day")}
-              onPress={() => setDailyDate((current) => shiftDateOnly(current, -1))}
+              onPress={() =>
+                setDailyDate((current) => shiftDateOnly(current, -1))
+              }
             />
             <View style={styles.dateCenter}>
               <Text style={[styles.dateLabel, { color: colors.textPrimary }]}>
@@ -1034,7 +1254,9 @@ export default function TimeTrackingScreen() {
             <IconButton
               icon={isRTL ? "chevron-back" : "chevron-forward"}
               accessibilityLabel={t("Next day")}
-              onPress={() => setDailyDate((current) => shiftDateOnly(current, 1))}
+              onPress={() =>
+                setDailyDate((current) => shiftDateOnly(current, 1))
+              }
             />
           </View>
           {dailyDate !== todayDateOnly() ? (
@@ -1056,7 +1278,7 @@ export default function TimeTrackingScreen() {
               {formatMinutes(activity.totalMinutes)}
             </Text>
             <Text style={[styles.summaryMeta, { color: colors.textSecondary }]}>
-              {t("Includes running timer")}
+              {t("Focused time only")}
             </Text>
           </Card>
           <Card style={styles.summaryCard}>
@@ -1151,90 +1373,115 @@ export default function TimeTrackingScreen() {
             </Card>
           ) : (
             <Card style={styles.entriesCard}>
-              {activity.entries.map((entry, index) => (
-                <View
-                  key={entry.id}
-                  style={[
-                    styles.entryRow,
-                    index > 0 && {
-                      borderTopWidth: 1,
-                      borderTopColor: colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.entryMain}>
-                    <Text
-                      style={[styles.entryTitle, { color: colors.textPrimary }]}
-                      numberOfLines={1}
-                    >
-                      {entry.goal?.title ?? t("No goal")}
-                    </Text>
-                    {entry.task ? (
+              {activity.entries.map((entry, index) => {
+                const paused = entry.isPaused || isTimeEntryPaused(entry);
+                const statusText = entry.isRunning
+                  ? paused
+                    ? t("Paused")
+                    : t("Running")
+                  : formatMinutes(entry.minutes);
+
+                return (
+                  <View
+                    key={entry.id}
+                    style={[
+                      styles.entryRow,
+                      index > 0 && {
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.entryMain}>
+                      <View style={styles.entryTitleRow}>
+                        <Text
+                          style={[
+                            styles.entryTitle,
+                            { color: colors.textPrimary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {entry.goal?.title ?? t("No goal")}
+                        </Text>
+                        {entry.isRunning ? (
+                          <SimplePill
+                            label={paused ? "Paused" : "Running"}
+                            tone={paused ? "warning" : "brand"}
+                          />
+                        ) : null}
+                      </View>
+                      {entry.task ? (
+                        <Text
+                          style={[
+                            styles.entryMeta,
+                            { color: colors.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {entry.task.title}
+                        </Text>
+                      ) : null}
                       <Text
                         style={[
                           styles.entryMeta,
                           { color: colors.textSecondary },
                         ]}
-                        numberOfLines={1}
                       >
-                        {entry.task.title}
+                        {entry.source === "POMODORO"
+                          ? t("Pomodoro")
+                          : entry.source === "TIMER"
+                            ? t("Timer")
+                            : t("Manual")}{" "}
+                        · {statusText}
+                        {entry.isRunning &&
+                        typeof entry.elapsedSeconds === "number"
+                          ? ` (${formatDurationSeconds(entry.elapsedSeconds)})`
+                          : ""}
                       </Text>
-                    ) : null}
-                    <Text
-                      style={[styles.entryMeta, { color: colors.textSecondary }]}
-                    >
-                      {entry.source === "POMODORO"
-                        ? t("Pomodoro")
-                        : entry.source === "TIMER"
-                          ? t("Timer")
-                          : t("Manual")}
-                      {entry.isRunning
-                        ? ` · ${t("Running")}`
-                        : ` · ${formatMinutes(entry.minutes)}`}
-                    </Text>
-                    {entry.note ? (
-                      <Text
-                        style={[
-                          styles.entryNote,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        {entry.note}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <View style={styles.entryActions}>
-                    {!entry.isRunning ? (
+                      {entry.note ? (
+                        <Text
+                          style={[
+                            styles.entryNote,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {entry.note}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.entryActions}>
+                      {!entry.isRunning ? (
+                        <Pressable
+                          onPress={() => openEditEntry(entry)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t("Edit time entry")}
+                          hitSlop={6}
+                          style={styles.entryAction}
+                        >
+                          <Ionicons
+                            name="pencil-outline"
+                            size={18}
+                            color={colors.textSecondary}
+                          />
+                        </Pressable>
+                      ) : null}
                       <Pressable
-                        onPress={() => openEditEntry(entry)}
+                        onPress={() => handleConfirmDelete(entry)}
                         accessibilityRole="button"
-                        accessibilityLabel={t("Edit time entry")}
+                        accessibilityLabel={t("Delete time entry")}
                         hitSlop={6}
                         style={styles.entryAction}
                       >
                         <Ionicons
-                          name="pencil-outline"
+                          name="trash-outline"
                           size={18}
-                          color={colors.textSecondary}
+                          color={colors.crimson}
                         />
                       </Pressable>
-                    ) : null}
-                    <Pressable
-                      onPress={() => handleConfirmDelete(entry)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("Delete time entry")}
-                      hitSlop={6}
-                      style={styles.entryAction}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={18}
-                        color={colors.crimson}
-                      />
-                    </Pressable>
+                    </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </Card>
           )}
         </View>
@@ -1265,7 +1512,17 @@ export default function TimeTrackingScreen() {
     }
 
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={entriesQuery.isFetching && !entriesQuery.isPending}
+            onRefresh={() => void invalidateTimeRelated(queryClient)}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
         {renderTrackTab()}
       </ScrollView>
     );
@@ -1275,7 +1532,7 @@ export default function TimeTrackingScreen() {
     <ScreenContainer>
       <ScreenHeader
         title={t("Time Tracking")}
-        subtitle={t("Live timers, manual entries and totals")}
+        subtitle={t("Live timers, Pomodoro and manual entries")}
         right={
           <IconButton
             icon="add"
@@ -1391,10 +1648,8 @@ export default function TimeTrackingScreen() {
                 style={[styles.modalSubtitle, { color: colors.textSecondary }]}
               >
                 {editingEntry
-                  ? t(
-                      "Edit the goal, task, duration, date or description. Goal progress updates automatically.",
-                    )
-                  : t("Duration is saved immediately as actual tracked time.")}
+                  ? t("Update the duration, date, goal, or note for this entry.")
+                  : t("Log completed focused time directly to a goal.")}
               </Text>
 
               <View style={styles.field}>
@@ -1405,9 +1660,7 @@ export default function TimeTrackingScreen() {
                 </Text>
                 <Button
                   label={
-                    selectedFormGoal
-                      ? selectedFormGoal.title
-                      : t("Select goal")
+                    selectedFormGoal ? selectedFormGoal.title : t("Select goal")
                   }
                   variant="secondary"
                   onPress={() => setFormGoalPickerOpen(true)}
@@ -1452,29 +1705,22 @@ export default function TimeTrackingScreen() {
                 />
               </View>
 
-              <Text
-                style={[styles.fieldLabel, { color: colors.textSecondary }]}
-              >
-                {t("Enter hours and minutes")}
-              </Text>
-              <View style={styles.timeRow}>
-                <View style={styles.timeField}>
+              <View style={styles.durationRow}>
+                <View style={styles.durationField}>
                   <TextField
-                    label={t("Hours (0-24)")}
+                    label={t("Hours")}
                     value={formHours}
                     onChangeText={setFormHours}
-                    placeholder="0"
                     keyboardType="number-pad"
                     error={formErrors.hours}
                     editable={!saveMutation.isPending}
                   />
                 </View>
-                <View style={styles.timeField}>
+                <View style={styles.durationField}>
                   <TextField
-                    label={t("Minutes (0-59)")}
+                    label={t("Minutes")}
                     value={formMinutes}
                     onChangeText={setFormMinutes}
-                    placeholder="30"
                     keyboardType="number-pad"
                     error={formErrors.minutes}
                     editable={!saveMutation.isPending}
@@ -1483,21 +1729,20 @@ export default function TimeTrackingScreen() {
               </View>
 
               <TextField
-                label={t("Activity date")}
+                label={t("Date")}
                 value={formDate}
                 onChangeText={setFormDate}
-                placeholder={t("YYYY-MM-DD")}
+                placeholder="YYYY-MM-DD"
                 autoCapitalize="none"
                 error={formErrors.date}
                 editable={!saveMutation.isPending}
-                required
               />
 
               <TextField
-                label={t("Description (optional)")}
+                label={t("Note")}
                 value={formNote}
                 onChangeText={setFormNote}
-                placeholder={t("Optional note about what you worked on")}
+                placeholder={t("Optional note")}
                 multiline
                 error={formErrors.note}
                 editable={!saveMutation.isPending}
@@ -1524,18 +1769,15 @@ export default function TimeTrackingScreen() {
                 <Button
                   label={t("Cancel")}
                   variant="secondary"
-                  onPress={() => setFormOpen(false)}
+                  onPress={() => {
+                    setFormOpen(false);
+                    setEditingEntry(null);
+                  }}
                   disabled={saveMutation.isPending}
                   style={styles.modalAction}
                 />
                 <Button
-                  label={
-                    saveMutation.isPending
-                      ? t("Saving...")
-                      : editingEntry
-                        ? t("Save changes")
-                        : t("Add entry")
-                  }
+                  label={saveMutation.isPending ? t("Saving...") : t("Save")}
                   onPress={handleSaveEntry}
                   loading={saveMutation.isPending}
                   disabled={saveMutation.isPending}
@@ -1560,21 +1802,20 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingBottom: 32,
-    gap: 16,
+    gap: 14,
   },
   tabRow: {
     flexDirection: "row",
     gap: 8,
     paddingHorizontal: 16,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   tabOption: {
     flex: 1,
-    alignItems: "center",
     borderWidth: 1,
     borderRadius: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 8,
+    paddingVertical: 8,
+    alignItems: "center",
   },
   tabText: {
     fontSize: 13,
@@ -1583,15 +1824,24 @@ const styles = StyleSheet.create({
   timerCard: {
     gap: 12,
   },
+  timerHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  timerTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
   timerRunningLabel: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
+    gap: 8,
   },
   liveDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   timerLabel: {
     fontSize: 12,
@@ -1606,53 +1856,96 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   elapsed: {
-    fontSize: 38,
+    fontSize: 42,
     fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  timerHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  timerTitle: {
-    fontSize: 17,
-    fontWeight: "700",
+    textAlign: "center",
+    letterSpacing: 1,
+    paddingVertical: 6,
   },
   timerHelp: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 18,
   },
-  timerKindRow: {
+  goalProgressBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    gap: 6,
+  },
+  goalProgressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  goalProgressTitle: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  goalProgressValue: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  goalProgressMeta: {
+    fontSize: 11,
+  },
+  timerControlsRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  controlFlex: {
+    flex: 1,
+  },
+  modeSegmented: {
+    flexDirection: "row",
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 3,
+    gap: 4,
+  },
+  modeOption: {
+    flex: 1,
+    borderRadius: 9,
+    paddingVertical: 7,
+    alignItems: "center",
+  },
+  modeOptionText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  countdownConfig: {
+    gap: 10,
+  },
+  presetRow: {
     flexDirection: "row",
     gap: 8,
   },
-  timerKindOption: {
+  presetChip: {
     flex: 1,
-    alignItems: "center",
     borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 8,
+    borderRadius: 999,
+    paddingVertical: 6,
+    alignItems: "center",
   },
-  timerKindText: {
-    fontSize: 13,
+  presetText: {
+    fontSize: 12,
     fontWeight: "700",
   },
   field: {
     gap: 6,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
   inlineError: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "500",
   },
   summaryRow: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
   },
   summaryCard: {
     flex: 1,
@@ -1664,7 +1957,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   summaryValue: {
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: "700",
   },
   summaryMeta: {
@@ -1676,31 +1969,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingHorizontal: 2,
   },
-  dateCard: {
-    gap: 10,
-  },
-  dateNavRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  dateCenter: {
-    flex: 1,
-    alignItems: "center",
-    gap: 2,
-  },
-  dateLabel: {
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  dateRaw: {
-    fontSize: 12,
-  },
   emptyCard: {
     alignItems: "center",
-    paddingVertical: 26,
-    gap: 6,
+    paddingVertical: 24,
+    gap: 8,
   },
   emptyTitle: {
     fontSize: 15,
@@ -1708,41 +1980,8 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    lineHeight: 19,
     textAlign: "center",
-    paddingHorizontal: 8,
-  },
-  emptyInlineText: {
-    fontSize: 13,
     lineHeight: 19,
-    textAlign: "center",
-    paddingVertical: 8,
-  },
-  goalBreakdownCard: {
-    padding: 0,
-  },
-  goalBreakdownRow: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 6,
-  },
-  goalBreakdownHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  goalBreakdownTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  goalBreakdownValue: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  goalBreakdownMeta: {
-    fontSize: 12,
   },
   entriesCard: {
     padding: 0,
@@ -1751,7 +1990,7 @@ const styles = StyleSheet.create({
   entryRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 8,
+    gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -1763,20 +2002,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    flexWrap: "wrap",
   },
   entryTitle: {
-    flexShrink: 1,
     fontSize: 14,
     fontWeight: "700",
-  },
-  runningPill: {
-    borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  runningPillText: {
-    fontSize: 10,
-    fontWeight: "700",
+    flexShrink: 1,
   },
   entryMeta: {
     fontSize: 12,
@@ -1784,30 +2015,78 @@ const styles = StyleSheet.create({
   entryDuration: {
     fontSize: 14,
     fontWeight: "700",
+    marginTop: 2,
   },
   entryNote: {
     fontSize: 12,
     fontStyle: "italic",
+    marginTop: 2,
   },
   entryActions: {
     flexDirection: "row",
-    alignItems: "center",
     gap: 4,
   },
   entryAction: {
     padding: 6,
   },
+  dateCard: {
+    gap: 10,
+  },
+  dateNavRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  dateCenter: {
+    alignItems: "center",
+  },
+  dateLabel: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  dateRaw: {
+    fontSize: 12,
+  },
+  goalBreakdownCard: {
+    gap: 12,
+  },
+  goalBreakdownRow: {
+    gap: 6,
+    paddingTop: 8,
+  },
+  goalBreakdownHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  goalBreakdownTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  goalBreakdownValue: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  goalBreakdownMeta: {
+    fontSize: 11,
+  },
+  emptyInlineText: {
+    fontSize: 13,
+    textAlign: "center",
+    paddingVertical: 10,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.45)",
     justifyContent: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
   modalCard: {
     borderWidth: 1,
     borderRadius: 16,
     maxHeight: "88%",
-    overflow: "hidden",
   },
   modalContent: {
     padding: 18,
@@ -1819,14 +2098,13 @@ const styles = StyleSheet.create({
   },
   modalSubtitle: {
     fontSize: 13,
-    lineHeight: 18,
-    marginTop: -4,
+    marginTop: -6,
   },
-  timeRow: {
+  durationRow: {
     flexDirection: "row",
     gap: 12,
   },
-  timeField: {
+  durationField: {
     flex: 1,
   },
   errorBanner: {

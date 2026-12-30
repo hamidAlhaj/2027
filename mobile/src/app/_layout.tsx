@@ -41,7 +41,7 @@ function RootNavigator() {
     if (status === "unauthenticated" && !inAuthGroup) {
       router.replace("/login");
     } else if (status === "authenticated" && inAuthGroup) {
-      router.replace("/");
+      router.replace("/goals");
     }
   }, [status, segments, router]);
 

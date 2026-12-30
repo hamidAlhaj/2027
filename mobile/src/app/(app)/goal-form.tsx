@@ -12,15 +12,19 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer } from "../../components/layout/Screen";
-import { useI18n } from "../../features/i18n/I18nContext";
 import { StackHeader } from "../../components/layout/StackHeader";
 import { Button } from "../../components/ui/Button";
 import { OptionPicker } from "../../components/ui/OptionPicker";
 import { TextField } from "../../components/ui/TextField";
-import { GOAL_STATUS_OPTIONS } from "../../lib/constants";
+import { useI18n } from "../../features/i18n/I18nContext";
+import {
+  GOAL_PERIOD_OPTIONS,
+  GOAL_STATUS_OPTIONS,
+} from "../../lib/constants";
 import {
   fromDateInputValue,
   isValidDateInputValue,
+  minutesToHoursInput,
   toDateInputValue,
 } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
@@ -28,7 +32,7 @@ import { createGoal, getGoal, updateGoal } from "../../services/api/goals";
 import { invalidateGoalRelated } from "../../services/api/invalidation";
 import { queryKeys } from "../../services/api/queryKeys";
 import { useAppTheme } from "../../theme/ThemeContext";
-import type { GoalPayload, GoalStatus } from "../../types/api";
+import type { GoalPayload, GoalPeriod, GoalStatus } from "../../types/api";
 
 export default function GoalFormScreen() {
   const router = useRouter();
@@ -42,10 +46,12 @@ export default function GoalFormScreen() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<GoalStatus>("NOT_STARTED");
+  const [period, setPeriod] = useState<GoalPeriod>("YEARLY");
   const [startDate, setStartDate] = useState("");
   const [targetDate, setTargetDate] = useState("");
-  const [targetMinutes, setTargetMinutes] = useState("");
+  const [targetHours, setTargetHours] = useState("");
   const [statusPickerOpen, setStatusPickerOpen] = useState(false);
+  const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const hydratedRef = useRef(false);
@@ -64,11 +70,10 @@ export default function GoalFormScreen() {
     setTitle(goal.title);
     setDescription(goal.description ?? "");
     setStatus(goal.status);
+    setPeriod(goal.period ?? "CUSTOM");
     setStartDate(toDateInputValue(goal.startDate));
     setTargetDate(toDateInputValue(goal.targetDate));
-    setTargetMinutes(
-      goal.targetMinutes !== null ? String(goal.targetMinutes) : "",
-    );
+    setTargetHours(minutesToHoursInput(goal.targetMinutes));
   }, [goalQuery.data]);
 
   const mutation = useMutation({
@@ -124,12 +129,18 @@ export default function GoalFormScreen() {
     }
 
     let parsedTargetMinutes: number | null = null;
-    if (targetMinutes.trim() !== "") {
-      const value = Number(targetMinutes);
-      if (!Number.isInteger(value) || value < 1) {
-        errors.targetMinutes = t("Target minutes must be a whole number of 1 or more.");
+    if (targetHours.trim() !== "") {
+      const normalized = targetHours.trim().replace(",", ".");
+      const value = Number(normalized);
+      if (!Number.isFinite(value) || value <= 0) {
+        errors.targetHours = t("Target hours must be greater than 0.");
       } else {
-        parsedTargetMinutes = value;
+        const minutes = Math.round(value * 60);
+        if (minutes < 1) {
+          errors.targetHours = t("Target hours must be at least 0.02 hours.");
+        } else {
+          parsedTargetMinutes = minutes;
+        }
       }
     }
 
@@ -140,6 +151,7 @@ export default function GoalFormScreen() {
       title: trimmedTitle,
       description: description.trim() ? description.trim() : null,
       status,
+      period,
       startDate: fromDateInputValue(trimmedStart),
       targetDate: fromDateInputValue(trimmedTarget),
       targetMinutes: parsedTargetMinutes,
@@ -149,6 +161,9 @@ export default function GoalFormScreen() {
   const selectedStatusLabel =
     GOAL_STATUS_OPTIONS.find((option) => option.value === status)?.label ??
     status;
+  const selectedPeriodLabel =
+    GOAL_PERIOD_OPTIONS.find((option) => option.value === period)?.label ??
+    period;
 
   return (
     <ScreenContainer>
@@ -159,7 +174,9 @@ export default function GoalFormScreen() {
 
       {editing && goalQuery.isPending ? (
         <View style={styles.center}>
-          <Text style={{ color: colors.textSecondary }}>{t("Loading goal...")}</Text>
+          <Text style={{ color: colors.textSecondary }}>
+            {t("Loading goal...")}
+          </Text>
         </View>
       ) : editing && goalQuery.isError ? (
         <View style={styles.errorCard}>
@@ -197,23 +214,44 @@ export default function GoalFormScreen() {
               editable={!mutation.isPending}
             />
 
-            <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.textPrimary }]}>
-                Status
-              </Text>
-              <Button
-                label={t(selectedStatusLabel)}
-                variant="secondary"
-                onPress={() => setStatusPickerOpen(true)}
-                disabled={mutation.isPending}
-                icon={
-                  <Ionicons
-                    name="chevron-down"
-                    size={16}
-                    color={colors.textSecondary}
-                  />
-                }
-              />
+            <View style={styles.row}>
+              <View style={styles.rowItem}>
+                <Text style={[styles.label, { color: colors.textPrimary }]}>
+                  {t("Status")}
+                </Text>
+                <Button
+                  label={t(selectedStatusLabel)}
+                  variant="secondary"
+                  onPress={() => setStatusPickerOpen(true)}
+                  disabled={mutation.isPending}
+                  icon={
+                    <Ionicons
+                      name="chevron-down"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                  }
+                />
+              </View>
+
+              <View style={styles.rowItem}>
+                <Text style={[styles.label, { color: colors.textPrimary }]}>
+                  {t("Period")}
+                </Text>
+                <Button
+                  label={t(selectedPeriodLabel)}
+                  variant="secondary"
+                  onPress={() => setPeriodPickerOpen(true)}
+                  disabled={mutation.isPending}
+                  icon={
+                    <Ionicons
+                      name="chevron-down"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                  }
+                />
+              </View>
             </View>
 
             <View style={styles.row}>
@@ -222,7 +260,7 @@ export default function GoalFormScreen() {
                   label={t("Start date")}
                   value={startDate}
                   onChangeText={setStartDate}
-                  placeholder={t("Use the format YYYY-MM-DD.")}
+                  placeholder="YYYY-MM-DD"
                   autoCapitalize="none"
                   error={fieldErrors.startDate}
                   editable={!mutation.isPending}
@@ -233,7 +271,7 @@ export default function GoalFormScreen() {
                   label={t("Target date")}
                   value={targetDate}
                   onChangeText={setTargetDate}
-                  placeholder={t("Use the format YYYY-MM-DD.")}
+                  placeholder="YYYY-MM-DD"
                   autoCapitalize="none"
                   error={fieldErrors.targetDate}
                   editable={!mutation.isPending}
@@ -242,13 +280,15 @@ export default function GoalFormScreen() {
             </View>
 
             <TextField
-              label={t("Target minutes")}
-              value={targetMinutes}
-              onChangeText={setTargetMinutes}
-              placeholder={t("e.g. 600")}
-              keyboardType="number-pad"
-              hint={t("Optional time target used to calculate progress.")}
-              error={fieldErrors.targetMinutes}
+              label={t("Target hours")}
+              value={targetHours}
+              onChangeText={setTargetHours}
+              placeholder={t("e.g. 10 or 1.5")}
+              keyboardType="decimal-pad"
+              hint={t(
+                "Optional time target in hours (decimals like 1.5 supported).",
+              )}
+              error={fieldErrors.targetHours}
               editable={!mutation.isPending}
             />
 
@@ -294,10 +334,25 @@ export default function GoalFormScreen() {
       <OptionPicker
         visible={statusPickerOpen}
         title={t("Goal status")}
-        options={GOAL_STATUS_OPTIONS}
+        options={GOAL_STATUS_OPTIONS.map((option) => ({
+          ...option,
+          label: t(option.label),
+        }))}
         selectedValue={status}
         onSelect={(value) => setStatus(value as GoalStatus)}
         onClose={() => setStatusPickerOpen(false)}
+      />
+
+      <OptionPicker
+        visible={periodPickerOpen}
+        title={t("Goal period")}
+        options={GOAL_PERIOD_OPTIONS.map((option) => ({
+          ...option,
+          label: t(option.label),
+        }))}
+        selectedValue={period}
+        onSelect={(value) => setPeriod(value as GoalPeriod)}
+        onClose={() => setPeriodPickerOpen(false)}
       />
     </ScreenContainer>
   );
@@ -326,6 +381,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: "600",
+    marginBottom: 6,
   },
   row: {
     flexDirection: "row",

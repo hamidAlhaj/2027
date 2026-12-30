@@ -27,3 +27,11 @@ export async function invalidateTimeRelated(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: ["tasks"] }),
   ]);
 }
+
+export async function invalidateCalendarRelated(queryClient: QueryClient) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["calendar"] }),
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+    queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+  ]);
+}

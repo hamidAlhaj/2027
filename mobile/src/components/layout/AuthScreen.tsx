@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useI18n } from "../../features/i18n/I18nContext";
+import { IS_API_URL_CONFIGURED } from "../../services/api/client";
 import { useAppTheme } from "../../theme/ThemeContext";
 
 const appIcon = require("../../../assets/icon.png");
@@ -63,6 +64,25 @@ export function AuthScreen({
               {language === "en" ? "العربية" : "English"}
             </Text>
           </Pressable>
+
+          {!IS_API_URL_CONFIGURED && !__DEV__ ? (
+            <View
+              style={[
+                styles.apiWarning,
+                {
+                  backgroundColor: colors.warningSoft,
+                  borderColor: colors.warning,
+                },
+              ]}
+              accessibilityRole="alert"
+            >
+              <Text style={[styles.apiWarningText, { color: colors.textPrimary }]}>
+                {t(
+                  "API URL is not configured for this production build. Set EXPO_PUBLIC_API_URL.",
+                )}
+              </Text>
+            </View>
+          ) : null}
 
           <View
             style={[
@@ -130,6 +150,18 @@ const styles = StyleSheet.create({
   languageButtonText: {
     fontSize: 12,
     fontWeight: "700",
+  },
+  apiWarning: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  apiWarningText: {
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 18,
+    textAlign: "center",
   },
   card: {
     borderRadius: 18,

@@ -1,8 +1,18 @@
 import { apiClient } from "./client";
-import type { Goal, GoalDetail, GoalPayload } from "../../types/api";
+import type {
+  Goal,
+  GoalDetail,
+  GoalPayload,
+  RoadmapData,
+} from "../../types/api";
 
 export async function getGoals(): Promise<Goal[]> {
   const { data } = await apiClient.get<Goal[]>("/goals");
+  return data;
+}
+
+export async function getRoadmap(): Promise<RoadmapData> {
+  const { data } = await apiClient.get<RoadmapData>("/goals/roadmap");
   return data;
 }
 

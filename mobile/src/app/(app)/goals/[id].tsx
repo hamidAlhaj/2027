@@ -17,6 +17,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ScreenContainer } from "../../../components/layout/Screen";
 import { StackHeader } from "../../../components/layout/StackHeader";
 import {
+  GoalPeriodBadge,
   GoalStatusBadge,
   TaskPriorityBadge,
   TaskStatusBadge,
@@ -28,18 +29,21 @@ import { ProgressBar } from "../../../components/ui/ProgressBar";
 import { ErrorView, LoadingView } from "../../../components/ui/States";
 import { TextField } from "../../../components/ui/TextField";
 import { useI18n } from "../../../features/i18n/I18nContext";
+import { isTaskCompleted } from "../../../lib/constants";
 import {
   formatDateOnly,
-  formatMinutes,
+  formatHours,
   formatPercent,
   fromDateInputValue,
   isValidDateInputValue,
+  toDateInputValue,
 } from "../../../lib/dates";
 import { getApiErrorMessage } from "../../../services/api/client";
 import { deleteGoal, getGoal } from "../../../services/api/goals";
 import { invalidateGoalRelated } from "../../../services/api/invalidation";
 import {
   createMilestone,
+  deleteMilestone,
   updateMilestone,
 } from "../../../services/api/milestones";
 import { queryKeys } from "../../../services/api/queryKeys";
@@ -55,11 +59,15 @@ export default function GoalDetailScreen() {
   const goalId = typeof params.id === "string" ? params.id : "";
 
   const [milestoneModalOpen, setMilestoneModalOpen] = useState(false);
-  const [milestoneTitle, setMilestoneTitle] = useState("");
-  const [milestoneDue, setMilestoneDue] = useState("");
-  const [milestoneErrors, setMilestoneErrors] = useState<Record<string, string>>(
-    {},
+  const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(
+    null,
   );
+  const [milestoneTitle, setMilestoneTitle] = useState("");
+  const [milestoneDescription, setMilestoneDescription] = useState("");
+  const [milestoneDue, setMilestoneDue] = useState("");
+  const [milestoneErrors, setMilestoneErrors] = useState<
+    Record<string, string>
+  >({});
   const [milestoneFormError, setMilestoneFormError] = useState<string | null>(
     null,
   );
@@ -71,30 +79,86 @@ export default function GoalDetailScreen() {
       enabled: Boolean(goalId),
     });
 
+  const closeMilestoneModal = () => {
+    setMilestoneModalOpen(false);
+    setEditingMilestone(null);
+    setMilestoneTitle("");
+    setMilestoneDescription("");
+    setMilestoneDue("");
+    setMilestoneErrors({});
+    setMilestoneFormError(null);
+  };
+
+  const openAddMilestoneModal = () => {
+    setEditingMilestone(null);
+    setMilestoneTitle("");
+    setMilestoneDescription("");
+    setMilestoneDue("");
+    setMilestoneErrors({});
+    setMilestoneFormError(null);
+    setMilestoneModalOpen(true);
+  };
+
+  const openEditMilestoneModal = (milestone: Milestone) => {
+    setEditingMilestone(milestone);
+    setMilestoneTitle(milestone.title);
+    setMilestoneDescription(milestone.description ?? "");
+    setMilestoneDue(toDateInputValue(milestone.dueDate));
+    setMilestoneErrors({});
+    setMilestoneFormError(null);
+    setMilestoneModalOpen(true);
+  };
+
   const toggleMilestoneMutation = useMutation({
     mutationFn: (milestone: Milestone) =>
       updateMilestone(milestone.id, { isCompleted: !milestone.isCompleted }),
     onSuccess: () => invalidateGoalRelated(queryClient),
     onError: (mutationError) =>
       Alert.alert(
-        "Unable to update milestone",
+        t("Unable to update milestone"),
         getApiErrorMessage(mutationError),
       ),
   });
 
-  const createMilestoneMutation = useMutation({
-    mutationFn: (payload: { title: string; dueDate?: string }) =>
-      createMilestone(goalId, payload),
+  const saveMilestoneMutation = useMutation({
+    mutationFn: (payload: {
+      id?: string;
+      title: string;
+      description?: string | null;
+      dueDate?: string | null;
+    }) =>
+      payload.id
+        ? updateMilestone(payload.id, {
+            title: payload.title,
+            description: payload.description,
+            dueDate: payload.dueDate,
+          })
+        : createMilestone(goalId, {
+            title: payload.title,
+            description: payload.description ?? undefined,
+            dueDate: payload.dueDate ?? undefined,
+          }),
     onSuccess: async () => {
       await invalidateGoalRelated(queryClient);
-      setMilestoneModalOpen(false);
-      setMilestoneTitle("");
-      setMilestoneDue("");
-      setMilestoneErrors({});
-      setMilestoneFormError(null);
+      closeMilestoneModal();
     },
     onError: (mutationError) =>
       setMilestoneFormError(getApiErrorMessage(mutationError)),
+  });
+
+  const deleteMilestoneMutation = useMutation({
+    mutationFn: (id: string) => deleteMilestone(id),
+    onSuccess: async () => {
+      await invalidateGoalRelated(queryClient);
+      if (editingMilestone) {
+        closeMilestoneModal();
+      }
+    },
+    onError: (mutationError) =>
+      Alert.alert(
+        t("Unable to delete milestone"),
+        getApiErrorMessage(mutationError),
+      ),
   });
 
   const deleteGoalMutation = useMutation({
@@ -104,19 +168,25 @@ export default function GoalDetailScreen() {
       router.replace("/goals");
     },
     onError: (mutationError) =>
-      Alert.alert("Unable to delete goal", getApiErrorMessage(mutationError)),
+      Alert.alert(
+        t("Unable to delete goal"),
+        getApiErrorMessage(mutationError),
+      ),
   });
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDeleteGoal = () => {
     if (!goal) return;
 
     Alert.alert(
-      "Delete goal",
-      `Delete "${goal.title}"? Its milestones and linked task relationships will be removed. This cannot be undone.`,
+      t("Delete goal"),
+      t(
+        'Delete "{title}"? Its milestones and linked task relationships will be removed. This cannot be undone.',
+        { title: goal.title },
+      ),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("Delete"),
           style: "destructive",
           onPress: () => deleteGoalMutation.mutate(),
         },
@@ -124,28 +194,48 @@ export default function GoalDetailScreen() {
     );
   };
 
-  const handleAddMilestone = () => {
+  const handleConfirmDeleteMilestone = (milestone: Milestone) => {
+    Alert.alert(
+      t("Delete milestone"),
+      t('Delete milestone "{title}"? This cannot be undone.', {
+        title: milestone.title,
+      }),
+      [
+        { text: t("Cancel"), style: "cancel" },
+        {
+          text: t("Delete"),
+          style: "destructive",
+          onPress: () => deleteMilestoneMutation.mutate(milestone.id),
+        },
+      ],
+    );
+  };
+
+  const handleSaveMilestone = () => {
     const errors: Record<string, string> = {};
     const trimmedTitle = milestoneTitle.trim();
     const trimmedDue = milestoneDue.trim();
+    const trimmedDescription = milestoneDescription.trim();
 
     if (trimmedTitle.length < 2) {
-      errors.title = "Title must be at least 2 characters.";
+      errors.title = t("Title must be at least 2 characters.");
     } else if (trimmedTitle.length > 150) {
-      errors.title = "Title must be 150 characters or fewer.";
+      errors.title = t("Title must be 150 characters or fewer.");
     }
 
     if (trimmedDue && !isValidDateInputValue(trimmedDue)) {
-      errors.dueDate = "Use the format YYYY-MM-DD.";
+      errors.dueDate = t("Use the format YYYY-MM-DD.");
     }
 
     setMilestoneErrors(errors);
     setMilestoneFormError(null);
     if (Object.keys(errors).length > 0) return;
 
-    createMilestoneMutation.mutate({
+    saveMilestoneMutation.mutate({
+      id: editingMilestone?.id,
       title: trimmedTitle,
-      dueDate: fromDateInputValue(trimmedDue) ?? undefined,
+      description: trimmedDescription || null,
+      dueDate: fromDateInputValue(trimmedDue),
     });
   };
 
@@ -175,12 +265,20 @@ export default function GoalDetailScreen() {
     const barPercent =
       percent === null ? null : Math.min(100, Math.max(0, percent));
 
+    const hasSourceBreakdown =
+      goal.manualMinutes !== undefined ||
+      goal.timerMinutes !== undefined ||
+      goal.pomodoroMinutes !== undefined;
+
     return (
       <ScrollView contentContainerStyle={styles.content}>
         <Card style={styles.summaryCard}>
           <View style={styles.summaryTop}>
-            <GoalStatusBadge status={goal.status} />
-            <Text style={[styles.goalId, { color: colors.textMuted }]}>
+            <View style={styles.summaryBadges}>
+              <GoalStatusBadge status={goal.status} />
+              <GoalPeriodBadge period={goal.period} />
+            </View>
+            <Text style={[styles.goalMeta, { color: colors.textMuted }]}>
               {t("Updated")} {formatDateOnly(goal.updatedAt)}
             </Text>
           </View>
@@ -227,19 +325,93 @@ export default function GoalDetailScreen() {
                 <Text
                   style={[styles.timeDetail, { color: colors.textSecondary }]}
                 >
-                  {formatMinutes(goal.loggedMinutes)} {t("of")}{" "}
-                  {formatMinutes(goal.targetMinutes)} {t("tracked")} ·{" "}
-                  {formatMinutes(goal.remainingMinutes ?? 0)} {t("remaining")}
+                  {formatHours(goal.loggedMinutes)} {t("of")}{" "}
+                  {formatHours(goal.targetMinutes)} {t("tracked")} ·{" "}
+                  {formatHours(goal.remainingMinutes ?? 0)} {t("remaining")}
                 </Text>
               </>
             ) : (
               <Text
                 style={[styles.timeDetail, { color: colors.textSecondary }]}
               >
-                {formatMinutes(goal.loggedMinutes)} {t("tracked")} ·{" "}
+                {formatHours(goal.loggedMinutes)} {t("tracked")} ·{" "}
                 {t("no time target set")}
               </Text>
             )}
+
+            {hasSourceBreakdown ? (
+              <View style={styles.breakdownRow}>
+                <View
+                  style={[
+                    styles.breakdownBox,
+                    { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
+                    {formatHours(goal.manualMinutes ?? 0)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakdownLabel,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {t("Manual")}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.breakdownBox,
+                    { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
+                    {formatHours(goal.timerMinutes ?? 0)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakdownLabel,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {t("Timer")}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.breakdownBox,
+                    { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.breakdownValue,
+                      { color: colors.textPrimary },
+                    ]}
+                  >
+                    {formatHours(goal.pomodoroMinutes ?? 0)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakdownLabel,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {t("Pomodoro")}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.countRow}>
@@ -271,11 +443,44 @@ export default function GoalDetailScreen() {
             </View>
           </View>
 
+          <View style={styles.quickActions}>
+            <Button
+              label={t("Track time")}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push(`/time-tracking?goalId=${goal.id}`)}
+              style={styles.quickAction}
+              icon={
+                <Ionicons
+                  name="time-outline"
+                  size={16}
+                  color={colors.textPrimary}
+                />
+              }
+            />
+            <Button
+              label={t("View tasks")}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push(`/tasks?goalId=${goal.id}`)}
+              style={styles.quickAction}
+              icon={
+                <Ionicons
+                  name="checkbox-outline"
+                  size={16}
+                  color={colors.textPrimary}
+                />
+              }
+            />
+          </View>
+
           <Button
-            label={deleteGoalMutation.isPending ? "Deleting..." : "Delete goal"}
+            label={
+              deleteGoalMutation.isPending ? t("Deleting...") : t("Delete goal")
+            }
             variant="dangerGhost"
             size="sm"
-            onPress={handleConfirmDelete}
+            onPress={handleConfirmDeleteGoal}
             loading={deleteGoalMutation.isPending}
             disabled={deleteGoalMutation.isPending}
             icon={
@@ -298,7 +503,7 @@ export default function GoalDetailScreen() {
               variant="secondary"
               size="sm"
               fullWidth={false}
-              onPress={() => setMilestoneModalOpen(true)}
+              onPress={openAddMilestoneModal}
               icon={
                 <Ionicons name="add" size={16} color={colors.textPrimary} />
               }
@@ -309,40 +514,49 @@ export default function GoalDetailScreen() {
               <Text
                 style={[styles.emptyText, { color: colors.textSecondary }]}
               >
-                No milestones yet. Break this goal into clear checkpoints.
+                {t(
+                  "No milestones yet. Break this goal into clear checkpoints.",
+                )}
               </Text>
             ) : (
               goal.milestones.map((milestone, index) => (
-                <Pressable
+                <View
                   key={milestone.id}
-                  onPress={() => toggleMilestoneMutation.mutate(milestone)}
-                  disabled={toggleMilestoneMutation.isPending}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: milestone.isCompleted }}
-                  accessibilityLabel={`Toggle milestone ${milestone.title}`}
-                  style={({ pressed }) => [
+                  style={[
                     styles.milestoneRow,
                     index > 0 && {
                       borderTopWidth: 1,
                       borderTopColor: colors.border,
                     },
-                    pressed && { backgroundColor: colors.surfaceHover },
                   ]}
                 >
-                  <Ionicons
-                    name={
-                      milestone.isCompleted
-                        ? "checkmark-circle"
-                        : "ellipse-outline"
-                    }
-                    size={22}
-                    color={
-                      milestone.isCompleted
-                        ? colors.brand
-                        : colors.textMuted
-                    }
-                  />
-                  <View style={styles.milestoneText}>
+                  <Pressable
+                    onPress={() => toggleMilestoneMutation.mutate(milestone)}
+                    disabled={toggleMilestoneMutation.isPending}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: milestone.isCompleted }}
+                    accessibilityLabel={`${t("Toggle milestone")} ${milestone.title}`}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name={
+                        milestone.isCompleted
+                          ? "checkmark-circle"
+                          : "ellipse-outline"
+                      }
+                      size={24}
+                      color={
+                        milestone.isCompleted
+                          ? colors.brand
+                          : colors.textMuted
+                      }
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => openEditMilestoneModal(milestone)}
+                    accessibilityRole="button"
+                    style={styles.milestoneText}
+                  >
                     <Text
                       style={[
                         styles.milestoneTitle,
@@ -368,13 +582,34 @@ export default function GoalDetailScreen() {
                         ? `${t("Due")} ${formatDateOnly(milestone.dueDate)}`
                         : t("No due date")}
                     </Text>
-                  </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.textMuted}
-                  />
-                </Pressable>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => openEditMilestoneModal(milestone)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("Edit milestone")}
+                    hitSlop={6}
+                    style={styles.milestoneIconBtn}
+                  >
+                    <Ionicons
+                      name="pencil-outline"
+                      size={17}
+                      color={colors.textSecondary}
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => handleConfirmDeleteMilestone(milestone)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("Delete milestone")}
+                    hitSlop={6}
+                    style={styles.milestoneIconBtn}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={17}
+                      color={colors.crimson}
+                    />
+                  </Pressable>
+                </View>
               ))
             )}
           </Card>
@@ -401,47 +636,60 @@ export default function GoalDetailScreen() {
               <Text
                 style={[styles.emptyText, { color: colors.textSecondary }]}
               >
-                No tasks linked to this goal yet.
+                {t("No tasks linked to this goal yet.")}
               </Text>
             ) : (
-              goal.tasks.map((task: Task, index) => (
-                <Pressable
-                  key={task.id}
-                  onPress={() => router.push(`/tasks/${task.id}`)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.taskRow,
-                    index > 0 && {
-                      borderTopWidth: 1,
-                      borderTopColor: colors.border,
-                    },
-                    pressed && { backgroundColor: colors.surfaceHover },
-                  ]}
-                >
-                  <View style={styles.taskText}>
-                    <Text
-                      style={[
-                        styles.taskTitle,
-                        { color: colors.textPrimary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {task.title}
-                    </Text>
-                    <Text
-                      style={[styles.taskMeta, { color: colors.textSecondary }]}
-                    >
-                      {task.dueDate
-                        ? `${t("Due")} ${formatDateOnly(task.dueDate)}`
-                        : t("No due date")}
-                    </Text>
-                  </View>
-                  <View style={styles.badgeRow}>
-                    <TaskPriorityBadge priority={task.priority} />
-                    <TaskStatusBadge status={task.status} />
-                  </View>
-                </Pressable>
-              ))
+              goal.tasks.map((task: Task, index) => {
+                const completed = isTaskCompleted(task.status);
+                return (
+                  <Pressable
+                    key={task.id}
+                    onPress={() => router.push(`/tasks/${task.id}`)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.taskRow,
+                      index > 0 && {
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border,
+                      },
+                      pressed && { backgroundColor: colors.surfaceHover },
+                    ]}
+                  >
+                    <View style={styles.taskText}>
+                      <Text
+                        style={[
+                          styles.taskTitle,
+                          {
+                            color: completed
+                              ? colors.textMuted
+                              : colors.textPrimary,
+                            textDecorationLine: completed
+                              ? "line-through"
+                              : "none",
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {task.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.taskMeta,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {task.dueDate
+                          ? `${t("Due")} ${formatDateOnly(task.dueDate)}`
+                          : t("No due date")}
+                      </Text>
+                    </View>
+                    <View style={styles.badgeRow}>
+                      <TaskPriorityBadge priority={task.priority} />
+                      <TaskStatusBadge status={task.status} />
+                    </View>
+                  </Pressable>
+                );
+              })
             )}
           </Card>
         </View>
@@ -452,7 +700,7 @@ export default function GoalDetailScreen() {
   return (
     <ScreenContainer>
       <StackHeader
-        title={goal ? goal.title : "Goal"}
+        title={goal ? goal.title : t("Goal")}
         subtitle={t("Goal details")}
         right={
           goal ? (
@@ -472,8 +720,8 @@ export default function GoalDetailScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => {
-          if (!createMilestoneMutation.isPending) {
-            setMilestoneModalOpen(false);
+          if (!saveMilestoneMutation.isPending) {
+            closeMilestoneModal();
           }
         }}
       >
@@ -488,7 +736,7 @@ export default function GoalDetailScreen() {
             ]}
           >
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-              Add milestone
+              {editingMilestone ? t("Edit milestone") : t("Add milestone")}
             </Text>
             <TextField
               label={t("Title")}
@@ -497,18 +745,26 @@ export default function GoalDetailScreen() {
               placeholder={t("e.g. Finish first draft")}
               maxLength={150}
               error={milestoneErrors.title}
-              editable={!createMilestoneMutation.isPending}
+              editable={!saveMilestoneMutation.isPending}
               required
+            />
+            <TextField
+              label={t("Description")}
+              value={milestoneDescription}
+              onChangeText={setMilestoneDescription}
+              placeholder={t("Optional details")}
+              multiline
+              editable={!saveMilestoneMutation.isPending}
             />
             <TextField
               label={t("Due date")}
               value={milestoneDue}
               onChangeText={setMilestoneDue}
-              placeholder={t("Use the format YYYY-MM-DD.")}
+              placeholder="YYYY-MM-DD"
               autoCapitalize="none"
-              hint="Optional"
+              hint={t("Optional")}
               error={milestoneErrors.dueDate}
-              editable={!createMilestoneMutation.isPending}
+              editable={!saveMilestoneMutation.isPending}
             />
             {milestoneFormError ? (
               <View
@@ -521,9 +777,7 @@ export default function GoalDetailScreen() {
                 ]}
                 accessibilityRole="alert"
               >
-                <Text
-                  style={[styles.errorText, { color: colors.crimson }]}
-                >
+                <Text style={[styles.errorText, { color: colors.crimson }]}>
                   {milestoneFormError}
                 </Text>
               </View>
@@ -532,17 +786,21 @@ export default function GoalDetailScreen() {
               <Button
                 label={t("Cancel")}
                 variant="secondary"
-                onPress={() => setMilestoneModalOpen(false)}
-                disabled={createMilestoneMutation.isPending}
+                onPress={closeMilestoneModal}
+                disabled={saveMilestoneMutation.isPending}
                 style={styles.modalAction}
               />
               <Button
                 label={
-                  createMilestoneMutation.isPending ? "Adding..." : "Add"
+                  saveMilestoneMutation.isPending
+                    ? t("Saving...")
+                    : editingMilestone
+                      ? t("Save")
+                      : t("Add")
                 }
-                onPress={handleAddMilestone}
-                loading={createMilestoneMutation.isPending}
-                disabled={createMilestoneMutation.isPending}
+                onPress={handleSaveMilestone}
+                loading={saveMilestoneMutation.isPending}
+                disabled={saveMilestoneMutation.isPending}
                 style={styles.modalAction}
               />
             </View>
@@ -570,8 +828,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+    flexWrap: "wrap",
   },
-  goalId: {
+  summaryBadges: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  goalMeta: {
     fontSize: 12,
   },
   description: {
@@ -617,6 +882,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  breakdownRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 2,
+  },
+  breakdownBox: {
+    flex: 1,
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: "center",
+    gap: 2,
+  },
+  breakdownValue: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  breakdownLabel: {
+    fontSize: 11,
+  },
   countRow: {
     flexDirection: "row",
     gap: 10,
@@ -634,6 +918,13 @@ const styles = StyleSheet.create({
   },
   countLabel: {
     fontSize: 12,
+  },
+  quickActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  quickAction: {
+    flex: 1,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -674,6 +965,9 @@ const styles = StyleSheet.create({
   },
   milestoneMeta: {
     fontSize: 12,
+  },
+  milestoneIconBtn: {
+    padding: 6,
   },
   taskRow: {
     flexDirection: "row",

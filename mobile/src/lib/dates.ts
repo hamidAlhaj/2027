@@ -113,6 +113,37 @@ export function formatMinutes(minutes?: number | null): string {
   return `${hours}h ${remaining}m`;
 }
 
+export function formatHours(minutes?: number | null): string {
+  const safeMinutes = Math.max(0, minutes ?? 0);
+  const hours = Math.round((safeMinutes / 60) * 100) / 100;
+  return `${hours}h`;
+}
+
+export function minutesToHoursInput(minutes?: number | null): string {
+  if (minutes === null || minutes === undefined) return "";
+  const hours = minutes / 60;
+  const rounded = Math.round(hours * 100) / 100;
+  return String(rounded);
+}
+
+export function formatDurationSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+
+  return [hours, minutes, seconds]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+}
+
+export function formatCountdownSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
 export function elapsedSeconds(startAt: string, nowMs: number): number {
   const start = parseISO(startAt);
   if (!isValid(start)) return 0;

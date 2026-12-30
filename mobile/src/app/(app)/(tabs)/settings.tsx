@@ -8,20 +8,24 @@ import {
   View,
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
-import { ScreenContainer } from "../../components/layout/Screen";
-import { StackHeader } from "../../components/layout/StackHeader";
-import { Button } from "../../components/ui/Button";
-import { Card } from "../../components/ui/Card";
-import { useAuth } from "../../features/auth/AuthContext";
-import { useI18n } from "../../features/i18n/I18nContext";
-import { formatDateOnly } from "../../lib/dates";
-import { API_BASE_URL, getApiErrorMessage } from "../../services/api/client";
-import { queryKeys } from "../../services/api/queryKeys";
-import { getSettings, updateSettings } from "../../services/api/settings";
-import { useAppTheme } from "../../theme/ThemeContext";
-import type { Language, ThemePreference } from "../../types/api";
+import { ScreenContainer } from "../../../components/layout/Screen";
+import { Button } from "../../../components/ui/Button";
+import { Card } from "../../../components/ui/Card";
+import { useAuth } from "../../../features/auth/AuthContext";
+import { useI18n } from "../../../features/i18n/I18nContext";
+import { formatDateOnly } from "../../../lib/dates";
+import {
+  API_BASE_URL,
+  IS_API_URL_CONFIGURED,
+  getApiErrorMessage,
+} from "../../../services/api/client";
+import { queryKeys } from "../../../services/api/queryKeys";
+import { getSettings, updateSettings } from "../../../services/api/settings";
+import { useAppTheme } from "../../../theme/ThemeContext";
+import type { Language, ThemePreference } from "../../../types/api";
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -61,9 +65,10 @@ const LANGUAGE_OPTIONS: Array<{
 ];
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { user, logout } = useAuth();
   const { theme, colors, setTheme } = useAppTheme();
-  const { language, setLanguage, t } = useI18n();
+  const { language, setLanguage, t, isRTL } = useI18n();
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -115,7 +120,9 @@ export default function SettingsScreen() {
   const handleSignOut = () => {
     Alert.alert(
       t("Sign out"),
-      t("You will need to sign in again to access your planner on this device."),
+      t(
+        "You will need to sign in again to access your planner on this device.",
+      ),
       [
         { text: t("Cancel"), style: "cancel" },
         {
@@ -132,9 +139,81 @@ export default function SettingsScreen() {
 
   return (
     <ScreenContainer>
-      <StackHeader title={t("Settings")} subtitle={t("Account and appearance")} />
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>
+          {t("Settings")}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {t("Account and appearance")}
+        </Text>
+      </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        {!IS_API_URL_CONFIGURED && !__DEV__ ? (
+          <Card
+            style={[
+              styles.warningCard,
+              {
+                backgroundColor: colors.warningSoft,
+                borderColor: colors.warning,
+              },
+            ]}
+          >
+            <Ionicons name="warning-outline" size={20} color={colors.warning} />
+            <Text style={[styles.warningText, { color: colors.textPrimary }]}>
+              {t(
+                "API URL is not configured for this production build. Set EXPO_PUBLIC_API_URL.",
+              )}
+            </Text>
+          </Card>
+        ) : null}
+
+        <View>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {t("Overview")}
+          </Text>
+          <Card style={styles.navCard}>
+            <Pressable
+              onPress={() => router.push("/dashboard")}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.navRow,
+                pressed && { backgroundColor: colors.surfaceHover },
+              ]}
+            >
+              <View
+                style={[styles.themeIcon, { backgroundColor: colors.brandSoft }]}
+              >
+                <Ionicons
+                  name="grid-outline"
+                  size={20}
+                  color={colors.brand}
+                />
+              </View>
+              <View style={styles.themeText}>
+                <Text
+                  style={[styles.themeLabel, { color: colors.textPrimary }]}
+                >
+                  {t("Dashboard")}
+                </Text>
+                <Text
+                  style={[
+                    styles.themeDescription,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  {t("Summary of goals, tasks, milestones, and time")}
+                </Text>
+              </View>
+              <Ionicons
+                name={isRTL ? "chevron-back" : "chevron-forward"}
+                size={18}
+                color={colors.textMuted}
+              />
+            </Pressable>
+          </Card>
+        </View>
+
         <View>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
             {t("Account")}
@@ -142,10 +221,7 @@ export default function SettingsScreen() {
           <Card style={styles.card}>
             <View style={styles.accountRow}>
               <View
-                style={[
-                  styles.avatar,
-                  { backgroundColor: colors.brandSoft },
-                ]}
+                style={[styles.avatar, { backgroundColor: colors.brandSoft }]}
               >
                 <Ionicons
                   name="person-outline"
@@ -231,11 +307,7 @@ export default function SettingsScreen() {
                   <View
                     style={[
                       styles.themeIcon,
-                      {
-                        backgroundColor: selected
-                          ? colors.surface
-                          : colors.surface,
-                      },
+                      { backgroundColor: colors.surface },
                     ]}
                   >
                     <Ionicons
@@ -263,11 +335,7 @@ export default function SettingsScreen() {
                     </Text>
                   </View>
                   <Ionicons
-                    name={
-                      selected
-                        ? "checkmark-circle"
-                        : "ellipse-outline"
-                    }
+                    name={selected ? "checkmark-circle" : "ellipse-outline"}
                     size={22}
                     color={selected ? colors.brand : colors.textMuted}
                   />
@@ -340,7 +408,7 @@ export default function SettingsScreen() {
                         { color: colors.textPrimary },
                       ]}
                     >
-                      {t(option.label)}
+                      {option.label}
                     </Text>
                     <Text
                       style={[
@@ -374,7 +442,9 @@ export default function SettingsScreen() {
           </Text>
           <Card style={styles.card}>
             <View style={styles.aboutRow}>
-              <Text style={[styles.aboutLabel, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.aboutLabel, { color: colors.textSecondary }]}
+              >
                 {t("App version")}
               </Text>
               <Text style={[styles.aboutValue, { color: colors.textPrimary }]}>
@@ -382,7 +452,9 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <View style={styles.aboutRow}>
-              <Text style={[styles.aboutLabel, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.aboutLabel, { color: colors.textSecondary }]}
+              >
                 {t("Planner year")}
               </Text>
               <Text style={[styles.aboutValue, { color: colors.textPrimary }]}>
@@ -390,14 +462,16 @@ export default function SettingsScreen() {
               </Text>
             </View>
             <View style={styles.aboutRow}>
-              <Text style={[styles.aboutLabel, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.aboutLabel, { color: colors.textSecondary }]}
+              >
                 {t("API")}
               </Text>
               <Text
                 style={[styles.aboutValue, { color: colors.textSecondary }]}
                 numberOfLines={1}
               >
-                {API_BASE_URL}
+                {API_BASE_URL || t("Not configured")}
               </Text>
             </View>
           </Card>
@@ -408,10 +482,47 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    marginTop: 2,
+    fontSize: 13,
+  },
   content: {
     paddingHorizontal: 16,
     paddingBottom: 40,
     gap: 18,
+  },
+  warningCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  navCard: {
+    padding: 0,
+    overflow: "hidden",
+  },
+  navRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
   sectionTitle: {
     fontSize: 16,

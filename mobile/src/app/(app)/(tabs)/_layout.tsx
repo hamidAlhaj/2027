@@ -19,25 +19,20 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
+          paddingTop: 4,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: "600",
         },
+        tabBarHideOnKeyboard: true,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: t("Home"),
-          tabBarIcon: ({ size, focused }) => (
-            <Ionicons
-              name={focused ? "home" : "home-outline"}
-              size={size}
-              color={iconColor(focused)}
-            />
-          ),
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -47,7 +42,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "flag" : "flag-outline"}
-              size={size}
+              size={Math.min(size, 22)}
               color={iconColor(focused)}
             />
           ),
@@ -60,7 +55,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "checkbox" : "checkbox-outline"}
-              size={size}
+              size={Math.min(size, 22)}
               color={iconColor(focused)}
             />
           ),
@@ -73,7 +68,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "calendar" : "calendar-outline"}
-              size={size}
+              size={Math.min(size, 22)}
               color={iconColor(focused)}
             />
           ),
@@ -86,7 +81,33 @@ export default function TabsLayout() {
           tabBarIcon: ({ size, focused }) => (
             <Ionicons
               name={focused ? "time" : "time-outline"}
-              size={size}
+              size={Math.min(size, 22)}
+              color={iconColor(focused)}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="roadmap"
+        options={{
+          title: t("Roadmap"),
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? "map" : "map-outline"}
+              size={Math.min(size, 22)}
+              color={iconColor(focused)}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: t("Settings"),
+          tabBarIcon: ({ size, focused }) => (
+            <Ionicons
+              name={focused ? "settings" : "settings-outline"}
+              size={Math.min(size, 22)}
               color={iconColor(focused)}
             />
           ),

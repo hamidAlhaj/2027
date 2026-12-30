@@ -4,13 +4,17 @@ import { Platform } from "react-native";
 
 import type { MobileSessionResponse } from "../../types/api";
 
-const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+
+export const IS_API_URL_CONFIGURED = Boolean(configuredUrl);
 
 export const API_BASE_URL =
   configuredUrl ||
-  (Platform.OS === "android"
-    ? "http://10.0.2.2:3000/api"
-    : "http://localhost:3000/api");
+  (__DEV__
+    ? Platform.OS === "android"
+      ? "http://10.0.2.2:3000/api"
+      : "http://localhost:3000/api"
+    : "");
 
 const REFRESH_TOKEN_KEY = "planner.refreshToken";
 

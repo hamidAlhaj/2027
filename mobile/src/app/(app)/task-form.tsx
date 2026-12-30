@@ -12,12 +12,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer } from "../../components/layout/Screen";
-import { useI18n } from "../../features/i18n/I18nContext";
 import { StackHeader } from "../../components/layout/StackHeader";
 import { Button } from "../../components/ui/Button";
 import { OptionPicker } from "../../components/ui/OptionPicker";
 import { TextField } from "../../components/ui/TextField";
+import { useI18n } from "../../features/i18n/I18nContext";
 import {
+  isTaskCompleted,
   TASK_PRIORITY_OPTIONS,
   TASK_STATUS_OPTIONS,
 } from "../../lib/constants";
@@ -56,19 +57,24 @@ export default function TaskFormScreen() {
     id?: string;
     parentId?: string;
     goalId?: string;
+    dueDate?: string;
   }>();
   const taskId = typeof params.id === "string" ? params.id : undefined;
   const presetParentId =
     typeof params.parentId === "string" ? params.parentId : undefined;
   const presetGoalId =
     typeof params.goalId === "string" ? params.goalId : undefined;
+  const presetDueDate =
+    typeof params.dueDate === "string" && isValidDateInputValue(params.dueDate)
+      ? params.dueDate
+      : "";
   const editing = Boolean(taskId);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<TaskStatus>("TODO");
   const [priority, setPriority] = useState<TaskPriority>("MEDIUM");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(presetDueDate);
   const [estimatedMinutes, setEstimatedMinutes] = useState("");
   const [goalId, setGoalId] = useState(presetGoalId ?? "");
   const [milestoneId, setMilestoneId] = useState("");
@@ -115,7 +121,8 @@ export default function TaskFormScreen() {
     hydratedRef.current = true;
     setTitle(task.title);
     setDescription(task.description ?? "");
-    setStatus(task.status);
+    // Map legacy IN_PROGRESS / CANCELLED statuses into the 2 visible states.
+    setStatus(isTaskCompleted(task.status) ? "DONE" : "TODO");
     setPriority(task.priority);
     setDueDate(toDateInputValue(task.dueDate));
     setEstimatedMinutes(
@@ -186,8 +193,9 @@ export default function TaskFormScreen() {
     if (estimatedMinutes.trim() !== "") {
       const value = Number(estimatedMinutes);
       if (!Number.isInteger(value) || value < 0 || value > 100_000) {
-        errors.estimatedMinutes =
-          t("Estimate must be a whole number of minutes (0 or more).");
+        errors.estimatedMinutes = t(
+          "Estimate must be a whole number of minutes (0 or more).",
+        );
       } else {
         parsedEstimate = value;
       }
@@ -198,7 +206,9 @@ export default function TaskFormScreen() {
         (milestone) => milestone.id === milestoneId,
       );
       if (!found) {
-        errors.milestone = t("Select a milestone belonging to the chosen goal.");
+        errors.milestone = t(
+          "Select a milestone belonging to the chosen goal.",
+        );
       }
     }
 
@@ -245,7 +255,7 @@ export default function TaskFormScreen() {
 
   const statusLabel =
     TASK_STATUS_OPTIONS.find((option) => option.value === status)?.label ??
-    status;
+    "Not completed";
   const priorityLabel =
     TASK_PRIORITY_OPTIONS.find((option) => option.value === priority)?.label ??
     priority;
@@ -258,25 +268,31 @@ export default function TaskFormScreen() {
   const pickerConfig = (() => {
     if (activePicker === "status") {
       return {
-        title: "Task status",
-        options: TASK_STATUS_OPTIONS,
+        title: t("Task status"),
+        options: TASK_STATUS_OPTIONS.map((option) => ({
+          ...option,
+          label: t(option.label),
+        })),
         selectedValue: status,
         onSelect: (value: string) => setStatus(value as TaskStatus),
       };
     }
     if (activePicker === "priority") {
       return {
-        title: "Task priority",
-        options: TASK_PRIORITY_OPTIONS,
+        title: t("Task priority"),
+        options: TASK_PRIORITY_OPTIONS.map((option) => ({
+          ...option,
+          label: t(option.label),
+        })),
         selectedValue: priority,
         onSelect: (value: string) => setPriority(value as TaskPriority),
       };
     }
     if (activePicker === "goal") {
       return {
-        title: "Goal",
+        title: t("Goal"),
         options: [
-          { label: "No goal", value: NO_SELECTION },
+          { label: t("No goal"), value: NO_SELECTION },
           ...goals.map((goal) => ({ label: goal.title, value: goal.id })),
         ],
         selectedValue: goalId || NO_SELECTION,
@@ -286,9 +302,9 @@ export default function TaskFormScreen() {
     }
     if (activePicker === "milestone") {
       return {
-        title: "Milestone",
+        title: t("Milestone"),
         options: [
-          { label: "No milestone", value: NO_SELECTION },
+          { label: t("No milestone"), value: NO_SELECTION },
           ...milestones.map((milestone) => ({
             label: milestone.title,
             value: milestone.id,
@@ -298,14 +314,14 @@ export default function TaskFormScreen() {
         onSelect: (value: string) =>
           setMilestoneId(value === NO_SELECTION ? "" : value),
         emptyLabel: goalId
-          ? "This goal has no milestones yet."
-          : "Select a goal first.",
+          ? t("This goal has no milestones yet.")
+          : t("Select a goal first."),
       };
     }
     return {
-      title: "Parent task",
+      title: t("Parent task"),
       options: [
-        { label: "None (top-level task)", value: NO_SELECTION },
+        { label: t("None (top-level task)"), value: NO_SELECTION },
         ...parentOptions.map((task) => ({
           label: task.title,
           value: task.id,
@@ -338,7 +354,9 @@ export default function TaskFormScreen() {
 
       {editing && taskQuery.isPending ? (
         <View style={styles.center}>
-          <Text style={{ color: colors.textSecondary }}>{t("Loading task...")}</Text>
+          <Text style={{ color: colors.textSecondary }}>
+            {t("Loading task...")}
+          </Text>
         </View>
       ) : editing && taskQuery.isError ? (
         <View style={styles.stateWrapper}>
@@ -375,7 +393,7 @@ export default function TaskFormScreen() {
                 >
                   {t("This task will be created as a subtask")}
                   {parentTaskQuery.data
-                    ? ` of "${parentTaskQuery.data.title}"`
+                    ? ` ${t("of")} "${parentTaskQuery.data.title}"`
                     : ""}
                   .
                 </Text>
@@ -406,7 +424,7 @@ export default function TaskFormScreen() {
             <View style={styles.row}>
               <View style={styles.rowItem}>
                 <Text style={[styles.pickerLabel, { color: colors.textPrimary }]}>
-                  Status
+                  {t("Status")}
                 </Text>
                 <Button
                   label={t(statusLabel)}
@@ -424,7 +442,7 @@ export default function TaskFormScreen() {
               </View>
               <View style={styles.rowItem}>
                 <Text style={[styles.pickerLabel, { color: colors.textPrimary }]}>
-                  Priority
+                  {t("Priority")}
                 </Text>
                 <Button
                   label={t(priorityLabel)}
@@ -448,7 +466,7 @@ export default function TaskFormScreen() {
                   label={t("Due date")}
                   value={dueDate}
                   onChangeText={setDueDate}
-                  placeholder={t("Use the format YYYY-MM-DD.")}
+                  placeholder="YYYY-MM-DD"
                   autoCapitalize="none"
                   error={fieldErrors.dueDate}
                   editable={!mutation.isPending}
@@ -473,7 +491,7 @@ export default function TaskFormScreen() {
                   <Text
                     style={[styles.pickerLabel, { color: colors.textPrimary }]}
                   >
-                    Goal
+                    {t("Goal")}
                   </Text>
                   <Button
                     label={
@@ -500,7 +518,7 @@ export default function TaskFormScreen() {
                   <Text
                     style={[styles.pickerLabel, { color: colors.textPrimary }]}
                   >
-                    Milestone
+                    {t("Milestone")}
                   </Text>
                   <Button
                     label={
@@ -541,7 +559,7 @@ export default function TaskFormScreen() {
                 <Text
                   style={[styles.pickerLabel, { color: colors.textPrimary }]}
                 >
-                  Parent task
+                  {t("Parent task")}
                 </Text>
                 <Button
                   label={
@@ -563,7 +581,9 @@ export default function TaskFormScreen() {
                   }
                 />
                 <Text style={[styles.hint, { color: colors.textMuted }]}>
-                  {t("Leave as top-level task, or choose a parent to make this a subtask.")}
+                  {t(
+                    "Leave as top-level task, or choose a parent to make this a subtask.",
+                  )}
                 </Text>
               </View>
             ) : null}
@@ -673,6 +693,7 @@ const styles = StyleSheet.create({
   pickerLabel: {
     fontSize: 14,
     fontWeight: "600",
+    marginBottom: 6,
   },
   hint: {
     fontSize: 12,

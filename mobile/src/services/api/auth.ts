@@ -56,7 +56,9 @@ let bootstrapPromise: Promise<MobileSessionResponse | null> | null = null;
 
 export function bootstrapSession(): Promise<MobileSessionResponse | null> {
   if (!bootstrapPromise) {
-    bootstrapPromise = refreshMobileSession();
+    bootstrapPromise = refreshMobileSession().finally(() => {
+      bootstrapPromise = null;
+    });
   }
 
   return bootstrapPromise;
@@ -64,6 +66,7 @@ export function bootstrapSession(): Promise<MobileSessionResponse | null> {
 
 export async function logoutAccount(): Promise<void> {
   const refreshToken = await readRefreshToken();
+  bootstrapPromise = null;
 
   try {
     await apiClient.post(

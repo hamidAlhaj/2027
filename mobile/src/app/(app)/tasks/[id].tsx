@@ -20,15 +20,15 @@ import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { IconButton } from "../../../components/ui/IconButton";
 import { ErrorView, LoadingView } from "../../../components/ui/States";
-import {
-  TASK_STATUS_OPTIONS,
-} from "../../../lib/constants";
+import { useI18n } from "../../../features/i18n/I18nContext";
+import { isTaskCompleted } from "../../../lib/constants";
 import {
   formatDateOnly,
   formatDateTime,
   formatMinutes,
   formatTime,
 } from "../../../lib/dates";
+import { isTimeEntryPaused } from "../../../lib/timerAccounting";
 import { getApiErrorMessage } from "../../../services/api/client";
 import { invalidateTaskRelated } from "../../../services/api/invalidation";
 import { queryKeys } from "../../../services/api/queryKeys";
@@ -38,11 +38,12 @@ import {
   updateTask,
 } from "../../../services/api/tasks";
 import { useAppTheme } from "../../../theme/ThemeContext";
-import type { TaskStatus } from "../../../types/api";
+import type { Task, TaskStatus } from "../../../types/api";
 
 export default function TaskDetailScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t, isRTL } = useI18n();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ id?: string }>();
   const taskId = typeof params.id === "string" ? params.id : "";
@@ -55,10 +56,14 @@ export default function TaskDetailScreen() {
     });
 
   const statusMutation = useMutation({
-    mutationFn: (status: TaskStatus) => updateTask(taskId, { status }),
+    mutationFn: (payload: { id: string; status: TaskStatus }) =>
+      updateTask(payload.id, { status: payload.status }),
     onSuccess: () => invalidateTaskRelated(queryClient),
     onError: (mutationError) =>
-      Alert.alert("Unable to update task", getApiErrorMessage(mutationError)),
+      Alert.alert(
+        t("Unable to update task"),
+        getApiErrorMessage(mutationError),
+      ),
   });
 
   const deleteMutation = useMutation({
@@ -72,19 +77,25 @@ export default function TaskDetailScreen() {
       }
     },
     onError: (mutationError) =>
-      Alert.alert("Unable to delete task", getApiErrorMessage(mutationError)),
+      Alert.alert(
+        t("Unable to delete task"),
+        getApiErrorMessage(mutationError),
+      ),
   });
 
   const handleDelete = () => {
     if (!task) return;
 
     Alert.alert(
-      "Delete task",
-      `Delete "${task.title}"? Its subtasks and time entries will also be removed. This cannot be undone.`,
+      t("Delete task"),
+      t(
+        'Delete "{title}"? Its subtasks and time entries will also be removed. This cannot be undone.',
+        { title: task.title },
+      ),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("Delete"),
           style: "destructive",
           onPress: () => deleteMutation.mutate(),
         },
@@ -94,14 +105,14 @@ export default function TaskDetailScreen() {
 
   const renderContent = () => {
     if (isPending) {
-      return <LoadingView label="Loading task..." />;
+      return <LoadingView label={t("Loading task...")} />;
     }
 
     if (isError || !task) {
       return (
         <View style={styles.stateWrapper}>
           <ErrorView
-            title="Unable to load task"
+            title={t("Unable to load task")}
             message={getApiErrorMessage(error)}
             onRetry={() => void refetch()}
             isRetrying={isFetching}
@@ -112,12 +123,17 @@ export default function TaskDetailScreen() {
 
     const timeEntries = task.timeEntries ?? [];
     const activeEntry = timeEntries.find((entry) => entry.endAt === null);
+    const activePaused = activeEntry ? isTimeEntryPaused(activeEntry) : false;
     const loggedMinutes = timeEntries.reduce(
       (total, entry) =>
         total + (entry.endAt !== null ? (entry.durationMinutes ?? 0) : 0),
       0,
     );
-    const isDone = task.status === "DONE" || task.status === "CANCELLED";
+    const isDone = isTaskCompleted(task.status);
+
+    const trackTimeHref = task.goalId
+      ? `/time-tracking?goalId=${task.goalId}&taskId=${task.id}`
+      : `/time-tracking?taskId=${task.id}`;
 
     return (
       <ScrollView contentContainerStyle={styles.content}>
@@ -126,7 +142,7 @@ export default function TaskDetailScreen() {
             style={[
               styles.taskTitle,
               {
-                color: colors.textPrimary,
+                color: isDone ? colors.textMuted : colors.textPrimary,
                 textDecorationLine: isDone ? "line-through" : "none",
               },
             ]}
@@ -145,46 +161,48 @@ export default function TaskDetailScreen() {
             </Text>
           ) : (
             <Text style={[styles.noDescription, { color: colors.textMuted }]}>
-              No description added.
+              {t("No description added.")}
             </Text>
           )}
 
           <View style={[styles.metaGrid, { borderTopColor: colors.border }]}>
             <View style={styles.metaItem}>
               <Text style={[styles.metaLabel, { color: colors.textMuted }]}>
-                DUE DATE
+                {t("DUE DATE")}
               </Text>
               <Text style={[styles.metaValue, { color: colors.textPrimary }]}>
-                {formatDateOnly(task.dueDate, "Not set")}
+                {formatDateOnly(task.dueDate, t("Not set"))}
               </Text>
             </View>
             <View style={styles.metaItem}>
               <Text style={[styles.metaLabel, { color: colors.textMuted }]}>
-                ESTIMATE
+                {t("ESTIMATE")}
               </Text>
               <Text style={[styles.metaValue, { color: colors.textPrimary }]}>
                 {task.estimatedMinutes !== null
                   ? formatMinutes(task.estimatedMinutes)
-                  : "Not set"}
+                  : t("Not set")}
               </Text>
             </View>
             <View style={styles.metaItem}>
               <Text style={[styles.metaLabel, { color: colors.textMuted }]}>
-                TRACKED
+                {t("TRACKED")}
               </Text>
               <Text style={[styles.metaValue, { color: colors.textPrimary }]}>
                 {formatMinutes(loggedMinutes)}
-                {activeEntry ? " + running" : ""}
+                {activeEntry
+                  ? ` + ${activePaused ? t("paused") : t("running")}`
+                  : ""}
               </Text>
             </View>
             <View style={styles.metaItem}>
               <Text style={[styles.metaLabel, { color: colors.textMuted }]}>
-                COMPLETED
+                {t("COMPLETED")}
               </Text>
               <Text style={[styles.metaValue, { color: colors.textPrimary }]}>
                 {task.completedAt
                   ? formatDateOnly(task.completedAt)
-                  : "Not yet"}
+                  : t("Not yet")}
               </Text>
             </View>
           </View>
@@ -212,7 +230,7 @@ export default function TaskDetailScreen() {
                     {task.goal.title}
                   </Text>
                   <Ionicons
-                    name="chevron-forward"
+                    name={isRTL ? "chevron-back" : "chevron-forward"}
                     size={15}
                     color={colors.textMuted}
                   />
@@ -258,10 +276,10 @@ export default function TaskDetailScreen() {
                     style={[styles.linkText, { color: colors.textPrimary }]}
                     numberOfLines={1}
                   >
-                    Parent: {task.parent.title}
+                    {t("Parent")}: {task.parent.title}
                   </Text>
                   <Ionicons
-                    name="chevron-forward"
+                    name={isRTL ? "chevron-back" : "chevron-forward"}
                     size={15}
                     color={colors.textMuted}
                   />
@@ -270,8 +288,49 @@ export default function TaskDetailScreen() {
             </View>
           ) : null}
 
+          <View style={styles.actionsRow}>
+            <Button
+              label={isDone ? t("Reopen task") : t("Mark as completed")}
+              variant={isDone ? "secondary" : "primary"}
+              size="sm"
+              loading={
+                statusMutation.isPending &&
+                statusMutation.variables?.id === task.id
+              }
+              disabled={statusMutation.isPending}
+              onPress={() =>
+                statusMutation.mutate({
+                  id: task.id,
+                  status: isDone ? "TODO" : "DONE",
+                })
+              }
+              style={styles.actionFlex}
+              icon={
+                <Ionicons
+                  name={isDone ? "refresh-outline" : "checkmark-circle-outline"}
+                  size={16}
+                  color={isDone ? colors.textPrimary : colors.onBrand}
+                />
+              }
+            />
+            <Button
+              label={t("Track time")}
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push(trackTimeHref)}
+              style={styles.actionFlex}
+              icon={
+                <Ionicons
+                  name="time-outline"
+                  size={16}
+                  color={colors.textPrimary}
+                />
+              }
+            />
+          </View>
+
           <Button
-            label={deleteMutation.isPending ? "Deleting..." : "Delete task"}
+            label={deleteMutation.isPending ? t("Deleting...") : t("Delete task")}
             variant="dangerGhost"
             size="sm"
             onPress={handleDelete}
@@ -288,58 +347,13 @@ export default function TaskDetailScreen() {
         </Card>
 
         <View>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            Update status
-          </Text>
-          <View style={styles.statusGrid}>
-            {TASK_STATUS_OPTIONS.map((option) => {
-              const active = task.status === option.value;
-
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    if (!active) statusMutation.mutate(option.value);
-                  }}
-                  disabled={statusMutation.isPending}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.statusChip,
-                    {
-                      backgroundColor: active
-                        ? colors.brand
-                        : colors.surface,
-                      borderColor: active ? colors.brand : colors.border,
-                      opacity:
-                        statusMutation.isPending && !active ? 0.6 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusChipText,
-                      {
-                        color: active ? colors.onBrand : colors.textSecondary,
-                      },
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Subtasks
+              {t("Subtasks")}
             </Text>
             {!task.parentId ? (
               <Button
-                label="Add subtask"
+                label={t("Add subtask")}
                 variant="secondary"
                 size="sm"
                 fullWidth={false}
@@ -355,68 +369,75 @@ export default function TaskDetailScreen() {
             {task.subtasks.length === 0 ? (
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 {task.parentId
-                  ? "Subtasks cannot be nested further."
-                  : "No subtasks yet. Break this task into smaller steps."}
+                  ? t("Subtasks cannot be nested further.")
+                  : t("No subtasks yet. Break this task into smaller steps.")}
               </Text>
             ) : (
-              task.subtasks.map((subtask, index) => (
-                <Pressable
-                  key={subtask.id}
-                  onPress={() => router.push(`/tasks/${subtask.id}`)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.subtaskRow,
-                    index > 0 && {
-                      borderTopWidth: 1,
-                      borderTopColor: colors.border,
-                    },
-                    pressed && { backgroundColor: colors.surfaceHover },
-                  ]}
-                >
-                  <Ionicons
-                    name={
-                      subtask.status === "DONE"
-                        ? "checkmark-circle"
-                        : "ellipse-outline"
-                    }
-                    size={20}
-                    color={
-                      subtask.status === "DONE"
-                        ? colors.brand
-                        : colors.textMuted
-                    }
-                  />
-                  <View style={styles.subtaskText}>
-                    <Text
-                      style={[
-                        styles.subtaskTitle,
-                        {
-                          color:
-                            subtask.status === "DONE"
+              task.subtasks.map((subtask: Task, index) => {
+                const subDone = isTaskCompleted(subtask.status);
+                return (
+                  <View
+                    key={subtask.id}
+                    style={[
+                      styles.subtaskRow,
+                      index > 0 && {
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() =>
+                        statusMutation.mutate({
+                          id: subtask.id,
+                          status: subDone ? "TODO" : "DONE",
+                        })
+                      }
+                      disabled={statusMutation.isPending}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: subDone }}
+                      hitSlop={8}
+                    >
+                      <Ionicons
+                        name={subDone ? "checkmark-circle" : "ellipse-outline"}
+                        size={22}
+                        color={subDone ? colors.brand : colors.textMuted}
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => router.push(`/tasks/${subtask.id}`)}
+                      accessibilityRole="button"
+                      style={styles.subtaskText}
+                    >
+                      <Text
+                        style={[
+                          styles.subtaskTitle,
+                          {
+                            color: subDone
                               ? colors.textMuted
                               : colors.textPrimary,
-                          textDecorationLine:
-                            subtask.status === "DONE"
+                            textDecorationLine: subDone
                               ? "line-through"
                               : "none",
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {subtask.title}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.subtaskMeta,
-                        { color: colors.textSecondary },
-                      ]}
-                    >
-                      {formatDateOnly(subtask.dueDate, "No due date")}
-                    </Text>
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {subtask.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.subtaskMeta,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {formatDateOnly(subtask.dueDate, t("No due date"))}
+                      </Text>
+                    </Pressable>
+                    <TaskPriorityBadge priority={subtask.priority} />
                   </View>
-                  <TaskPriorityBadge priority={subtask.priority} />
-                </Pressable>
-              ))
+                );
+              })
             )}
           </Card>
         </View>
@@ -424,14 +445,14 @@ export default function TaskDetailScreen() {
         <View>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-              Time entries
+              {t("Time entries")}
             </Text>
             <Button
-              label="Time tracking"
+              label={t("Open timer")}
               variant="secondary"
               size="sm"
               fullWidth={false}
-              onPress={() => router.push("/time-tracking")}
+              onPress={() => router.push(trackTimeHref)}
               icon={
                 <Ionicons
                   name="time-outline"
@@ -445,47 +466,59 @@ export default function TaskDetailScreen() {
           <Card style={styles.listCard}>
             {timeEntries.length === 0 ? (
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                No time tracked on this task yet.
+                {t("No time tracked on this task yet.")}
               </Text>
             ) : (
-              timeEntries.map((entry, index) => (
-                <View
-                  key={entry.id}
-                  style={[
-                    styles.timeRow,
-                    index > 0 && {
-                      borderTopWidth: 1,
-                      borderTopColor: colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.timeText}>
-                    <Text
-                      style={[styles.timeTitle, { color: colors.textPrimary }]}
-                    >
-                      {entry.endAt === null
-                        ? "Timer running"
-                        : formatMinutes(entry.durationMinutes ?? 0)}
-                    </Text>
-                    <Text
-                      style={[styles.timeMeta, { color: colors.textSecondary }]}
-                    >
-                      {formatDateTime(entry.startAt)}
-                      {entry.endAt ? ` – ${formatTime(entry.endAt)}` : ""}
-                    </Text>
-                    {entry.note ? (
+              timeEntries.map((entry, index) => {
+                const isRunning = entry.endAt === null;
+                const paused = isRunning && isTimeEntryPaused(entry);
+                return (
+                  <View
+                    key={entry.id}
+                    style={[
+                      styles.timeRow,
+                      index > 0 && {
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.timeText}>
                       <Text
                         style={[
-                          styles.timeNote,
+                          styles.timeTitle,
+                          { color: colors.textPrimary },
+                        ]}
+                      >
+                        {isRunning
+                          ? paused
+                            ? t("Timer paused")
+                            : t("Timer running")
+                          : formatMinutes(entry.durationMinutes ?? 0)}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.timeMeta,
                           { color: colors.textSecondary },
                         ]}
                       >
-                        {entry.note}
+                        {formatDateTime(entry.startAt)}
+                        {entry.endAt ? ` – ${formatTime(entry.endAt)}` : ""}
                       </Text>
-                    ) : null}
+                      {entry.note ? (
+                        <Text
+                          style={[
+                            styles.timeNote,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {entry.note}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-              ))
+                );
+              })
             )}
           </Card>
         </View>
@@ -496,13 +529,13 @@ export default function TaskDetailScreen() {
   return (
     <ScreenContainer>
       <StackHeader
-        title="Task details"
+        title={t("Task details")}
         subtitle={task ? task.title : undefined}
         right={
           task ? (
             <IconButton
               icon="pencil-outline"
-              accessibilityLabel="Edit task"
+              accessibilityLabel={t("Edit task")}
               onPress={() => router.push(`/task-form?id=${task.id}`)}
             />
           ) : undefined
@@ -583,6 +616,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  actionFlex: {
+    flex: 1,
+  },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -593,22 +633,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
-    marginBottom: 8,
-  },
-  statusGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  statusChip: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  statusChipText: {
-    fontSize: 13,
-    fontWeight: "600",
   },
   listCard: {
     padding: 0,

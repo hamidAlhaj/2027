@@ -11,7 +11,10 @@ import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer, ScreenHeader } from "../../../../components/layout/Screen";
-import { GoalStatusBadge } from "../../../../components/ui/Badges";
+import {
+  GoalPeriodBadge,
+  GoalStatusBadge,
+} from "../../../../components/ui/Badges";
 import { Card } from "../../../../components/ui/Card";
 import { IconButton } from "../../../../components/ui/IconButton";
 import { ProgressBar } from "../../../../components/ui/ProgressBar";
@@ -23,7 +26,7 @@ import {
 import { useI18n } from "../../../../features/i18n/I18nContext";
 import {
   formatDateOnly,
-  formatMinutes,
+  formatHours,
   formatPercent,
 } from "../../../../lib/dates";
 import { getApiErrorMessage } from "../../../../services/api/client";
@@ -34,13 +37,14 @@ import type { Goal } from "../../../../types/api";
 
 function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
   const { colors } = useAppTheme();
-  const { t } = useI18n();
+  const { t, isRTL } = useI18n();
   const percent =
     goal.progressPercent ??
     (goal.targetMinutes && goal.targetMinutes > 0
       ? (goal.loggedMinutes / goal.targetMinutes) * 100
       : null);
-  const barPercent = percent === null ? null : Math.min(100, Math.max(0, percent));
+  const barPercent =
+    percent === null ? null : Math.min(100, Math.max(0, percent));
 
   return (
     <Pressable
@@ -60,6 +64,10 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
           <GoalStatusBadge status={goal.status} />
         </View>
 
+        <View style={styles.badgeRow}>
+          <GoalPeriodBadge period={goal.period} />
+        </View>
+
         {goal.description ? (
           <Text
             style={[styles.goalDescription, { color: colors.textSecondary }]}
@@ -77,7 +85,7 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
               color={colors.textSecondary}
             />
             <Text style={[styles.dateText, { color: colors.textSecondary }]}>
-              {formatDateOnly(goal.startDate, "—")} →{" "}
+              {formatDateOnly(goal.startDate, "—")} {isRTL ? "←" : "→"}{" "}
               {formatDateOnly(goal.targetDate, "—")}
             </Text>
           </View>
@@ -90,8 +98,9 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
                 <Text
                   style={[styles.progressText, { color: colors.textSecondary }]}
                 >
-                  {formatMinutes(goal.loggedMinutes)} {t("of")}{" "}
-                  {formatMinutes(goal.targetMinutes)} {t("tracked")}
+                  {formatHours(goal.loggedMinutes)} {t("of")}{" "}
+                  {formatHours(goal.targetMinutes)} ·{" "}
+                  {formatHours(goal.remainingMinutes ?? 0)} {t("remaining")}
                 </Text>
                 <Text style={[styles.progressPercent, { color: colors.brand }]}>
                   {formatPercent(percent)}
@@ -101,8 +110,8 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
             </>
           ) : (
             <Text style={[styles.progressText, { color: colors.textSecondary }]}>
-              {formatMinutes(goal.loggedMinutes)} {t("tracked")}
-              {goal.targetMinutes ? ` · ${t("no target set")}` : ""}
+              {formatHours(goal.loggedMinutes)} {t("tracked")} ·{" "}
+              {t("no target set")}
             </Text>
           )}
         </View>
@@ -126,11 +135,12 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
               color={colors.textSecondary}
             />
             <Text style={[styles.countText, { color: colors.textSecondary }]}>
-              {goal._count.tasks} {goal._count.tasks === 1 ? t("task") : t("tasks")}
+              {goal._count.tasks}{" "}
+              {goal._count.tasks === 1 ? t("task") : t("tasks")}
             </Text>
           </View>
           <Ionicons
-            name="chevron-forward"
+            name={isRTL ? "chevron-back" : "chevron-forward"}
             size={16}
             color={colors.textMuted}
           />
@@ -155,12 +165,19 @@ export default function GoalsScreen() {
         title={t("Goals")}
         subtitle={t("Yearly targets and milestones")}
         right={
-          <IconButton
-            icon="add"
-            tone="brand"
-            accessibilityLabel={t("Create goal")}
-            onPress={() => router.push("/goal-form")}
-          />
+          <View style={styles.headerActions}>
+            <IconButton
+              icon="map-outline"
+              accessibilityLabel={t("Open roadmap")}
+              onPress={() => router.push("/roadmap")}
+            />
+            <IconButton
+              icon="add"
+              tone="brand"
+              accessibilityLabel={t("Create goal")}
+              onPress={() => router.push("/goal-form")}
+            />
+          </View>
         }
       />
 
@@ -191,7 +208,9 @@ export default function GoalsScreen() {
             <EmptyView
               icon="flag-outline"
               title={t("No goals yet")}
-              description={t("Set a direction for 2027 by creating your first goal, then add milestones and tasks to track progress.")}
+              description={t(
+                "Set a direction for 2027 by creating your first goal, then add milestones and tasks to track progress.",
+              )}
               action={
                 <IconButton
                   icon="add"
@@ -217,6 +236,11 @@ export default function GoalsScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   stateWrapper: {
     paddingHorizontal: 16,
   },
@@ -233,6 +257,11 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: 10,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   goalTitle: {
     flex: 1,
@@ -263,6 +292,7 @@ const styles = StyleSheet.create({
   },
   progressText: {
     fontSize: 12,
+    flexShrink: 1,
   },
   progressPercent: {
     fontSize: 12,

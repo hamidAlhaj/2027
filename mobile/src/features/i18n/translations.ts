@@ -451,4 +451,137 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   "subtasks": "المهام الفرعية",
   "Create a task to start planning what needs to get done.": "أنشئ مهمة لبدء تنظيم ما تحتاج إلى إنجازه.",
   "Try another status filter or create a new task.": "جرّب تصفية حالة أخرى أو أنشئ مهمة جديدة.",
+
+  // Goal periods & milestones CRUD
+  Daily: "يومي",
+  Weekly: "أسبوعي",
+  Monthly: "شهري",
+  "Six-month": "نصف سنوي",
+  Yearly: "سنوي",
+  Custom: "مخصص",
+  Period: "الفترة",
+  "Goal period": "فترة الهدف",
+  "Target hours must be greater than 0.": "يجب أن تكون الساعات المستهدفة أكبر من 0.",
+  "Target hours must be at least 0.02 hours.": "يجب أن تكون الساعات المستهدفة 0.02 ساعة على الأقل.",
+  "e.g. 10 or 1.5": "مثال: 10 أو 1.5",
+  "Optional time target in hours (decimals like 1.5 supported).":
+    "هدف زمني اختياري بالساعات (يدعم الكسور العشرية مثل 1.5).",
+  "Track time": "تتبع الوقت",
+  "View tasks": "عرض المهام",
+  "Open roadmap": "فتح خارطة الطريق",
+  "View roadmap": "عرض خارطة الطريق",
+  "Edit milestone": "تعديل المرحلة",
+  "Delete milestone": "حذف المرحلة",
+  "Unable to delete milestone": "تعذر حذف المرحلة",
+  'Delete "{title}"? Its milestones and linked task relationships will be removed. This cannot be undone.':
+    'هل تريد حذف "{title}"؟ ستتم إزالة مراحله وروابط المهام المرتبطة به. لا يمكن التراجع عن ذلك.',
+  'Delete milestone "{title}"? This cannot be undone.':
+    'هل تريد حذف المرحلة "{title}"؟ لا يمكن التراجع عن ذلك.',
+  'Delete "{title}"? Its subtasks and time entries will also be removed. This cannot be undone.':
+    'هل تريد حذف "{title}"؟ ستتم إزالة مهامه الفرعية وإدخالات الوقت المرتبطة به. لا يمكن التراجع عن ذلك.',
+  'Delete "{title}"? This cannot be undone.':
+    'هل تريد حذف "{title}"؟ لا يمكن التراجع عن ذلك.',
+
+  // Tasks modernization & 2-state model
+  All: "الكل",
+  "Not completed": "غير مكتمل",
+  "Mark as completed": "تحديد كمكتملة",
+  "Open task": "فتح المهمة",
+  "Task priority": "أولوية المهمة",
+  "Daily, weekly, and monthly planning": "تخطيط يومي وأسبوعي وشهري",
+  "Selected goal": "الهدف المحدد",
+  "Clear goal filter": "مسح تصفية الهدف",
+  "Clear filter": "مسح التصفية",
+  "Previous period": "الفترة السابقة",
+  "Next period": "الفترة التالية",
+  "Jump to today": "الانتقال إلى اليوم",
+  "Tap for today": "اضغط لليوم",
+  "No tasks in this period": "لا توجد مهام في هذه الفترة",
+  "No completed tasks": "لا توجد مهام مكتملة",
+  "All tasks completed": "تم إنجاز جميع المهام",
+  "Add a task for this period or navigate to another date.":
+    "أضف مهمة لهذه الفترة أو انتقل إلى تاريخ آخر.",
+  "Try another filter or create a new task.": "جرّب تصفية أخرى أو أنشئ مهمة جديدة.",
+  "subtask": "مهمة فرعية",
+  "estimate": "تقدير",
+  "DUE DATE": "تاريخ الاستحقاق",
+  "ESTIMATE": "التقدير",
+  "TRACKED": "المسجل",
+  "Not yet": "ليس بعد",
+  "No description added.": "لم تتم إضافة وصف.",
+  "Parent": "المهمة الرئيسية",
+  "Parent task": "المهمة الرئيسية",
+  "Open timer": "فتح المؤقت",
+  "No time tracked on this task yet.": "لا يوجد وقت مسجل على هذه المهمة بعد.",
+  "Subtasks cannot be nested further.": "لا يمكن إضافة مهام فرعية داخل مهمة فرعية.",
+  "No subtasks yet. Break this task into smaller steps.":
+    "لا توجد مهام فرعية بعد. قسّم هذه المهمة إلى خطوات أصغر.",
+  "Unable to update task": "تعذر تحديث المهمة",
+  "Unable to delete task": "تعذر حذف المهمة",
+  "Unable to delete schedule": "تعذر حذف الجدول",
+  "paused": "متوقف مؤقتاً",
+  "running": "يعمل",
+  "Timer paused": "المؤقت متوقف مؤقتاً",
+  "Timer running": "المؤقت يعمل",
+
+  // Roadmap
+  Roadmap: "خارطة الطريق",
+  "Goals, milestones, and timeline": "الأهداف والمراحل والجدول الزمني",
+  "Loading roadmap...": "جارٍ تحميل خارطة الطريق...",
+  "Unable to load roadmap": "تعذر تحميل خارطة الطريق",
+  "No goals on your roadmap": "لا توجد أهداف على خارطة الطريق",
+  "Create goals and add milestones with target dates to visualize your 2027 roadmap.":
+    "أنشئ أهدافاً وأضف مراحل بتواريخ مستهدفة لعرض خارطة طريق 2027.",
+  "Goals overview": "نظرة عامة على الأهداف",
+  Timeline: "الجدول الزمني",
+  "All goals": "كل الأهداف",
+  "All milestones": "كل المراحل",
+  Upcoming: "قادم",
+  Overdue: "متأخر",
+  "No goals match the selected filter.": "لا توجد أهداف تطابق التصفية المختارة.",
+  "No milestones match the selected filter.": "لا توجد مراحل تطابق التصفية المختارة.",
+
+  // Time tracking server-authoritative timer
+  "Live timers, Pomodoro and manual entries": "مؤقتات مباشرة وبومودورو وإدخالات يدوية",
+  "TIMER PAUSED": "المؤقت متوقف مؤقتاً",
+  "COUNTDOWN RUNNING": "العد التنازلي يعمل",
+  Paused: "متوقف مؤقتاً",
+  Pause: "إيقاف مؤقت",
+  "Pausing...": "جارٍ الإيقاف المؤقت...",
+  Resume: "استئناف",
+  "Resuming...": "جارٍ الاستئناف...",
+  "Stop & save": "إيقاف وحفظ",
+  Countdown: "عد تنازلي",
+  Elapsed: "وقت منقضٍ",
+  "Duration (minutes)": "المدة (بالدقائق)",
+  "Start focus (25m)": "بدء التركيز (25 د)",
+  "Start countdown": "بدء العد التنازلي",
+  "Countdown duration must be between 1 and 1440 minutes.":
+    "يجب أن تكون مدة العد التنازلي بين 1 و1440 دقيقة.",
+  "Countdown finished and saved.": "انتهى العد التنازلي وتم حفظ الوقت.",
+  "Unable to pause timer": "تعذر إيقاف المؤقت مؤقتاً",
+  "Unable to resume timer": "تعذر استئناف المؤقت",
+  "Paused time is never counted toward your goal.":
+    "لا يُحسب وقت الإيقاف المؤقت أبداً ضمن هدفك.",
+  "Focused time is saved on the server and synced across devices.":
+    "يُحفظ وقت التركيز على الخادم ويتزامن عبر الأجهزة.",
+  "Only one timer can run at a time. Pause, resume, and stop stay synced with the server.":
+    "يمكن تشغيل مؤقت واحد فقط في كل مرة. الإيقاف المؤقت والاستئناف والإنهاء تتزامن مع الخادم.",
+  "25-minute focus session followed by a 5-minute break. Breaks are never counted.":
+    "جلسة تركيز لمدة 25 دقيقة تليها استراحة 5 دقائق. الاستراحات لا تُحسب أبداً.",
+  "Includes paused timer": "يشمل مؤقتاً متوقفاً مؤقتاً",
+  "Focused time only": "وقت التركيز الفعلي فقط",
+  "Update the duration, date, goal, or note for this entry.":
+    "حدّث المدة أو التاريخ أو الهدف أو الملاحظة لهذا الإدخال.",
+  "Log completed focused time directly to a goal.":
+    "سجّل وقت التركيز المنجز مباشرة على هدف.",
+  "Optional note": "ملاحظة اختيارية",
+
+  // Dashboard & Settings extras
+  Overview: "نظرة عامة",
+  "Overview of your progress": "ملخص تقدمك",
+  "Summary of goals, tasks, milestones, and time": "ملخص الأهداف والمهام والمراحل والوقت",
+  "Not configured": "غير مضبوط",
+  "API URL is not configured for this production build. Set EXPO_PUBLIC_API_URL.":
+    "لم يتم ضبط عنوان API لهذا الإصدار. قم بتعيين EXPO_PUBLIC_API_URL.",
 };

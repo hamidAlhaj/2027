@@ -30,7 +30,7 @@ export default function AppLayout() {
         <Stack.Screen name="goal-form" />
         <Stack.Screen name="tasks/[id]" />
         <Stack.Screen name="task-form" />
-        <Stack.Screen name="settings" />
+        <Stack.Screen name="dashboard" />
       </Stack>
     </>
   );

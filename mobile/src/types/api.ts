@@ -1,8 +1,18 @@
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 
+export type TaskPeriod = "daily" | "weekly" | "monthly";
+
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 
 export type GoalStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "ON_HOLD";
+
+export type GoalPeriod =
+  | "DAILY"
+  | "WEEKLY"
+  | "MONTHLY"
+  | "SIX_MONTH"
+  | "YEARLY"
+  | "CUSTOM";
 
 export type ScheduleStatus = "PLANNED" | "COMPLETED" | "CANCELLED";
 
@@ -58,6 +68,11 @@ export interface TaskStatusCount {
 export interface ActiveTimeEntry {
   id: string;
   startAt: string;
+  accumulatedSeconds?: number;
+  runningSince?: string | null;
+  pausedAt?: string | null;
+  plannedSeconds?: number | null;
+  source?: TimeEntrySource;
   goal?: GoalSummary | null;
   task: {
     id: string;
@@ -124,14 +139,21 @@ export interface Goal {
   title: string;
   description: string | null;
   status: GoalStatus;
+  period: GoalPeriod;
   startDate: string | null;
   targetDate: string | null;
   targetMinutes: number | null;
   createdAt: string;
   updatedAt: string;
   loggedMinutes: number;
+  manualMinutes?: number;
+  timerMinutes?: number;
+  pomodoroMinutes?: number;
   remainingMinutes: number | null;
   progressPercent: number | null;
+  targetHours?: number | null;
+  loggedHours?: number;
+  remainingHours?: number | null;
   _count: {
     tasks: number;
     milestones: number;
@@ -154,6 +176,56 @@ export interface Milestone {
   createdAt: string;
   updatedAt: string;
   tasks?: Task[];
+}
+
+export interface RoadmapTask {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+  estimatedMinutes: number | null;
+  milestoneId: string | null;
+  goalId: string | null;
+}
+
+export interface RoadmapMilestone extends Omit<Milestone, "tasks"> {
+  tasks: RoadmapTask[];
+  isOverdue: boolean;
+  isUpcoming: boolean;
+  taskSummary: {
+    total: number;
+    completed: number;
+    active: number;
+  };
+}
+
+export interface RoadmapGoal extends Goal {
+  milestones: RoadmapMilestone[];
+  unlinkedTasks: RoadmapTask[];
+  milestoneSummary: {
+    total: number;
+    completed: number;
+    upcoming: number;
+    overdue: number;
+  };
+  taskSummary: {
+    total: number;
+    completed: number;
+    active: number;
+  };
+}
+
+export interface RoadmapData {
+  generatedAt: string;
+  summary: {
+    totalGoals: number;
+    totalMilestones: number;
+    completedMilestones: number;
+    upcomingMilestones: number;
+    overdueMilestones: number;
+  };
+  goals: RoadmapGoal[];
 }
 
 export interface Task {
@@ -192,6 +264,10 @@ export interface TimeEntry {
   startAt: string;
   endAt: string | null;
   durationMinutes: number | null;
+  accumulatedSeconds?: number;
+  runningSince?: string | null;
+  pausedAt?: string | null;
+  plannedSeconds?: number | null;
   source?: TimeEntrySource;
   activityDate?: string | null;
   clientSessionId?: string | null;
@@ -203,6 +279,7 @@ export interface TimeEntry {
     id: string;
     title: string;
     status?: TaskStatus;
+    goalId?: string | null;
   } | null;
 }
 
@@ -216,6 +293,8 @@ export interface DailyGoalTotal {
 export interface DailyTimeEntry extends TimeEntry {
   goal: GoalSummary | null;
   isRunning: boolean;
+  isPaused?: boolean;
+  elapsedSeconds?: number | null;
   elapsedMinutes: number | null;
   minutes: number;
 }
@@ -263,6 +342,7 @@ export interface GoalPayload {
   title?: string;
   description?: string | null;
   status?: GoalStatus;
+  period?: GoalPeriod;
   startDate?: string | null;
   targetDate?: string | null;
   targetMinutes?: number | null;
@@ -298,6 +378,7 @@ export interface CreateTimeEntryPayload {
   taskId?: string | null;
   note?: string | null;
   source?: TimeEntrySource;
+  plannedSeconds?: number | null;
   clientSessionId?: string | null;
 }
 
@@ -309,5 +390,15 @@ export interface UpdateTimeEntryPayload {
   goalId?: string | null;
   taskId?: string | null;
   note?: string | null;
+  plannedSeconds?: number | null;
   source?: TimeEntrySource;
+}
+
+export interface SchedulePayload {
+  title?: string;
+  description?: string | null;
+  startAt?: string;
+  endAt?: string;
+  status?: ScheduleStatus;
+  taskId?: string | null;
 }
