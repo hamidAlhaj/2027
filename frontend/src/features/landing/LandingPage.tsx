@@ -374,25 +374,36 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-border bg-surface py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-text-muted sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/logo-icon.png"
-              alt=""
-              className="h-7 w-7 rounded-lg border border-border object-cover"
-            />
-            <span className="font-semibold text-text-secondary">
-              2027 Planner
-            </span>
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 text-sm text-text-muted sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo-icon.png"
+                alt=""
+                className="h-7 w-7 rounded-lg border border-border object-cover"
+              />
+              <span className="font-semibold text-text-secondary">2027 Planner</span>
+            </div>
+            <p>{t("Focused planning for 2027. Your data belongs to you.")}</p>
+            <div className="flex items-center gap-4">
+              <Link to="/login" className="transition hover:text-text-primary">{t("Sign in")}</Link>
+              <Link to="/register" className="transition hover:text-text-primary">{t("Create account")}</Link>
+            </div>
           </div>
-          <p>{t("Focused planning for 2027. Your data belongs to you.")}</p>
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="transition hover:text-text-primary">
-              {t("Sign in")}
-            </Link>
-            <Link to="/register" className="transition hover:text-text-primary">
-              {t("Create account")}
-            </Link>
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+            <div>
+              <p className="font-semibold text-text-primary">Hamid Alhaj</p>
+              <p className="mt-0.5 text-xs text-text-muted">Full-Stack Developer · Salamiyah, Syria</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <a href="mailto:hamid2alden2alhaj@gmail.com" className="hover:text-text-primary">Email</a>
+              <a href="https://wa.me/963937990517" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">WhatsApp</a>
+              <a href="tel:+963937990517" className="hover:text-text-primary">+963 937 990 517</a>
+              <a href="https://github.com/hamidAlhaj" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">GitHub</a>
+              <a href="https://www.linkedin.com/in/hamid-al-haj-63437b410/" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">LinkedIn</a>
+              <a href="https://x.com/HamidAlhaj_JS" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">X</a>
+              <a href="https://hamid-portfolio-11.onrender.com" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">{t("Portfolio")}</a>
+            </div>
           </div>
         </div>
       </footer>
