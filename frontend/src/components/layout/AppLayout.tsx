@@ -29,7 +29,7 @@ const navigation = [
 
 function BrandMark({
   size = "md",
-  alt = "2027 Planner logo",
+  alt = "2027 Map logo",
 }: {
   size?: "sm" | "md";
   alt?: string;
@@ -96,12 +96,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div className="px-2">
           <div className="flex items-center gap-2.5">
             <BrandMark />
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-text-primary">
-                2027
-              </h1>
-              <p className="text-xs text-text-muted">{t("Personal Planner")}</p>
-            </div>
+            <h1 className="text-xl font-bold tracking-tight text-text-primary">
+              {t("2027 Map")}
+            </h1>
           </div>
         </div>
 
@@ -121,14 +118,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 md:hidden">
           <div className="flex items-center gap-2">
             <BrandMark size="sm" />
-            <div>
-              <p className="text-base font-bold leading-tight text-text-primary">
-                2027
-              </p>
-              <p className="text-[11px] leading-tight text-text-muted">
-                {t("Personal Planner")}
-              </p>
-            </div>
+            <p className="text-base font-bold leading-tight text-text-primary">
+              {t("2027 Map")}
+            </p>
           </div>
           <button
             type="button"
@@ -163,7 +155,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="flex items-center gap-2">
                 <BrandMark size="sm" />
                 <span className="text-lg font-bold text-text-primary">
-                  2027
+                  {t("2027 Map")}
                 </span>
               </div>
               <button

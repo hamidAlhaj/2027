@@ -117,7 +117,7 @@ export default function TimeTrackingScreen() {
 
   const entriesQuery = useQuery({
     queryKey: queryKeys.timeEntries,
-    queryFn: getTimeEntries,
+    queryFn: () => getTimeEntries(),
   });
   const goalsQuery = useQuery({
     queryKey: queryKeys.goals,

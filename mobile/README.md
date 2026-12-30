@@ -1,7 +1,7 @@
-# 2027 Planner — Mobile App
+# 2027 Map — Mobile App
 
 Native React Native (Expo SDK 58, TypeScript, Expo Router) client for the 2027
-Planner API. It uses the same backend and per-user data as the web app; there is
+Map API. It uses the same backend and per-user data as the web app; there is
 no mock data or duplicate backend.
 
 See the [root README](../README.md) for full project setup, authentication,

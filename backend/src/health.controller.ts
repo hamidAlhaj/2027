@@ -14,7 +14,7 @@ export class HealthController {
     return {
       status: "ok",
       database: "connected",
-      project: "2027 Planner",
+      project: "2027 Map",
     };
   }
 }

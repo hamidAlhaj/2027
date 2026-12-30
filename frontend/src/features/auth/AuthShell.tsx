@@ -34,13 +34,8 @@ export function AuthShell({
               alt=""
               className="h-12 w-12 rounded-xl border border-border object-cover shadow-sm"
             />
-            <span>
-              <span className="block text-xl font-bold tracking-tight text-text-primary">
-                2027
-              </span>
-              <span className="block text-xs text-text-muted">
-                {t("Personal Planner")}
-              </span>
+            <span className="text-xl font-bold tracking-tight text-text-primary">
+              {t("2027 Map")}
             </span>
           </Link>
           <button

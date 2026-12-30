@@ -10,7 +10,7 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   Settings: "الإعدادات",
   Dashboard: "لوحة التحكم",
   "Time Tracking": "تتبع الوقت",
-  "Personal Planner": "المخطط الشخصي",
+  "2027 Map": "خريطة 2027",
   "Your productivity plan": "خطتك الإنتاجية",
   Cancel: "إلغاء",
   Delete: "حذف",
@@ -43,6 +43,9 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   Task: "المهمة",
   Unknown: "غير معروف",
   "No goal": "بدون هدف",
+  "No {status} tasks": "لا توجد مهام بحالة {status}",
+  "Show password": "إظهار كلمة المرور",
+  "Hide password": "إخفاء كلمة المرور",
   "No task": "بدون مهمة",
   "No task (unassigned)": "بدون مهمة (غير مرتبط)",
   "Unassigned": "غير مرتبط",
@@ -310,8 +313,8 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   "Signing out...": "جارٍ تسجيل الخروج...",
   "You will need to sign in again to access your planner on this device.":
     "ستحتاج إلى تسجيل الدخول مجدداً للوصول إلى مخططك على هذا الجهاز.",
-  "Choose how 2027 Planner looks on this device. Your preference is saved to your account.":
-    "اختر كيف يظهر مخطط 2027 على هذا الجهاز. يُحفظ تفضيلك في حسابك.",
+  "Choose how 2027 Map looks on this device. Your preference is saved to your account.":
+    "اختر كيف تظهر خريطة 2027 على هذا الجهاز. يُحفظ تفضيلك في حسابك.",
   Light: "فاتح",
   Dark: "داكن",
   "Bright surfaces for daytime planning.": "أسطح مضيئة للتخطيط النهاري.",
@@ -376,7 +379,7 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   "Mark planned": "تحديد كمخطط",
   "Save schedule": "حفظ الجدول",
 
-  "2027 Planner logo": "شعار مخطط 2027",
+  "2027 Map logo": "شعار خريطة 2027",
   "no target set": "لم يتم تحديد وقت مستهدف",
   "Create your first task": "أنشئ مهمتك الأولى",
   "Clear status filter": "مسح تصفية الحالة",
@@ -432,7 +435,7 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   "Password is required": "كلمة المرور مطلوبة",
   "you@example.com": "you@example.com",
   "Enter your password": "أدخل كلمة المرور",
-  "New to 2027 Planner?": "هل هذه أول مرة تستخدم مخطط 2027؟",
+  "New to 2027 Map?": "هل هذه أول مرة تستخدم خريطة 2027؟",
   "Create an account": "إنشاء حساب",
   "Sign in to access your goals, tasks, calendar and tracked time.": "سجل الدخول للوصول إلى أهدافك ومهامك وتقويمك ووقتك المسجل.",
   "Password must be at least 8 characters long": "يجب ألا تقل كلمة المرور عن 8 أحرف",

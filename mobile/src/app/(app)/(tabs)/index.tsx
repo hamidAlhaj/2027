@@ -475,7 +475,7 @@ export default function DashboardScreen() {
         <Image
           source={appIcon}
           style={[styles.logo, { borderColor: colors.border }]}
-          accessibilityLabel={t("2027 Planner logo")}
+          accessibilityLabel={t("2027 Map logo")}
         />
         <View style={styles.headerText}>
           <Text

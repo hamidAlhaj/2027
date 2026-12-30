@@ -202,7 +202,7 @@ export default function SettingsScreen() {
           <Card style={styles.card}>
             <Text style={[styles.helperText, { color: colors.textSecondary }]}>
               {t(
-                "Choose how 2027 Planner looks on this device. Your preference is saved to your account.",
+                "Choose how 2027 Map looks on this device. Your preference is saved to your account.",
               )}
             </Text>
 

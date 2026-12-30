@@ -80,16 +80,11 @@ export default function LandingPage() {
           >
             <img
               src="/logo-icon.png"
-              alt={t("2027 Planner logo")}
+              alt={t("2027 Map logo")}
               className="h-9 w-9 rounded-lg border border-border object-cover shadow-sm"
             />
-            <span>
-              <span className="block text-base font-bold leading-tight text-text-primary">
-                2027
-              </span>
-              <span className="block text-[11px] leading-tight text-text-muted">
-                {t("Personal Planner")}
-              </span>
+            <span className="text-base font-bold leading-tight text-text-primary">
+              {t("2027 Map")}
             </span>
           </Link>
 
@@ -194,7 +189,7 @@ export default function LandingPage() {
                 <div className="flex flex-col items-center text-center">
                   <img
                     src="/logo-icon.png"
-                    alt={t("2027 Planner app icon")}
+                    alt={t("2027 Map app icon")}
                     className="h-28 w-28 rounded-3xl border border-border object-cover shadow-lg sm:h-32 sm:w-32"
                   />
                   <h2 className="mt-5 text-xl font-bold tracking-tight text-text-primary">
@@ -281,7 +276,7 @@ export default function LandingPage() {
                     {t("Mobile app")}
                   </span>
                   <h2 className="mt-3 text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
-                    {t("Take your 2027 planner with you")}
+                    {t("Take your 2027 Map with you")}
                   </h2>
                   <p className="mt-3 text-base text-text-secondary">
                     {t("The native mobile app uses the same secure API as the website, so your goals, tasks, calendar and tracked time stay in sync wherever you plan.")}
@@ -382,7 +377,7 @@ export default function LandingPage() {
               className="h-7 w-7 rounded-lg border border-border object-cover"
             />
             <span className="font-semibold text-text-secondary">
-              2027 Planner
+              {t("2027 Map")}
             </span>
           </div>
           <p>{t("Focused planning for 2027. Your data belongs to you.")}</p>

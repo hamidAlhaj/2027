@@ -579,7 +579,7 @@ export class TimeEntriesService {
       },
     );
 
-    if (manualMode && !goalId) {
+    if ((manualMode || existing.activityDate !== null) && !goalId) {
       throw new BadRequestException(
         "A goal is required for manually recorded time",
       );

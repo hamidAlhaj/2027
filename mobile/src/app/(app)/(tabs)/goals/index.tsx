@@ -143,6 +143,7 @@ function GoalCard({ goal, onPress }: { goal: Goal; onPress: () => void }) {
 export default function GoalsScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { t } = useI18n();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: queryKeys.goals,
     queryFn: getGoals,

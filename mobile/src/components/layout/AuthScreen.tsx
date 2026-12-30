@@ -44,14 +44,11 @@ export function AuthScreen({
             <Image
               source={appIcon}
               style={[styles.logo, { borderColor: colors.border }]}
-              accessibilityLabel="2027 Planner logo"
+              accessibilityLabel={t("2027 Map logo")}
             />
             <View>
               <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>
-                2027
-              </Text>
-              <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
-                {t("Personal Planner")}
+                {t("2027 Map")}
               </Text>
             </View>
           </View>

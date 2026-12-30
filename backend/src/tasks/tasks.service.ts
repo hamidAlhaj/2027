@@ -25,7 +25,7 @@ export class TasksService {
     userId: string,
   ) {
     // Serialize task-order writes per user without blocking unrelated accounts.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(20270001, hashtext(${userId}))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(20270001, hashtext(${userId}))`;
   }
 
 

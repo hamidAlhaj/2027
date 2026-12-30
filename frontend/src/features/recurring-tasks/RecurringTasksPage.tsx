@@ -260,7 +260,6 @@ export default function RecurringTasksPage() {
 
   const templates = templatesQuery.data ?? [];
   const activeCount = templates.filter((template) => template.isActive).length;
-  const deletingCount = deletingTemplate?._count?.tasks ?? 0;
 
   return (
     <div className="space-y-6">

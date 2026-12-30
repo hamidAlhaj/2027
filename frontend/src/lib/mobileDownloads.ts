@@ -68,7 +68,7 @@ export function resolveMobileDownloads(
       platform: "android",
       label: "Download Android APK",
       description:
-        "Install the 2027 Planner directly on your Android device.",
+        "Install the 2027 Map directly on your Android device.",
       url: androidUrl.toString(),
     };
   }
@@ -84,7 +84,7 @@ export function resolveMobileDownloads(
     result.ios = {
       platform: "ios",
       label: "View on the App Store",
-      description: "Download 2027 Planner for iPhone and iPad.",
+      description: "Download 2027 Map for iPhone and iPad.",
       url: iosUrl.toString(),
     };
   }

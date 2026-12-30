@@ -142,7 +142,7 @@ export default function LoginScreen() {
 
       <View style={styles.footerRow}>
         <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-          {t("New to 2027 Planner?")}
+          {t("New to 2027 Map?")}
         </Text>
         <Pressable
           onPress={() => router.push("/register")}

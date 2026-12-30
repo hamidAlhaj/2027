@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Clock3,
@@ -16,6 +16,7 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Input, Select } from "../../components/ui/Form";
 import { IconButton } from "../../components/ui/IconButton";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { ProgressBar } from "../../components/ui/ProgressBar";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
@@ -47,6 +48,21 @@ import {
   type GoalOption,
 } from "./TimeEntryFormDialog";
 
+const POMODORO_FOCUS_SECONDS = 25 * 60;
+const POMODORO_BREAK_SECONDS = 5 * 60;
+
+function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function createSessionId(): string {
+  const random = Math.random().toString(36).slice(2, 10);
+  return `pomodoro-${Date.now()}-${random}`;
+}
+
 function flattenTaskOptions(tasks: Task[]): TaskOption[] {
   const options: TaskOption[] = [];
   for (const task of tasks) {
@@ -77,6 +93,10 @@ export default function TimeTrackingPage() {
   });
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [timerKind, setTimerKind] = useState<"standard" | "pomodoro">("standard");
+  const [breakEndsAt, setBreakEndsAt] = useState<number | null>(null);
+  const pomodoroSessionRef = useRef<string | null>(null);
+  const completedPomodoroRef = useRef<string | null>(null);
   const [startGoalId, setStartGoalId] = useState("");
   const [startTaskId, setStartTaskId] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
@@ -110,28 +130,49 @@ export default function TimeTrackingPage() {
 
   const activeEntry = entries.find((entry) => entry.endAt === null) ?? null;
   const activeEntryId = activeEntry?.id;
+  const activeIsPomodoro = activeEntry?.source === "POMODORO";
+  const breakActive = breakEndsAt !== null && breakEndsAt > nowMs;
+  const breakRemainingSeconds =
+    breakActive && breakEndsAt !== null
+      ? Math.ceil((breakEndsAt - nowMs) / 1000)
+      : 0;
 
   useEffect(() => {
-    if (!activeEntryId) return;
+    if (!activeEntryId && !breakActive) return;
     const interval = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(interval);
-  }, [activeEntryId]);
+  }, [activeEntryId, breakActive]);
 
   const startMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (payload: {
+      source: "TIMER" | "POMODORO";
+      clientSessionId?: string;
+    }) =>
       createTimeEntry({
         startAt: new Date().toISOString(),
         goalId: startGoalId,
         taskId: startTaskId || null,
-        source: "TIMER",
+        source: payload.source,
+        ...(payload.clientSessionId
+          ? { clientSessionId: payload.clientSessionId }
+          : {}),
       }),
-    onSuccess: async () => {
+    onSuccess: async (_saved, variables) => {
       setStartError(null);
       setStartGoalId("");
       setStartTaskId("");
       setNowMs(Date.now());
+      if (variables.source === "POMODORO") {
+        pomodoroSessionRef.current = null;
+      }
       await invalidateTimeEntryRelated(queryClient);
-      notify(t("Timer started."));
+      notify(
+        t(
+          variables.source === "POMODORO"
+            ? "Pomodoro focus started."
+            : "Timer started.",
+        ),
+      );
     },
     onError: async (error) => {
       const message = getApiErrorMessage(error);
@@ -142,17 +183,57 @@ export default function TimeTrackingPage() {
   });
 
   const stopMutation = useMutation({
-    mutationFn: (entryId: string) =>
-      updateTimeEntry(entryId, { endAt: new Date().toISOString() }),
-    onSuccess: async () => {
+    mutationFn: (variables: {
+      entry: TimeEntry;
+      endAt?: string;
+      completedPomodoro?: boolean;
+    }) => {
+      const minimumEnd = new Date(variables.entry.startAt).getTime() + 1000;
+      const endAt =
+        variables.endAt ??
+        new Date(Math.max(Date.now(), minimumEnd)).toISOString();
+      return updateTimeEntry(variables.entry.id, { endAt });
+    },
+    onSuccess: async (_data, variables) => {
+      if (variables.completedPomodoro) {
+        setBreakEndsAt(Date.now() + POMODORO_BREAK_SECONDS * 1000);
+        setNowMs(Date.now());
+        notify(t("Focus complete. Take a 5 minute break."));
+      } else {
+        notify(t("Timer stopped and time saved."));
+      }
       await invalidateTimeEntryRelated(queryClient);
-      notify(t("Timer stopped and time saved."));
     },
     onError: async (error) => {
       notify(getApiErrorMessage(error), "error");
       await invalidateTimeEntryRelated(queryClient);
     },
   });
+
+  // Save a completed 25-minute focus block exactly once, then start a
+  // local-only break countdown that is never submitted to the API.
+  useEffect(() => {
+    if (!activeEntry || activeEntry.source !== "POMODORO") {
+      if (!activeEntry) completedPomodoroRef.current = null;
+      return;
+    }
+
+    const targetEndMs =
+      new Date(activeEntry.startAt).getTime() + POMODORO_FOCUS_SECONDS * 1000;
+
+    if (
+      nowMs >= targetEndMs &&
+      completedPomodoroRef.current !== activeEntry.id &&
+      !stopMutation.isPending
+    ) {
+      completedPomodoroRef.current = activeEntry.id;
+      stopMutation.mutate({
+        entry: activeEntry,
+        endAt: new Date(targetEndMs).toISOString(),
+        completedPomodoro: true,
+      });
+    }
+  }, [activeEntry, nowMs, stopMutation]);
 
   const deleteMutation = useMutation({
     mutationFn: (entryId: string) => deleteTimeEntry(entryId),
@@ -197,6 +278,12 @@ export default function TimeTrackingPage() {
   const activeElapsedSeconds = activeEntry
     ? elapsedSeconds(activeEntry.startAt, nowMs)
     : 0;
+  const remainingPomodoroSeconds = activeEntry
+    ? Math.max(0, POMODORO_FOCUS_SECONDS - activeElapsedSeconds)
+    : 0;
+  const pomodoroPercent = activeEntry
+    ? Math.min(100, (activeElapsedSeconds / POMODORO_FOCUS_SECONDS) * 100)
+    : 0;
   const activeMinutes = Math.floor(activeElapsedSeconds / 60);
   const totalMinutes =
     completedMinutes + (activeInFilter ? activeMinutes : 0);
@@ -218,7 +305,17 @@ export default function TimeTrackingPage() {
       return;
     }
     setStartError(null);
-    startMutation.mutate();
+    if (timerKind === "pomodoro") {
+      if (!pomodoroSessionRef.current) {
+        pomodoroSessionRef.current = createSessionId();
+      }
+      startMutation.mutate({
+        source: "POMODORO",
+        clientSessionId: pomodoroSessionRef.current,
+      });
+      return;
+    }
+    startMutation.mutate({ source: "TIMER" });
   };
 
   const openCreateEntry = () => {
@@ -262,7 +359,9 @@ export default function TimeTrackingPage() {
             className={`rounded-xl border p-5 shadow-sm ${
               activeEntry
                 ? "border-brand/40 bg-brand-soft"
-                : "border-border bg-surface"
+                : breakActive
+                  ? "border-info/40 bg-info-soft"
+                  : "border-border bg-surface"
             }`}
           >
             {activeEntry ? (
@@ -270,7 +369,7 @@ export default function TimeTrackingPage() {
                 <div className="min-w-0">
                   <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand">
                     <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-                    {t("Timer running")}
+                    {activeIsPomodoro ? t("Focus session") : t("Timer running")}
                   </p>
                   <p className="mt-2 break-words text-lg font-semibold text-text-primary">
                     {activeEntry.goal?.title ?? activeTaskTitle ?? t("Unassigned time entry")}
@@ -278,23 +377,72 @@ export default function TimeTrackingPage() {
                   <p className="mt-1 text-xs text-text-secondary">
                     {t("Started")} {formatDateTime(activeEntry.startAt)}
                   </p>
+                  {activeIsPomodoro ? (
+                    <>
+                      <p
+                        className="mt-3 text-4xl font-semibold tracking-tight text-text-primary tabular-nums sm:text-5xl"
+                        aria-label={`${t("Focus remaining")} ${formatCountdown(
+                          remainingPomodoroSeconds,
+                        )}`}
+                      >
+                        {formatCountdown(remainingPomodoroSeconds)}
+                      </p>
+                      <ProgressBar
+                        value={pomodoroPercent}
+                        label={t("Focus remaining")}
+                        className="mt-3 max-w-md"
+                      />
+                      <p className="mt-2 text-xs text-text-secondary">
+                        {t("Break time is never recorded as productive time.")}
+                      </p>
+                    </>
+                  ) : (
+                    <p
+                      className="mt-3 text-4xl font-semibold tracking-tight text-text-primary tabular-nums sm:text-5xl"
+                      aria-label={`Elapsed time ${formatElapsed(
+                        activeEntry.startAt,
+                        nowMs,
+                      )}`}
+                    >
+                      {formatElapsed(activeEntry.startAt, nowMs)}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button
+                    onClick={() => stopMutation.mutate({ entry: activeEntry })}
+                    loading={stopMutation.isPending}
+                  >
+                    {!stopMutation.isPending ? <Square size={15} /> : null}
+                    {activeIsPomodoro ? t("Stop focus") : t("Stop timer")}
+                  </Button>
+                </div>
+              </div>
+            ) : breakActive ? (
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-info">
+                    <span className="h-2.5 w-2.5 rounded-full bg-info" />
+                    {t("Break")}
+                  </p>
                   <p
                     className="mt-3 text-4xl font-semibold tracking-tight text-text-primary tabular-nums sm:text-5xl"
-                    aria-label={`Elapsed time ${formatElapsed(
-                      activeEntry.startAt,
-                      nowMs,
+                    aria-label={`${t("Break ends in")} ${formatCountdown(
+                      breakRemainingSeconds,
                     )}`}
                   >
-                    {formatElapsed(activeEntry.startAt, nowMs)}
+                    {formatCountdown(breakRemainingSeconds)}
+                  </p>
+                  <p className="mt-2 text-xs text-text-secondary">
+                    {t("Break time is never recorded as productive time.")}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <Button
-                    onClick={() => stopMutation.mutate(activeEntry.id)}
-                    loading={stopMutation.isPending}
+                    variant="secondary"
+                    onClick={() => setBreakEndsAt(null)}
                   >
-                    {!stopMutation.isPending ? <Square size={15} /> : null}
-                    {t("Stop timer")}
+                    {t("Skip break")}
                   </Button>
                 </div>
               </div>
@@ -308,6 +456,43 @@ export default function TimeTrackingPage() {
                   <p className="mt-1 text-sm text-text-secondary">
                     {t("Only one timer can run at a time. Elapsed time is calculated from the saved start time and updates live.")}
                   </p>
+                  <div
+                    className="mt-3 inline-flex rounded-lg border border-border bg-surface-muted p-1"
+                    role="group"
+                    aria-label={t("Start a timer")}
+                  >
+                    {(["standard", "pomodoro"] as const).map((kind) => {
+                      const selected = timerKind === kind;
+                      return (
+                        <button
+                          key={kind}
+                          type="button"
+                          aria-pressed={selected}
+                          disabled={startMutation.isPending}
+                          onClick={() => {
+                            setTimerKind(kind);
+                            setStartError(null);
+                          }}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                            selected
+                              ? "bg-brand-soft text-brand"
+                              : "text-text-secondary hover:text-text-primary"
+                          }`}
+                        >
+                          {kind === "standard"
+                            ? t("Standard timer")
+                            : t("Pomodoro 25/5")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {timerKind === "pomodoro" ? (
+                    <p className="mt-2 max-w-md text-xs text-text-secondary">
+                      {t(
+                        "Pomodoro sessions are saved once to the selected goal. Breaks are never counted.",
+                      )}
+                    </p>
+                  ) : null}
                 </div>
                 <form
                   onSubmit={handleStart}
@@ -361,10 +546,12 @@ export default function TimeTrackingPage() {
                   <Button
                     type="submit"
                     loading={startMutation.isPending}
-                    disabled={Boolean(activeEntry)}
+                    disabled={Boolean(activeEntry) || breakActive}
                   >
                     {!startMutation.isPending ? <Play size={15} /> : null}
-                    {t("Start timer")}
+                    {timerKind === "pomodoro"
+                      ? t("Start focus")
+                      : t("Start timer")}
                   </Button>
                 </form>
               </div>

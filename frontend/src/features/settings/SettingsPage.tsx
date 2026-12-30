@@ -150,7 +150,7 @@ export default function SettingsPage() {
       }
 
       if (!isPlannerBackupShape(parsed)) {
-        setBackupError(t("The selected file is not a supported 2027 Planner backup."));
+        setBackupError(t("The selected file is not a supported 2027 Map backup."));
         return;
       }
 

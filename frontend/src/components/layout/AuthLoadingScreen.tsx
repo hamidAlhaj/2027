@@ -5,7 +5,7 @@ export function AuthLoadingScreen() {
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-app-bg px-4 text-text-primary">
       <img
         src="/logo-icon.png"
-        alt="2027 Planner"
+        alt="2027 Map"
         className="h-16 w-16 rounded-2xl border border-border object-cover shadow-sm"
       />
       <div
@@ -14,7 +14,7 @@ export function AuthLoadingScreen() {
         className="flex items-center gap-2 text-sm font-medium text-text-secondary"
       >
         <LoaderCircle size={16} className="animate-spin text-brand" />
-        Loading your planner...
+        Loading your 2027 Map...
       </div>
     </div>
   );

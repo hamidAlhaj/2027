@@ -50,10 +50,8 @@ async function bootstrap() {
 
   if (!isProduction || process.env.SWAGGER_ENABLED === "true") {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle("2027 Planner API")
-      .setDescription(
-        "REST API documentation for the 2027 Productivity Planner",
-      )
+      .setTitle("2027 Map API")
+      .setDescription("REST API documentation for the 2027 Map")
       .setVersion("1.0.0")
       .addBearerAuth()
       .build();

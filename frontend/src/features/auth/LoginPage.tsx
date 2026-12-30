@@ -152,7 +152,7 @@ export default function LoginPage() {
       </form>
 
       <p className="mt-6 text-center text-sm text-text-secondary">
-        {t("New to 2027 Planner?")}{" "}
+        {t("New to 2027 Map?")}{" "}
         <Link
           to="/register"
           className="font-semibold text-brand hover:underline"

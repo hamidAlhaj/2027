@@ -258,6 +258,13 @@ function parseNullableInt(
 }
 
 function parseDateValue(value: unknown, path: string): Date {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      fail(`${path} must be a valid date`);
+    }
+    return value;
+  }
+
   if (typeof value !== "string" || value.trim().length === 0) {
     fail(`${path} must be a date string`);
   }

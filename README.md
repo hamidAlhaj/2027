@@ -1,4 +1,4 @@
-# 2027 Planner
+# 2027 Map
 
 A private, multi-user productivity planner for 2027. It combines goals and
 milestones, tasks and subtasks, recurring tasks, schedules and a calendar, time
