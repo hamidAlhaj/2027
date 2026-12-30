@@ -24,6 +24,20 @@ import { getSettings, updateSettings } from "../../services/api/settings";
 import { useAppTheme } from "../../theme/ThemeContext";
 import type { Language, ThemePreference } from "../../types/api";
 
+function getAndroidApkUrl(): string | null {
+  const value = process.env.EXPO_PUBLIC_ANDROID_APK_URL?.trim();
+  if (!value) return null;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.pathname.toLowerCase().endsWith(".apk")
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
   label: string;
@@ -67,6 +81,7 @@ export default function SettingsScreen() {
   const { language, setLanguage, t } = useI18n();
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
+  const androidApkUrl = getAndroidApkUrl();
 
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
@@ -435,10 +450,10 @@ export default function SettingsScreen() {
                 <Ionicons name="open-outline" size={16} color={colors.textMuted} />
               </Pressable>
             ))}
-            {process.env.EXPO_PUBLIC_ANDROID_APK_URL?.trim() ? (
+            {androidApkUrl ? (
               <Button
                 label="Download Android APK"
-                onPress={() => void Linking.openURL(process.env.EXPO_PUBLIC_ANDROID_APK_URL!.trim())}
+                onPress={() => void Linking.openURL(androidApkUrl)}
                 icon={<Ionicons name="download-outline" size={18} color={colors.onBrand} />}
               />
             ) : (
