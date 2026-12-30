@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, Globe, LoaderCircle, Moon, Sun, Upload } from "lucide-react";
+import { Check, Download, Globe, Github, Linkedin, LoaderCircle, Mail, Moon, Phone, Sun, Upload } from "lucide-react";
 
 import { Button } from "../../components/ui/Button";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
@@ -14,6 +14,7 @@ import { getApiErrorMessage } from "../../services/api/client";
 import { getSettings, updateSettings } from "../../services/api/settings";
 import { queryKeys } from "../../services/api/queryKeys";
 import type { Language, PlannerBackup, Settings, ThemePreference } from "../../types/api";
+import { resolveMobileDownloads } from "../../lib/mobileDownloads";
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -232,6 +233,7 @@ export default function SettingsPage() {
   }
 
   const settings = settingsQuery.data;
+  const downloads = resolveMobileDownloads();
   const isSaving = themeMutation.isPending;
   const isSavingLanguage = languageMutation.isPending;
 
@@ -462,6 +464,49 @@ export default function SettingsPage() {
           <li>{t("A restore conflict or validation error rolls back the whole operation.")}</li>
         </ul>
       </ConfirmDialog>
+
+      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <div>
+          <h3 className="text-base font-semibold text-text-primary">{t("Developer & Contact")}</h3>
+          <p className="mt-1 text-sm text-text-secondary">
+            Hamid Alhaj · Full-Stack Developer
+          </p>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <a href="mailto:hamid2alden2alhaj@gmail.com" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">
+            <Mail size={16} /> hamid2alden2alhaj@gmail.com
+          </a>
+          <a href="tel:+963937990517" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">
+            <Phone size={16} /> +963 937 990 517
+          </a>
+          <a href="https://github.com/hamidAlhaj" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">
+            <Github size={16} /> GitHub
+          </a>
+          <a href="https://www.linkedin.com/in/hamid-al-haj-63437b410/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">
+            <Linkedin size={16} /> LinkedIn
+          </a>
+          <a href="https://x.com/HamidAlhaj_JS" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">
+            X · @HamidAlhaj_JS
+          </a>
+          <a href="https://hamid-portfolio-11.onrender.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">
+            {t("Portfolio")}
+          </a>
+        </div>
+        <a href="https://wa.me/963937990517" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-hover">
+          {t("Contact on WhatsApp")}
+        </a>
+        {downloads.android ? (
+          <div className="mt-5 border-t border-border pt-4">
+            <h4 className="text-sm font-semibold text-text-primary">{t("Android app")}</h4>
+            <p className="mt-1 text-sm text-text-secondary">{t("Install the latest 2027 Planner Android app.")}</p>
+            <a href={downloads.android.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-hover">
+              <Download size={16} /> {t("Download Android APK")}
+            </a>
+          </div>
+        ) : (
+          <p className="mt-4 text-xs text-text-muted">{t("Android download will appear here when the APK release is available.")}</p>
+        )}
+      </section>
 
       <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <h3 className="text-base font-semibold text-text-primary">
