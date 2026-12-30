@@ -1,6 +1,15 @@
 // Arabic translations keyed by the English source text used in the mobile app.
 // Any missing key falls back to English so new screens never render blank.
 export const ARABIC_TRANSLATIONS: Record<string, string> = {
+  // Developer contact
+  "Developer & Contact": "المطور ووسائل التواصل",
+  "Phone / WhatsApp": "الهاتف / واتساب",
+  "Portfolio": "المعرض الشخصي",
+  "Contact on WhatsApp": "تواصل عبر واتساب",
+  "Android app": "تطبيق أندرويد",
+  "Download Android APK": "تحميل تطبيق أندرويد",
+  "Install the latest 2027 Planner Android app.": "ثبّت أحدث نسخة من تطبيق مخطط 2027 على أندرويد.",
+  "Android download will appear here when the APK release is available.": "سيظهر رابط التحميل هنا عند توفر إصدار APK.",
   // Navigation & common
   Home: "الرئيسية",
   Goals: "الأهداف",

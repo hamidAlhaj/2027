@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Alert,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,20 @@ import { queryKeys } from "../../services/api/queryKeys";
 import { getSettings, updateSettings } from "../../services/api/settings";
 import { useAppTheme } from "../../theme/ThemeContext";
 import type { Language, ThemePreference } from "../../types/api";
+
+function getAndroidApkUrl(): string | null {
+  const value = process.env.EXPO_PUBLIC_ANDROID_APK_URL?.trim();
+  if (!value) return null;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.pathname.toLowerCase().endsWith(".apk")
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -66,6 +81,7 @@ export default function SettingsScreen() {
   const { language, setLanguage, t } = useI18n();
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
+  const androidApkUrl = getAndroidApkUrl();
 
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
@@ -402,6 +418,51 @@ export default function SettingsScreen() {
             </View>
           </Card>
         </View>
+
+        <View>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {t("Developer & Contact")}
+          </Text>
+          <Card style={styles.card}>
+            <Text style={[styles.accountEmail, { color: colors.textPrimary }]}>Hamid Alhaj</Text>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              Full-Stack Developer
+            </Text>
+            {[
+              { label: "Email", value: "hamid2alden2alhaj@gmail.com", url: "mailto:hamid2alden2alhaj@gmail.com", icon: "mail-outline" as const },
+              { label: "Phone / WhatsApp", value: "+963 937 990 517", url: "https://wa.me/963937990517", icon: "logo-whatsapp" as const },
+              { label: "GitHub", value: "github.com/hamidAlhaj", url: "https://github.com/hamidAlhaj", icon: "logo-github" as const },
+              { label: "LinkedIn", value: "LinkedIn profile", url: "https://www.linkedin.com/in/hamid-al-haj-63437b410/", icon: "logo-linkedin" as const },
+              { label: "X", value: "@HamidAlhaj_JS", url: "https://x.com/HamidAlhaj_JS", icon: "at-outline" as const },
+              { label: "Portfolio", value: "hamid-portfolio-11.onrender.com", url: "https://hamid-portfolio-11.onrender.com", icon: "globe-outline" as const },
+            ].map((item) => (
+              <Pressable
+                key={item.label}
+                onPress={() => void Linking.openURL(item.url)}
+                accessibilityRole="link"
+                style={styles.contactRow}
+              >
+                <Ionicons name={item.icon} size={18} color={colors.brand} />
+                <View style={styles.themeText}>
+                  <Text style={[styles.themeLabel, { color: colors.textPrimary }]}>{t(item.label)}</Text>
+                  <Text style={[styles.themeDescription, { color: colors.textSecondary }]}>{item.value}</Text>
+                </View>
+                <Ionicons name="open-outline" size={16} color={colors.textMuted} />
+              </Pressable>
+            ))}
+            {androidApkUrl ? (
+              <Button
+                label="Download Android APK"
+                onPress={() => void Linking.openURL(androidApkUrl)}
+                icon={<Ionicons name="download-outline" size={18} color={colors.onBrand} />}
+              />
+            ) : (
+              <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                {t("Android download will appear here when the APK release is available.")}
+              </Text>
+            )}
+          </Card>
+        </View>
       </ScrollView>
     </ScreenContainer>
   );
@@ -499,6 +560,12 @@ const styles = StyleSheet.create({
   },
   aboutLabel: {
     fontSize: 13,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
   },
   aboutValue: {
     fontSize: 13,
