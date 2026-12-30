@@ -46,6 +46,12 @@ export class UpdateTimeEntryDto {
   note?: string | null;
 
   @IsOptional()
+  @IsInt()
+  @Min(60)
+  @Max(86400)
+  plannedSeconds?: number | null;
+
+  @IsOptional()
   @IsEnum(TimeEntrySource)
   source?: TimeEntrySource;
 }

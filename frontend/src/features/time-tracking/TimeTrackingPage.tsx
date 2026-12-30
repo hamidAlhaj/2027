@@ -40,7 +40,9 @@ import {
   deleteTimeEntry,
   getDailyActivity,
   getTimeEntries,
-  updateTimeEntry,
+  pauseTimeEntry,
+  resumeTimeEntry,
+  stopTimeEntry,
 } from "../../services/api/timeEntries";
 import type {
   Goal,
@@ -54,67 +56,17 @@ import {
   type HourglassTimerState,
 } from "./HourglassSlot";
 import {
+  DEFAULT_COUNTDOWN_MINUTES,
+  POMODORO_BREAK_SECONDS,
+  POMODORO_FOCUS_SECONDS,
+  computeActiveTimerSnapshot,
+  isTimeEntryPaused,
+} from "./timerAccounting";
+import {
   TimeEntryFormDialog,
   type GoalOption,
   type TaskOption,
 } from "./TimeEntryFormDialog";
-
-const POMODORO_FOCUS_SECONDS = 25 * 60;
-const POMODORO_BREAK_SECONDS = 5 * 60;
-const DEFAULT_COUNTDOWN_MINUTES = 25;
-
-interface PersistedTimerControl {
-  mode: HourglassTimerMode;
-  totalSeconds: number;
-  paused: boolean;
-  accumulatedSeconds: number;
-  segmentStartedAt: number;
-}
-
-function controlStorageKey(entryId: string): string {
-  return `planner_timer_ctrl:${entryId}`;
-}
-
-function readPersistedControl(entryId: string): PersistedTimerControl | null {
-  try {
-    const raw = window.localStorage.getItem(controlStorageKey(entryId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PersistedTimerControl>;
-    if (
-      (parsed.mode === "countdown" ||
-        parsed.mode === "pomodoro" ||
-        parsed.mode === "elapsed") &&
-      typeof parsed.totalSeconds === "number" &&
-      typeof parsed.paused === "boolean" &&
-      typeof parsed.accumulatedSeconds === "number" &&
-      typeof parsed.segmentStartedAt === "number"
-    ) {
-      return parsed as PersistedTimerControl;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writePersistedControl(entryId: string, control: PersistedTimerControl) {
-  try {
-    window.localStorage.setItem(
-      controlStorageKey(entryId),
-      JSON.stringify(control),
-    );
-  } catch {
-    // Ignore storage quota / privacy errors.
-  }
-}
-
-function clearPersistedControl(entryId: string) {
-  try {
-    window.localStorage.removeItem(controlStorageKey(entryId));
-  } catch {
-    // Ignore storage errors.
-  }
-}
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -189,10 +141,6 @@ export default function TimeTrackingPage() {
   const [countdownMinutes, setCountdownMinutes] = useState(
     String(DEFAULT_COUNTDOWN_MINUTES),
   );
-  const [controlOverride, setControlOverride] = useState<{
-    entryId: string;
-    value: PersistedTimerControl;
-  } | null>(null);
   const [completedBanner, setCompletedBanner] = useState(false);
 
   // Local-only break state (never saved to the API).
@@ -243,79 +191,66 @@ export default function TimeTrackingPage() {
   const activeEntry = entries.find((entry) => entry.endAt === null) ?? null;
   const activeEntryId = activeEntry?.id ?? null;
 
-  // Derive pause/mode control synchronously from the active server entry (single source of truth).
-  const control = useMemo<PersistedTimerControl | null>(() => {
-    if (!activeEntry) return null;
-    if (controlOverride?.entryId === activeEntry.id) {
-      return controlOverride.value;
-    }
+  // Compute authoritative timer state strictly from the server active TimeEntry.
+  const activeSnapshot = useMemo(
+    () => (activeEntry ? computeActiveTimerSnapshot(activeEntry, nowMs) : null),
+    [activeEntry, nowMs],
+  );
 
-    const stored = readPersistedControl(activeEntry.id);
-    if (stored) return stored;
-
-    const fallbackMode: HourglassTimerMode =
-      activeEntry.source === "POMODORO" ? "pomodoro" : "elapsed";
-    const startMs = new Date(activeEntry.startAt).getTime();
-    return {
-      mode: fallbackMode,
-      totalSeconds: fallbackMode === "pomodoro" ? POMODORO_FOCUS_SECONDS : 0,
-      paused: false,
-      accumulatedSeconds: 0,
-      segmentStartedAt: Number.isFinite(startMs) ? startMs : 0,
-    };
-  }, [activeEntry, controlOverride]);
-
-  // Compute live focused elapsed seconds from the single timer state.
-  const activeElapsedSeconds = useMemo(() => {
-    if (!activeEntry || !control) return 0;
-    if (control.paused) {
-      return Math.max(0, Math.floor(control.accumulatedSeconds));
-    }
-    const delta = Math.max(0, (nowMs - control.segmentStartedAt) / 1000);
-    return Math.max(0, Math.floor(control.accumulatedSeconds + delta));
-  }, [activeEntry, control, nowMs]);
-
-  const activeTotalSeconds = control?.totalSeconds ?? 0;
-  const activeMode: HourglassTimerMode = control?.mode ?? timerMode;
-  const activeIsPaused = Boolean(control?.paused);
+  const activeElapsedSeconds = activeSnapshot?.elapsedSeconds ?? 0;
+  const activeTotalSeconds = activeSnapshot?.totalSeconds ?? 0;
+  const activeMode: HourglassTimerMode = activeSnapshot?.mode ?? timerMode;
+  const activeIsPaused = activeSnapshot?.isPaused ?? false;
   const activeIsPomodoro =
     activeEntry?.source === "POMODORO" || activeMode === "pomodoro";
 
-  const breakRemainingSeconds = useMemo(() => {
+  const breakRemainingExact = useMemo(() => {
     if (!breakState) return 0;
-    if (breakState.paused) return Math.max(0, Math.ceil(breakState.remainingSeconds));
+    if (breakState.paused) return Math.max(0, breakState.remainingSeconds);
     const delta = Math.max(0, (nowMs - breakState.segmentStartedAt) / 1000);
-    return Math.max(0, Math.ceil(breakState.remainingSeconds - delta));
+    return Math.max(0, breakState.remainingSeconds - delta);
   }, [breakState, nowMs]);
 
+  const breakRemainingSeconds = Math.ceil(breakRemainingExact);
   const breakActive = breakState !== null && breakRemainingSeconds > 0;
 
-  // Tick once per second while either the focus timer or break countdown is actively running.
+  // Drive smooth hourglass animation frames while either focus timer or break is running.
+  // Stops completely when paused so CPU stays idle and sand freezes at the exact frame.
   const isTicking =
     (Boolean(activeEntryId) && !activeIsPaused) ||
     (breakState !== null && !breakState.paused && breakRemainingSeconds > 0);
 
   useEffect(() => {
     if (!isTicking) return;
-    const interval = window.setInterval(() => {
+    let rafId = 0;
+    let lastPaint = 0;
+
+    const tick = () => {
       const now = Date.now();
-      setNowMs(now);
-      if (breakState && !breakState.paused) {
-        const delta = Math.max(0, (now - breakState.segmentStartedAt) / 1000);
-        if (breakState.remainingSeconds - delta <= 0) {
-          setBreakState(null);
-          notify(t("Break complete."));
+      if (now - lastPaint >= 50) {
+        lastPaint = now;
+        setNowMs(now);
+        if (breakState && !breakState.paused) {
+          const delta = Math.max(0, (now - breakState.segmentStartedAt) / 1000);
+          if (breakState.remainingSeconds - delta <= 0) {
+            setBreakState(null);
+            notify(t("Break complete."));
+            return;
+          }
         }
       }
-    }, 250);
-    return () => window.clearInterval(interval);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
   }, [isTicking, breakState, notify, t]);
 
   const startMutation = useMutation({
     mutationFn: (payload: {
       source: "TIMER" | "POMODORO";
       mode: HourglassTimerMode;
-      totalSeconds: number;
+      plannedSeconds: number | null;
       clientSessionId: string;
     }) =>
       createTimeEntry({
@@ -323,19 +258,10 @@ export default function TimeTrackingPage() {
         goalId: startGoalId,
         taskId: startTaskId || null,
         source: payload.source,
+        plannedSeconds: payload.plannedSeconds,
         clientSessionId: payload.clientSessionId,
       }),
-    onSuccess: async (saved, variables) => {
-      const startMs = new Date(saved.startAt).getTime();
-      const initial: PersistedTimerControl = {
-        mode: variables.mode,
-        totalSeconds: variables.totalSeconds,
-        paused: false,
-        accumulatedSeconds: 0,
-        segmentStartedAt: Number.isFinite(startMs) ? startMs : Date.now(),
-      };
-      writePersistedControl(saved.id, initial);
-      setControlOverride({ entryId: saved.id, value: initial });
+    onSuccess: async (_saved, variables) => {
       setCompletedBanner(false);
       setBreakState(null);
       setStartError(null);
@@ -360,20 +286,36 @@ export default function TimeTrackingPage() {
     },
   });
 
+  const pauseMutation = useMutation({
+    mutationFn: (entryId: string) => pauseTimeEntry(entryId),
+    onSuccess: async () => {
+      setNowMs(Date.now());
+      await invalidateTimeEntryRelated(queryClient);
+    },
+    onError: async (error) => {
+      notify(getApiErrorMessage(error), "error");
+      await invalidateTimeEntryRelated(queryClient);
+    },
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: (entryId: string) => resumeTimeEntry(entryId),
+    onSuccess: async () => {
+      setNowMs(Date.now());
+      await invalidateTimeEntryRelated(queryClient);
+    },
+    onError: async (error) => {
+      notify(getApiErrorMessage(error), "error");
+      await invalidateTimeEntryRelated(queryClient);
+    },
+  });
+
   const stopMutation = useMutation({
     mutationFn: (variables: {
-      entry: TimeEntry;
-      focusedSeconds: number;
+      entryId: string;
       completedMode?: HourglassTimerMode;
-    }) => {
-      const startMs = new Date(variables.entry.startAt).getTime();
-      const durationMs = Math.max(1000, Math.round(variables.focusedSeconds * 1000));
-      const endAt = new Date(startMs + durationMs).toISOString();
-      return updateTimeEntry(variables.entry.id, { endAt });
-    },
+    }) => stopTimeEntry(variables.entryId),
     onSuccess: async (_data, variables) => {
-      clearPersistedControl(variables.entry.id);
-      setControlOverride(null);
       if (variables.completedMode === "pomodoro") {
         setCompletedBanner(true);
         setBreakState({
@@ -400,9 +342,7 @@ export default function TimeTrackingPage() {
 
   const resetMutation = useMutation({
     mutationFn: (entryId: string) => deleteTimeEntry(entryId),
-    onSuccess: async (_data, entryId) => {
-      clearPersistedControl(entryId);
-      setControlOverride(null);
+    onSuccess: async () => {
       setCompletedBanner(false);
       autoCompletedEntryRef.current = null;
       await invalidateTimeEntryRelated(queryClient);
@@ -415,33 +355,31 @@ export default function TimeTrackingPage() {
   useEffect(() => {
     if (
       !activeEntry ||
-      !control ||
-      control.paused ||
-      control.mode === "elapsed" ||
-      control.totalSeconds <= 0
+      !activeSnapshot ||
+      activeSnapshot.isPaused ||
+      activeSnapshot.mode === "elapsed" ||
+      activeSnapshot.totalSeconds <= 0
     ) {
       if (!activeEntry) autoCompletedEntryRef.current = null;
       return;
     }
 
     if (
-      activeElapsedSeconds >= control.totalSeconds &&
+      activeSnapshot.elapsedSeconds >= activeSnapshot.totalSeconds &&
       autoCompletedEntryRef.current !== activeEntry.id &&
       !stopMutation.isPending
     ) {
       autoCompletedEntryRef.current = activeEntry.id;
       stopMutation.mutate({
-        entry: activeEntry,
-        focusedSeconds: control.totalSeconds,
-        completedMode: control.mode,
+        entryId: activeEntry.id,
+        completedMode: activeSnapshot.mode,
       });
     }
-  }, [activeEntry, control, activeElapsedSeconds, stopMutation]);
+  }, [activeEntry, activeSnapshot, stopMutation]);
 
   const deleteMutation = useMutation({
     mutationFn: (entryId: string) => deleteTimeEntry(entryId),
-    onSuccess: async (_data, entryId) => {
-      clearPersistedControl(entryId);
+    onSuccess: async () => {
       await invalidateTimeEntryRelated(queryClient);
       notify(t("Time entry deleted."));
       setDeletingEntry(null);
@@ -467,23 +405,20 @@ export default function TimeTrackingPage() {
       return;
     }
 
-    if (!activeEntry || !control) return;
-    const now = Date.now();
-    let next: PersistedTimerControl;
-    if (control.paused) {
-      next = { ...control, paused: false, segmentStartedAt: now };
-    } else {
-      const delta = Math.max(0, (now - control.segmentStartedAt) / 1000);
-      next = {
-        ...control,
-        paused: true,
-        accumulatedSeconds: control.accumulatedSeconds + delta,
-        segmentStartedAt: now,
-      };
+    if (
+      !activeEntry ||
+      pauseMutation.isPending ||
+      resumeMutation.isPending ||
+      stopMutation.isPending
+    ) {
+      return;
     }
-    writePersistedControl(activeEntry.id, next);
-    setControlOverride({ entryId: activeEntry.id, value: next });
-    setNowMs(now);
+
+    if (activeIsPaused) {
+      resumeMutation.mutate(activeEntry.id);
+    } else {
+      pauseMutation.mutate(activeEntry.id);
+    }
   };
 
   const handleReset = () => {
@@ -504,7 +439,7 @@ export default function TimeTrackingPage() {
     Math.min(240, Math.floor(Number(countdownMinutes) || DEFAULT_COUNTDOWN_MINUTES)),
   );
 
-  // Derived HourglassSlot props — bound directly to the single timer state.
+  // Derived HourglassSlot props — bound directly to the single server-authoritative timer state.
   let hourglassState: HourglassTimerState = "idle";
   let hourglassMode: HourglassTimerMode = timerMode;
   let hourglassTotalSeconds =
@@ -516,23 +451,12 @@ export default function TimeTrackingPage() {
   let hourglassRemainingSeconds = hourglassTotalSeconds;
   let hourglassProgress = 0;
 
-  if (activeEntry && control) {
-    hourglassMode = control.mode;
-    hourglassTotalSeconds = control.totalSeconds;
-    hourglassState = control.paused ? "paused" : "running";
-    if (control.mode === "elapsed") {
-      hourglassRemainingSeconds = activeElapsedSeconds;
-      hourglassProgress = 0;
-    } else {
-      hourglassRemainingSeconds = Math.max(
-        0,
-        control.totalSeconds - activeElapsedSeconds,
-      );
-      hourglassProgress =
-        control.totalSeconds > 0
-          ? Math.min(1, activeElapsedSeconds / control.totalSeconds)
-          : 0;
-    }
+  if (activeEntry && activeSnapshot) {
+    hourglassMode = activeSnapshot.mode;
+    hourglassTotalSeconds = activeSnapshot.totalSeconds;
+    hourglassState = activeSnapshot.isPaused ? "paused" : "running";
+    hourglassRemainingSeconds = activeSnapshot.remainingSeconds;
+    hourglassProgress = activeSnapshot.progress;
   } else if (breakActive && breakState) {
     hourglassMode = "pomodoro";
     hourglassState = breakState.paused ? "paused" : "break";
@@ -540,7 +464,7 @@ export default function TimeTrackingPage() {
     hourglassRemainingSeconds = breakRemainingSeconds;
     hourglassProgress = Math.min(
       1,
-      (POMODORO_BREAK_SECONDS - breakRemainingSeconds) / POMODORO_BREAK_SECONDS,
+      Math.max(0, (POMODORO_BREAK_SECONDS - breakRemainingExact) / POMODORO_BREAK_SECONDS),
     );
   } else if (completedBanner) {
     hourglassState = "completed";
@@ -548,8 +472,7 @@ export default function TimeTrackingPage() {
     hourglassProgress = 1;
   }
 
-  const hourglassRemainingRatio =
-    hourglassMode === "elapsed" ? 1 : Math.max(0, 1 - hourglassProgress);
+  const hourglassRemainingRatio = Math.max(0, Math.min(1, 1 - hourglassProgress));
 
   const dateRangeError =
     fromDate && toDate && fromDate > toDate
@@ -628,7 +551,7 @@ export default function TimeTrackingPage() {
     startMutation.mutate({
       source,
       mode: timerMode,
-      totalSeconds,
+      plannedSeconds: totalSeconds > 0 ? totalSeconds : null,
       clientSessionId: sessionIdRef.current,
     });
   };
@@ -726,20 +649,26 @@ export default function TimeTrackingPage() {
                       <Button
                         variant="secondary"
                         onClick={handlePauseResume}
+                        loading={pauseMutation.isPending || resumeMutation.isPending}
                         disabled={stopMutation.isPending || resetMutation.isPending}
                       >
-                        {activeIsPaused ? <Play size={15} /> : <Pause size={15} />}
+                        {!pauseMutation.isPending && !resumeMutation.isPending ? (
+                          activeIsPaused ? <Play size={15} /> : <Pause size={15} />
+                        ) : null}
                         {activeIsPaused ? t("Resume") : t("Pause")}
                       </Button>
                       <Button
                         onClick={() =>
                           stopMutation.mutate({
-                            entry: activeEntry,
-                            focusedSeconds: Math.max(1, activeElapsedSeconds),
+                            entryId: activeEntry.id,
                           })
                         }
                         loading={stopMutation.isPending}
-                        disabled={resetMutation.isPending}
+                        disabled={
+                          resetMutation.isPending ||
+                          pauseMutation.isPending ||
+                          resumeMutation.isPending
+                        }
                       >
                         {!stopMutation.isPending ? <Square size={15} /> : null}
                         {activeIsPomodoro ? t("Stop & save focus") : t("Stop & save")}
@@ -1163,12 +1092,15 @@ export default function TimeTrackingPage() {
                                   entry.task?.title ??
                                   t("No goal")}
                               </span>
-                              <div className="flex items-center gap-2">
-                                <TimeEntrySourceBadge source={entry.source} />
-                                <span className="shrink-0 text-sm font-semibold tabular-nums text-text-primary">
-                                  {formatMinutes(entry.minutes)}
-                                </span>
-                              </div>
+                                <div className="flex items-center gap-2">
+                                  <TimeEntrySourceBadge source={entry.source} />
+                                  {entry.isPaused ? (
+                                    <Badge tone="warning">{t("Paused")}</Badge>
+                                  ) : null}
+                                  <span className="shrink-0 text-sm font-semibold tabular-nums text-text-primary">
+                                    {formatMinutes(entry.minutes)}
+                                  </span>
+                                </div>
                             </div>
                             {entry.note ? (
                               <p className="mt-1 text-xs text-text-secondary">
@@ -1256,10 +1188,17 @@ export default function TimeTrackingPage() {
                           </p>
                           <TimeEntrySourceBadge source={entry.source} />
                           {isActive ? (
-                            <Badge tone="brand">
-                              <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                              {t("Running")}
-                            </Badge>
+                            isTimeEntryPaused(entry) ? (
+                              <Badge tone="warning">
+                                <span className="h-1.5 w-1.5 rounded-full bg-warning" />
+                                {t("Paused")}
+                              </Badge>
+                            ) : (
+                              <Badge tone="brand">
+                                <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                                {t("Running")}
+                              </Badge>
+                            )
                           ) : null}
                         </div>
                         {entry.goal && entry.task ? (

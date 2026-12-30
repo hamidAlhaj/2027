@@ -51,6 +51,12 @@ export class CreateTimeEntryDto {
   source?: TimeEntrySource;
 
   @IsOptional()
+  @IsInt()
+  @Min(60)
+  @Max(86400)
+  plannedSeconds?: number | null;
+
+  @IsOptional()
   @IsString()
   @MaxLength(100)
   clientSessionId?: string | null;

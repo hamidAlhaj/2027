@@ -63,6 +63,21 @@ export async function updateTimeEntry(
   return data;
 }
 
+export async function pauseTimeEntry(id: string): Promise<TimeEntry> {
+  const { data } = await apiClient.post<TimeEntry>(`/time-entries/${id}/pause`);
+  return data;
+}
+
+export async function resumeTimeEntry(id: string): Promise<TimeEntry> {
+  const { data } = await apiClient.post<TimeEntry>(`/time-entries/${id}/resume`);
+  return data;
+}
+
+export async function stopTimeEntry(id: string): Promise<TimeEntry> {
+  const { data } = await apiClient.post<TimeEntry>(`/time-entries/${id}/stop`);
+  return data;
+}
+
 export async function deleteTimeEntry(id: string): Promise<{ id: string }> {
   const { data } = await apiClient.delete<{ id: string }>(
     `/time-entries/${id}`,

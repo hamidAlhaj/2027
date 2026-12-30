@@ -97,6 +97,10 @@ interface BackupTimeEntry {
   startAt: Date;
   endAt: Date | null;
   durationMinutes: number | null;
+  accumulatedSeconds?: number;
+  runningSince?: Date | null;
+  pausedAt?: Date | null;
+  plannedSeconds?: number | null;
   source: TimeEntrySource;
   activityDate: Date | null;
   clientSessionId: string | null;
@@ -494,6 +498,25 @@ function parseTimeEntries(value: unknown): BackupTimeEntry[] {
       fail(`${path}.durationMinutes must be null for a running entry`);
     }
 
+    const accumulatedSeconds =
+      obj.accumulatedSeconds === undefined || obj.accumulatedSeconds === null
+        ? endAt && durationMinutes !== null
+          ? durationMinutes * 60
+          : 0
+        : parseIntValue(obj.accumulatedSeconds, `${path}.accumulatedSeconds`, 0);
+    const runningSince =
+      obj.runningSince === undefined
+        ? null
+        : parseNullableDate(obj.runningSince, `${path}.runningSince`);
+    const pausedAt =
+      obj.pausedAt === undefined
+        ? null
+        : parseNullableDate(obj.pausedAt, `${path}.pausedAt`);
+    const plannedSeconds =
+      obj.plannedSeconds === undefined
+        ? null
+        : parseNullableInt(obj.plannedSeconds, `${path}.plannedSeconds`, 60, 86400);
+
     return {
       id: requireString(obj, "id", path, 191),
       goalId:
@@ -504,6 +527,13 @@ function parseTimeEntries(value: unknown): BackupTimeEntry[] {
       startAt,
       endAt,
       durationMinutes,
+      accumulatedSeconds,
+      runningSince:
+        endAt === null && pausedAt === null && runningSince === null
+          ? startAt
+          : runningSince,
+      pausedAt: endAt === null ? pausedAt : null,
+      plannedSeconds,
       source:
         obj.source === undefined
           ? TimeEntrySource.MANUAL
@@ -1128,6 +1158,10 @@ export class BackupService {
               startAt: entry.startAt,
               endAt: entry.endAt,
               durationMinutes: entry.durationMinutes,
+              accumulatedSeconds: entry.accumulatedSeconds ?? 0,
+              runningSince: entry.runningSince ?? null,
+              pausedAt: entry.pausedAt ?? null,
+              plannedSeconds: entry.plannedSeconds ?? null,
               source: entry.source,
               activityDate: entry.activityDate,
               clientSessionId: entry.clientSessionId,

@@ -61,6 +61,11 @@ export interface TaskStatusCount {
 export interface ActiveTimeEntry {
   id: string;
   startAt: string;
+  accumulatedSeconds?: number;
+  runningSince?: string | null;
+  pausedAt?: string | null;
+  plannedSeconds?: number | null;
+  source?: TimeEntrySource;
   goal?: {
     id: string;
     title: string;
@@ -254,6 +259,10 @@ export interface TimeEntry {
   startAt: string;
   endAt: string | null;
   durationMinutes: number | null;
+  accumulatedSeconds?: number;
+  runningSince?: string | null;
+  pausedAt?: string | null;
+  plannedSeconds?: number | null;
   source: TimeEntrySource;
   activityDate: string | null;
   clientSessionId: string | null;
@@ -364,6 +373,7 @@ export interface CreateTimeEntryPayload {
   goalId?: string | null;
   taskId?: string | null;
   source?: TimeEntrySource;
+  plannedSeconds?: number | null;
   clientSessionId?: string | null;
   note?: string | null;
 }
@@ -376,6 +386,7 @@ export interface UpdateTimeEntryPayload {
   goalId?: string | null;
   taskId?: string | null;
   source?: TimeEntrySource;
+  plannedSeconds?: number | null;
   note?: string | null;
 }
 
@@ -386,6 +397,8 @@ export interface DailyActivity {
   activeMinutes: number;
   entries: Array<TimeEntry & {
     isRunning: boolean;
+    isPaused?: boolean;
+    elapsedSeconds?: number | null;
     elapsedMinutes: number | null;
     minutes: number;
   }>;

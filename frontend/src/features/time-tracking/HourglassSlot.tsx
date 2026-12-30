@@ -1,8 +1,18 @@
-import { Hourglass } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { Badge } from "../../components/ui/Badge";
-import { ProgressBar } from "../../components/ui/ProgressBar";
 import { useI18n } from "../i18n/I18nContext";
+import {
+  BOTTOM_BULB_PATH,
+  BREAK_GRAIN_COLORS,
+  FOCUS_GRAIN_COLORS,
+  HOURGLASS_VIEW_HEIGHT,
+  HOURGLASS_VIEW_WIDTH,
+  TOP_BULB_PATH,
+  buildHourglassGrains,
+  sampleGrainPosition,
+} from "./hourglassPhysics";
+import "./Tomato.css";
 
 export type HourglassTimerState =
   | "idle"
@@ -20,7 +30,7 @@ export interface HourglassSlotProps {
   progress: number;
   /** Remaining fraction in [0, 1] for sand-level binding. */
   remainingRatio: number;
-  /** Remaining seconds for countdown / Pomodoro / break modes. */
+  /** Remaining seconds for countdown / Pomodoro / break modes (or elapsed seconds in elapsed mode). */
   remainingSeconds: number;
   /** Total duration in seconds for the current session. */
   totalSeconds: number;
@@ -40,9 +50,13 @@ function formatClock(totalSeconds: number): string {
 }
 
 /**
- * Integration slot for the supplied hourglass animation assets.
- * Bound to the real timer progress without creating a second independent timer.
- * Replace the visual body below once the hourglass source files are provided.
+ * Actual hourglass animation integrated from the supplied Tomato.jsx / Tomato.css assets.
+ *
+ * Uses the EXACT supplied SVG bulb paths, rim lines, shine highlights, sand palette,
+ * fillContainer / buildConePile distribution, and gravity-compression fall trajectory,
+ * rendered on a clipped high-DPI canvas for smooth 60fps performance across desktop and mobile.
+ *
+ * Strictly driven by props from the single TimeTracking timer state (zero internal timer).
  */
 export function HourglassSlot({
   state,
@@ -53,10 +67,65 @@ export function HourglassSlot({
   mode,
 }: HourglassSlotProps) {
   const { t } = useI18n();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const grains = useMemo(() => buildHourglassGrains(), []);
+
   const clampedProgress = Math.max(0, Math.min(1, progress));
   const clampedRemaining = Math.max(0, Math.min(1, remainingRatio));
-  const percent = Math.round(clampedProgress * 100);
+  const effectiveProgress =
+    state === "completed"
+      ? 1
+      : state === "idle"
+        ? 0
+        : clampedProgress;
+  const percent = Math.round(effectiveProgress * 100);
   const remainingPercent = Math.round(clampedRemaining * 100);
+
+  // Draw the sand grains strictly from `effectiveProgress`.
+  // Because no internal timer or GSAP clock runs here, pausing automatically freezes
+  // every grain in place and resuming continues seamlessly from the exact same fraction.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = HOURGLASS_VIEW_WIDTH * dpr;
+    const targetH = HOURGLASS_VIEW_HEIGHT * dpr;
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, HOURGLASS_VIEW_WIDTH, HOURGLASS_VIEW_HEIGHT);
+
+    // Clip to the exact supplied glass interior silhouette (top bulb + neck + bottom bulb).
+    const clipRegion = new Path2D();
+    clipRegion.addPath(new Path2D(TOP_BULB_PATH));
+    clipRegion.rect(80, 148, 40, 4);
+    clipRegion.addPath(new Path2D(BOTTOM_BULB_PATH));
+    ctx.clip(clipRegion);
+
+    const palette = state === "break" ? BREAK_GRAIN_COLORS : FOCUS_GRAIN_COLORS;
+
+    // Batch draw by color for fast 60fps mobile & desktop painting.
+    for (let colorIdx = 0; colorIdx < palette.length; colorIdx++) {
+      ctx.fillStyle = palette[colorIdx];
+      ctx.beginPath();
+      for (let i = colorIdx; i < grains.length; i += palette.length) {
+        const grain = grains[i];
+        const pos = sampleGrainPosition(grain, effectiveProgress);
+        ctx.moveTo(pos.x + grain.radius, pos.y);
+        ctx.arc(pos.x, pos.y, grain.radius, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }, [grains, effectiveProgress, state]);
 
   const tone =
     state === "break"
@@ -80,53 +149,124 @@ export function HourglassSlot({
             ? t("Break")
             : t("Ready");
 
+  const modeLabel =
+    mode === "pomodoro"
+      ? state === "break"
+        ? t("5 min break")
+        : t("25 min focus")
+      : mode === "countdown"
+        ? `${Math.max(1, Math.round(totalSeconds / 60))}m ${t("countdown")}`
+        : t("Elapsed timer");
+
+  const ariaLabel = `${stateLabel} ${modeLabel} — ${formatClock(remainingSeconds)}${
+    mode !== "elapsed" ? ` (${remainingPercent}% ${t("remaining")})` : ""
+  }`;
+
+  const glassTint =
+    state === "break"
+      ? "rgba(120, 195, 255, 0.14)"
+      : "rgba(180, 220, 255, 0.10)";
+
   return (
     <div
       data-hourglass-slot="true"
+      data-hourglass-engine="tomato-supplied"
       data-state={state}
       data-mode={mode}
-      data-progress={clampedProgress.toFixed(4)}
+      data-progress={effectiveProgress.toFixed(4)}
       data-remaining-ratio={clampedRemaining.toFixed(4)}
-      className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface/80 p-5 text-center"
+      className="tomato-wrapper rounded-xl border border-border bg-surface/80 p-4 sm:p-5"
+      role="img"
+      aria-label={ariaLabel}
     >
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-        <Hourglass size={30} aria-hidden="true" />
+      <div className="tomato-stage">
+        <canvas
+          ref={canvasRef}
+          className="tomato-canvas"
+          aria-hidden="true"
+        />
+        <svg
+          className="tomato-svg"
+          viewBox="0 0 200 300"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <defs>
+            <clipPath id="glass-interior-clip">
+              <path d={TOP_BULB_PATH} />
+              <rect x="80" y="148" width="40" height="4" />
+              <path d={BOTTOM_BULB_PATH} />
+            </clipPath>
+          </defs>
+
+          {/* Top glass bulb (exact supplied path) */}
+          <path
+            d={TOP_BULB_PATH}
+            fill={glassTint}
+            stroke="#888"
+            strokeWidth="2.5"
+          />
+
+          {/* Bottom glass bulb (exact supplied path) */}
+          <path
+            d={BOTTOM_BULB_PATH}
+            fill={glassTint}
+            stroke="#888"
+            strokeWidth="2.5"
+          />
+
+          {/* Rim lines */}
+          <line
+            x1="60"
+            y1="20"
+            x2="140"
+            y2="20"
+            stroke="#888"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <line
+            x1="60"
+            y1="280"
+            x2="140"
+            y2="280"
+            stroke="#888"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+
+          {/* Glass shine highlights */}
+          <path
+            d="M 52 36 Q 24 72 20 108 Q 17 132 38 147"
+            fill="none"
+            stroke="rgba(255,255,255,0.35)"
+            strokeWidth="9"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 48 158 Q 22 190 18 222 Q 15 252 42 272"
+            fill="none"
+            stroke="rgba(255,255,255,0.28)"
+            strokeWidth="8"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <Badge tone={tone}>{stateLabel}</Badge>
-        <span className="text-xs font-medium text-text-muted">
-          {mode === "pomodoro"
-            ? state === "break"
-              ? t("5 min break")
-              : t("25 min focus")
-            : mode === "countdown"
-              ? `${Math.max(1, Math.round(totalSeconds / 60))}m ${t("countdown")}`
-              : t("Elapsed timer")}
-        </span>
+        <span className="text-xs font-medium text-text-muted">{modeLabel}</span>
       </div>
 
-      <p className="mt-2 text-2xl font-semibold tabular-nums text-text-primary">
+      <p className="tomato-timer-label text-text-primary">
         {formatClock(remainingSeconds)}
       </p>
 
       {mode !== "elapsed" ? (
-        <div className="mt-3 w-full max-w-[220px]">
-          <ProgressBar
-            value={percent}
-            max={100}
-            label={t("Session progress")}
-            tone={state === "break" ? "info" : "brand"}
-          />
-          <p className="mt-1.5 text-[11px] text-text-muted tabular-nums">
-            {remainingPercent}% {t("remaining")} · {percent}% {t("elapsed")}
-          </p>
-        </div>
+        <p className="text-[11px] font-medium text-text-muted tabular-nums">
+          {remainingPercent}% {t("remaining")} · {percent}% {t("elapsed")}
+        </p>
       ) : null}
-
-      <p className="mt-3 max-w-[240px] text-[11px] leading-relaxed text-text-muted">
-        {t("Hourglass animation slot connected to live timer state. Waiting for the supplied animation source files.")}
-      </p>
     </div>
   );
 }

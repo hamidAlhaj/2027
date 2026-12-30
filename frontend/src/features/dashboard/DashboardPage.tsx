@@ -388,10 +388,24 @@ function TimeTrackingCard({
         </dl>
 
         {activeEntry ? (
-          <div className="rounded-lg border border-brand/30 bg-brand-soft p-3">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand">
-              <span className="h-2 w-2 rounded-full bg-brand" />
-              {t("Timer running")}
+          <div
+            className={`rounded-lg border p-3 ${
+              activeEntry.pausedAt
+                ? "border-warning/30 bg-warning-soft/40"
+                : "border-brand/30 bg-brand-soft"
+            }`}
+          >
+            <p
+              className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-wide ${
+                activeEntry.pausedAt ? "text-warning" : "text-brand"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  activeEntry.pausedAt ? "bg-warning" : "bg-brand"
+                }`}
+              />
+              {activeEntry.pausedAt ? t("Paused") : t("Timer running")}
             </p>
             <p className="mt-1.5 text-sm font-medium text-text-primary">
               {activeEntry.goal?.title ?? activeEntry.task?.title ?? t("Unassigned time entry")}

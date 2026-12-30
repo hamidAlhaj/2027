@@ -6,6 +6,7 @@ import {
 import { GoalPeriod, TaskStatus, TimeEntrySource } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
+import { getEntryEffectiveMinutes } from "../time-entries/time-accounting";
 import { CreateGoalDto } from "./dto/create-goal.dto";
 import { UpdateGoalDto } from "./dto/update-goal.dto";
 
@@ -68,7 +69,16 @@ export class GoalsService {
           endAt: null,
           ...goalMatch,
         },
-        select: { startAt: true, source: true },
+        select: {
+          startAt: true,
+          endAt: true,
+          durationMinutes: true,
+          accumulatedSeconds: true,
+          runningSince: true,
+          pausedAt: true,
+          plannedSeconds: true,
+          source: true,
+        },
       }),
     ]);
 
@@ -82,12 +92,9 @@ export class GoalsService {
       sourceTotals[row.source] += row._sum.durationMinutes ?? 0;
     }
 
+    const nowMs = now.getTime();
     for (const entry of activeEntries) {
-      const elapsed = Math.max(
-        0,
-        Math.floor((now.getTime() - entry.startAt.getTime()) / 60000),
-      );
-      sourceTotals[entry.source] += elapsed;
+      sourceTotals[entry.source] += getEntryEffectiveMinutes(entry, nowMs);
     }
 
     const manualMinutes = sourceTotals[TimeEntrySource.MANUAL];

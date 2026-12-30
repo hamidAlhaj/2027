@@ -1,0 +1,45 @@
+/* Adapted from supplied Tomato.css — scoped so it respects app theme tokens and RTL. */
+.tomato-wrapper {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.tomato-stage {
+  position: relative;
+  width: min(210px, 100%);
+  aspect-ratio: 200 / 300;
+  flex-shrink: 0;
+}
+
+.tomato-canvas,
+.tomato-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tomato-svg {
+  pointer-events: none;
+}
+
+.tomato-timer-label {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 600;
+  min-width: 84px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (max-width: 640px) {
+  .tomato-stage {
+    width: min(176px, 72vw);
+  }
+}

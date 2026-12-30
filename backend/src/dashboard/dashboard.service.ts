@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { getEntryEffectiveMinutes } from "../time-entries/time-accounting";
 
 @Injectable()
 export class DashboardService {
@@ -68,6 +69,13 @@ export class DashboardService {
         select: {
           id: true,
           startAt: true,
+          endAt: true,
+          durationMinutes: true,
+          accumulatedSeconds: true,
+          runningSince: true,
+          pausedAt: true,
+          plannedSeconds: true,
+          source: true,
           goal: {
             select: {
               id: true,
@@ -98,6 +106,10 @@ export class DashboardService {
           startAt: true,
           endAt: true,
           durationMinutes: true,
+          accumulatedSeconds: true,
+          runningSince: true,
+          pausedAt: true,
+          plannedSeconds: true,
         },
       }),
 
@@ -146,26 +158,15 @@ export class DashboardService {
 
     const loggedMinutes = trackedTime._sum.durationMinutes ?? 0;
 
+    const nowMs = now.getTime();
     const activeMinutes = activeEntry
-      ? Math.max(
-          0,
-          Math.floor((now.getTime() - activeEntry.startAt.getTime()) / 60000),
-        )
+      ? getEntryEffectiveMinutes(activeEntry, nowMs)
       : 0;
 
-    const todayMinutes = todayEntries.reduce((total, entry) => {
-      if (entry.endAt === null) {
-        return (
-          total +
-          Math.max(
-            0,
-            Math.floor((now.getTime() - entry.startAt.getTime()) / 60000),
-          )
-        );
-      }
-
-      return total + (entry.durationMinutes ?? 0);
-    }, 0);
+    const todayMinutes = todayEntries.reduce(
+      (total, entry) => total + getEntryEffectiveMinutes(entry, nowMs),
+      0,
+    );
 
     return {
       year: 2027,

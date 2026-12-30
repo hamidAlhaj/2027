@@ -8,6 +8,15 @@ import { Prisma, TimeEntrySource } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
 import { UpdateTimeEntryDto } from "./dto/update-time-entry.dto";
+import {
+  computeDurationMinutesFromSeconds,
+  computePausedTransition,
+  computeResumedTransition,
+  computeStoppedTransition,
+  getEntryEffectiveMinutes,
+  getEntryElapsedSeconds,
+  isEntryPaused,
+} from "./time-accounting";
 
 const GOAL_SUMMARY_SELECT = { id: true, title: true } as const;
 
@@ -258,6 +267,15 @@ export class TimeEntriesService {
       }
     }
 
+    const isActive = endAt === null;
+    const accumulatedSeconds = isActive
+      ? 0
+      : (durationMinutes ?? 0) * 60;
+    const runningSince = isActive ? startAt : null;
+    const pausedAt = null;
+    const plannedSeconds =
+      isActive && dto.plannedSeconds ? dto.plannedSeconds : null;
+
     try {
       return await this.prisma.timeEntry.create({
         data: {
@@ -267,6 +285,10 @@ export class TimeEntriesService {
           startAt,
           endAt,
           durationMinutes,
+          accumulatedSeconds,
+          runningSince,
+          pausedAt,
+          plannedSeconds,
           source,
           activityDate,
           clientSessionId,
@@ -430,14 +452,16 @@ export class TimeEntriesService {
     >();
 
     const mappedEntries = entries.map((entry) => {
-      const isRunning = entry.endAt === null;
-      const elapsedMinutes = isRunning
-        ? Math.max(
-            0,
-            Math.floor((nowMs - entry.startAt.getTime()) / 60000),
-          )
+      const isRunning = entry.endAt === null && !isEntryPaused(entry);
+      const isPaused = isEntryPaused(entry);
+      const isActive = entry.endAt === null;
+      const elapsedSeconds = isActive
+        ? getEntryElapsedSeconds(entry, nowMs)
+        : null;
+      const elapsedMinutes = isActive
+        ? getEntryEffectiveMinutes(entry, nowMs)
         : 0;
-      const minutes = isRunning
+      const minutes = isActive
         ? elapsedMinutes
         : (entry.durationMinutes ?? 0);
       const effectiveGoal =
@@ -446,7 +470,7 @@ export class TimeEntriesService {
         entry.task?.milestone?.goal ??
         null;
 
-      if (isRunning) {
+      if (isActive) {
         activeMinutes += elapsedMinutes;
       } else {
         completedMinutes += minutes;
@@ -467,7 +491,9 @@ export class TimeEntriesService {
         ...entry,
         goal: effectiveGoal,
         isRunning,
-        elapsedMinutes: isRunning ? elapsedMinutes : null,
+        isPaused,
+        elapsedSeconds,
+        elapsedMinutes: isActive ? elapsedMinutes : null,
         minutes,
       };
     });
@@ -608,6 +634,44 @@ export class TimeEntriesService {
       }
     }
 
+    let accumulatedSeconds = existing.accumulatedSeconds ?? 0;
+    let runningSince: Date | null = existing.runningSince ?? null;
+    let pausedAt: Date | null = existing.pausedAt ?? null;
+    const plannedSeconds =
+      dto.plannedSeconds !== undefined
+        ? dto.plannedSeconds
+        : (existing.plannedSeconds ?? null);
+
+    if (manualMode) {
+      accumulatedSeconds = (durationMinutes ?? 0) * 60;
+      runningSince = null;
+      pausedAt = null;
+    } else if (endAt === null && existing.endAt !== null) {
+      // Reactivating an entry resets paused/accumulated tracking state.
+      accumulatedSeconds = 0;
+      runningSince = startAt;
+      pausedAt = null;
+    } else if (
+      endAt !== null &&
+      existing.endAt === null &&
+      (existing.pausedAt !== null ||
+        existing.runningSince !== null ||
+        (existing.accumulatedSeconds ?? 0) > 0)
+    ) {
+      // Stopping an active pause-aware timer via PATCH must never count paused intervals.
+      const focusedSeconds = getEntryElapsedSeconds(existing, endAt.getTime());
+      durationMinutes = computeDurationMinutesFromSeconds(focusedSeconds);
+      accumulatedSeconds = focusedSeconds;
+      runningSince = null;
+      pausedAt = null;
+    } else if (endAt !== null) {
+      accumulatedSeconds = (durationMinutes ?? 0) * 60;
+      runningSince = null;
+      pausedAt = null;
+    } else if (dto.startAt !== undefined && pausedAt === null) {
+      runningSince = startAt;
+    }
+
     try {
       return await this.prisma.timeEntry.update({
         where: { id, userId },
@@ -615,6 +679,10 @@ export class TimeEntriesService {
           startAt,
           endAt,
           durationMinutes,
+          accumulatedSeconds,
+          runningSince,
+          pausedAt,
+          plannedSeconds,
           activityDate,
           goalId,
           taskId,
@@ -630,6 +698,100 @@ export class TimeEntriesService {
 
       throw error;
     }
+  }
+
+  async pause(userId: string, id: string) {
+    const existing = await this.prisma.timeEntry.findFirst({
+      where: { id, userId },
+      include: ENTRY_INCLUDE,
+    });
+
+    if (!existing) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    if (existing.endAt !== null) {
+      throw new BadRequestException("Cannot pause a completed time entry");
+    }
+
+    // Idempotent: if already paused, return current frozen entry without double counting.
+    if (isEntryPaused(existing)) {
+      return existing;
+    }
+
+    const next = computePausedTransition(existing, new Date());
+
+    return this.prisma.timeEntry.update({
+      where: { id, userId },
+      data: {
+        accumulatedSeconds: next.accumulatedSeconds,
+        pausedAt: next.pausedAt,
+        runningSince: next.runningSince,
+      },
+      include: ENTRY_INCLUDE,
+    });
+  }
+
+  async resume(userId: string, id: string) {
+    const existing = await this.prisma.timeEntry.findFirst({
+      where: { id, userId },
+      include: ENTRY_INCLUDE,
+    });
+
+    if (!existing) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    if (existing.endAt !== null) {
+      throw new BadRequestException("Cannot resume a completed time entry");
+    }
+
+    // Idempotent: if already running, keep the active segment untouched.
+    if (!isEntryPaused(existing)) {
+      return existing;
+    }
+
+    const next = computeResumedTransition(existing, new Date());
+
+    return this.prisma.timeEntry.update({
+      where: { id, userId },
+      data: {
+        accumulatedSeconds: next.accumulatedSeconds,
+        pausedAt: next.pausedAt,
+        runningSince: next.runningSince,
+      },
+      include: ENTRY_INCLUDE,
+    });
+  }
+
+  async stop(userId: string, id: string) {
+    const existing = await this.prisma.timeEntry.findFirst({
+      where: { id, userId },
+      include: ENTRY_INCLUDE,
+    });
+
+    if (!existing) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    // Idempotent: stopping an already completed entry returns it without creating duplicates.
+    if (existing.endAt !== null) {
+      return existing;
+    }
+
+    const next = computeStoppedTransition(existing, new Date());
+
+    return this.prisma.timeEntry.update({
+      where: { id, userId },
+      data: {
+        endAt: next.endAt,
+        durationMinutes: next.durationMinutes,
+        accumulatedSeconds: next.accumulatedSeconds,
+        pausedAt: next.pausedAt,
+        runningSince: next.runningSince,
+      },
+      include: ENTRY_INCLUDE,
+    });
   }
 
   async remove(userId: string, id: string) {

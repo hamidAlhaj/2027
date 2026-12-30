@@ -303,4 +303,49 @@ describe("TimeEntriesService (integration)", () => {
       service.findOne(otherUser.id, manual.id),
     ).rejects.toThrow("Time entry not found");
   });
+
+  it("excludes paused intervals across pause/resume cycles and stops idempotently", async () => {
+    const start = new Date(Date.now() - 30 * 60 * 1000);
+    const created = await service.create(userId, {
+      startAt: start.toISOString(),
+      plannedSeconds: 25 * 60,
+      source: "POMODORO",
+      clientSessionId: "integration-pomo-1",
+    });
+
+    // Duplicate session start returns same record
+    const duplicate = await service.create(userId, {
+      startAt: start.toISOString(),
+      plannedSeconds: 25 * 60,
+      source: "POMODORO",
+      clientSessionId: "integration-pomo-1",
+    });
+    expect(duplicate.id).toBe(created.id);
+
+    // Simulate 10 focused minutes then paused
+    await prisma.timeEntry.update({
+      where: { id: created.id },
+      data: {
+        accumulatedSeconds: 600,
+        runningSince: null,
+        pausedAt: new Date(Date.now() - 20 * 60 * 1000),
+      },
+    });
+
+    // Repeated pause stays frozen at 600s
+    const pausedAgain = await service.pause(userId, created.id);
+    expect(pausedAgain.accumulatedSeconds).toBe(600);
+
+    // Stopping while paused persists 10m (600s), NOT 30m wall-clock time
+    const stopped = await service.stop(userId, created.id);
+    expect(stopped.accumulatedSeconds).toBe(600);
+    expect(stopped.durationMinutes).toBe(10);
+    expect(stopped.pausedAt).toBeNull();
+    expect(stopped.runningSince).toBeNull();
+
+    // Repeated stop is idempotent
+    const stoppedAgain = await service.stop(userId, created.id);
+    expect(stoppedAgain.id).toBe(stopped.id);
+    expect(stoppedAgain.durationMinutes).toBe(10);
+  });
 });

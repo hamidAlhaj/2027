@@ -73,6 +73,21 @@ export class TimeEntriesController {
     return this.timeEntriesService.update(user.id, id, dto);
   }
 
+  @Post(":id/pause")
+  pause(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.timeEntriesService.pause(user.id, id);
+  }
+
+  @Post(":id/resume")
+  resume(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.timeEntriesService.resume(user.id, id);
+  }
+
+  @Post(":id/stop")
+  stop(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.timeEntriesService.stop(user.id, id);
+  }
+
   @Delete(":id")
   remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.timeEntriesService.remove(user.id, id);
