@@ -10,6 +10,13 @@ import { CreateTaskDto } from "./dto/create-task.dto";
 import { UpdateTaskDto } from "./dto/update-task.dto";
 import { ReorderTasksDto } from "./dto/reorder-tasks.dto";
 
+// Advisory-lock serialization can queue several interactive transactions for
+// the same user; give them enough budget so queued requests never expire.
+const ORDER_TRANSACTION_OPTIONS = {
+  maxWait: 15_000,
+  timeout: 30_000,
+} as const;
+
 const TASK_SUMMARY_INCLUDE = {
   goal: { select: { id: true, title: true } },
   milestone: { select: { id: true, title: true } },
@@ -194,7 +201,7 @@ export class TasksService {
       }
 
       return created;
-    });
+    }, ORDER_TRANSACTION_OPTIONS);
   }
 
   private parseAnchorDate(dateValue?: string, tzOffsetMinutes = 0): Date {
@@ -491,7 +498,7 @@ export class TasksService {
           },
         },
       });
-    });
+    }, ORDER_TRANSACTION_OPTIONS);
   }
 
   async remove(userId: string, id: string) {
@@ -513,7 +520,7 @@ export class TasksService {
         message: "Task deleted successfully",
         id,
       };
-    });
+    }, ORDER_TRANSACTION_OPTIONS);
   }
 
   async reorder(userId: string, dto: ReorderTasksDto) {
@@ -573,6 +580,6 @@ export class TasksService {
           },
         },
       });
-    });
+    }, ORDER_TRANSACTION_OPTIONS);
   }
 }

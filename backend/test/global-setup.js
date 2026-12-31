@@ -58,7 +58,15 @@ module.exports = async () => {
 
   execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], {
     cwd: path.resolve(__dirname, ".."),
-    env: { ...process.env, DATABASE_URL: testUrl },
+    env: {
+      ...process.env,
+      DATABASE_URL: testUrl,
+      // The test database is reached through a connection pooler, where a
+      // session-level migration advisory lock can outlive a finished CLI run
+      // and block the next test invocation. Test runs are serialized by Jest
+      // (maxWorkers: 1), so the advisory lock is not needed here.
+      PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK: "true",
+    },
     stdio: "pipe",
   });
 };

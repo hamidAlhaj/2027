@@ -22,6 +22,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer, ScreenHeader } from "../../../../components/layout/Screen";
+import { RecurringTasksView } from "../../../../features/recurring/RecurringTasksView";
+import CalendarScreen from "../calendar";
 import {
   TaskPriorityBadge,
   TaskStatusBadge,
@@ -225,9 +227,16 @@ export default function TasksScreen() {
   const { colors } = useAppTheme();
   const { t, language, isRTL } = useI18n();
   const queryClient = useQueryClient();
-  const params = useLocalSearchParams<{ goalId?: string }>();
+  const params = useLocalSearchParams<{ goalId?: string; view?: string }>();
   const goalIdFilter =
     typeof params.goalId === "string" && params.goalId ? params.goalId : "";
+  const [pageView, setPageView] = useState<"tasks" | "calendar" | "recurring">(
+    params.view === "calendar"
+      ? "calendar"
+      : params.view === "recurring"
+        ? "recurring"
+        : "tasks",
+  );
 
   const [period, setPeriod] = useState<TaskPeriod>("daily");
   const [anchorDate, setAnchorDate] = useState<string>(() => todayDateOnly());
@@ -413,21 +422,73 @@ export default function TasksScreen() {
         title={t("Tasks")}
         subtitle={t("Daily, weekly, and monthly planning")}
         right={
-          <IconButton
-            icon="add"
-            tone="brand"
-            accessibilityLabel={t("Create task")}
-            onPress={() =>
-              router.push(
-                goalIdFilter
-                  ? `/task-form?goalId=${goalIdFilter}&dueDate=${anchorDate}`
-                  : `/task-form?dueDate=${anchorDate}`,
-              )
-            }
-          />
+          pageView === "tasks" ? (
+            <IconButton
+              icon="add"
+              tone="brand"
+              accessibilityLabel={t("Create task")}
+              onPress={() =>
+                router.push(
+                  goalIdFilter
+                    ? `/task-form?goalId=${goalIdFilter}&dueDate=${anchorDate}`
+                    : `/task-form?dueDate=${anchorDate}`,
+                )
+              }
+            />
+          ) : undefined
         }
       />
 
+      <View style={styles.viewSwitchWrap}>
+        <View
+          style={[
+            styles.segmented,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+          ]}
+        >
+          {(
+            [
+              { value: "tasks", label: "Tasks" },
+              { value: "calendar", label: "Calendar" },
+              { value: "recurring", label: "Recurring" },
+            ] as const
+          ).map((option) => {
+            const active = pageView === option.value;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => setPageView(option.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.segmentButton,
+                  active && { backgroundColor: colors.surface },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    { color: active ? colors.brand : colors.textSecondary },
+                  ]}
+                >
+                  {t(option.label)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {pageView === "calendar" ? (
+        <View style={styles.flex}>
+          <CalendarScreen embedded />
+        </View>
+      ) : pageView === "recurring" ? (
+        <View style={styles.flex}>
+          <RecurringTasksView />
+        </View>
+      ) : (
+        <>
       {goalIdFilter ? (
         <View style={styles.goalBannerWrap}>
           <View
@@ -574,6 +635,8 @@ export default function TasksScreen() {
       </View>
 
       <View style={styles.flex}>{stateContent()}</View>
+        </>
+      )}
     </ScreenContainer>
   );
 }
@@ -581,6 +644,10 @@ export default function TasksScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  viewSwitchWrap: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
   },
   goalBannerWrap: {
     paddingHorizontal: 16,

@@ -118,7 +118,11 @@ function scheduleBlockRange(baseDate: Date): { start: Date; end: Date } {
   return { start, end };
 }
 
-export default function CalendarPage() {
+export default function CalendarPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useToast();
@@ -426,16 +430,25 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t("Calendar")}
-        description={t("Plan time blocks, track task and milestone due dates, and reschedule by dragging. All changes persist to the API.")}
-        actions={
+      {embedded ? (
+        <div className="flex justify-end">
           <Button onClick={handleOpenDefaultSchedule}>
             <CalendarPlus size={16} />
             {t("Add schedule")}
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title={t("Calendar")}
+          description={t("Plan time blocks, track task and milestone due dates, and reschedule by dragging. All changes persist to the API.")}
+          actions={
+            <Button onClick={handleOpenDefaultSchedule}>
+              <CalendarPlus size={16} />
+              {t("Add schedule")}
+            </Button>
+          }
+        />
+      )}
 
       <section
         aria-label={t("Calendar legend and instructions")}
@@ -602,7 +615,7 @@ export default function CalendarPage() {
                   variant="secondary"
                   onClick={() => setSelectedEvent(null)}
                 >
-                  Close
+                  {t("Close")}
                 </Button>
                 <Button
                   onClick={() => {

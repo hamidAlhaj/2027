@@ -67,7 +67,7 @@
     },
     "testEnvironment": "node",
     "globalSetup": "<rootDir>/test/global-setup.js",
-    "testTimeout": 30000,
+    "testTimeout": 120000,
     "maxWorkers": 1
   }
 }

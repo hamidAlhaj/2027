@@ -28,6 +28,15 @@ export async function invalidateTimeRelated(queryClient: QueryClient) {
   ]);
 }
 
+export async function invalidateRecurringRelated(queryClient: QueryClient) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["recurring-tasks"] }),
+    queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+    queryClient.invalidateQueries({ queryKey: ["calendar"] }),
+  ]);
+}
+
 export async function invalidateCalendarRelated(queryClient: QueryClient) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["calendar"] }),

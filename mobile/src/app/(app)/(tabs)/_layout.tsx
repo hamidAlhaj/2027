@@ -64,14 +64,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="calendar"
         options={{
-          title: t("Calendar"),
-          tabBarIcon: ({ size, focused }) => (
-            <Ionicons
-              name={focused ? "calendar" : "calendar-outline"}
-              size={Math.min(size, 22)}
-              color={iconColor(focused)}
-            />
-          ),
+          href: null,
         }}
       />
       <Tabs.Screen

@@ -20,22 +20,22 @@ export const TOP_BULB_PATH =
 export const BOTTOM_BULB_PATH =
   "M 80 152 L 120 152 Q 176 167 184 220 Q 188 255 138 280 L 62 280 Q 12 255 16 220 Q 24 167 80 152 Z";
 
-// Original supplied sand colors from Tomato.jsx
+// Emerald / neon-green focus sand palette (glowing 3D hourglass look)
 export const FOCUS_GRAIN_COLORS = [
-  "#d4a843",
-  "#c89a3a",
-  "#e0b452",
-  "#cfa23f",
-  "#ddd",
+  "#128045",
+  "#17a35a",
+  "#22c96d",
+  "#3ee88a",
+  "#9dffc7",
 ] as const;
 
-// Calm break palette preserving the same visual texture for Pomodoro breaks
+// Calm mint / sea-green break palette preserving the same glowing texture
 export const BREAK_GRAIN_COLORS = [
-  "#5ea8d8",
-  "#4f97c9",
-  "#7bbce4",
-  "#66aedb",
-  "#d8ecf8",
+  "#0f7a68",
+  "#149c86",
+  "#22c4aa",
+  "#49e6c9",
+  "#b6fff2",
 ] as const;
 
 const MIN_GRAIN_RADIUS = 0.55;

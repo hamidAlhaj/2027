@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   DndContext,
   DragOverlay,
@@ -64,7 +64,13 @@ import type {
 import { TaskCard, type TaskCardProps } from "./TaskCard";
 import { TaskFormDialog } from "./TaskFormDialog";
 
+const CalendarView = lazy(() => import("../calendar/CalendarPage"));
+const RecurringTasksView = lazy(
+  () => import("../recurring-tasks/RecurringTasksPage"),
+);
+
 type CompletionBucket = "ACTIVE" | "COMPLETED";
+type PageView = "tasks" | "calendar" | "recurring";
 
 const BUCKETS: CompletionBucket[] = ["ACTIVE", "COMPLETED"];
 
@@ -252,6 +258,22 @@ export default function TasksPage({
   const [searchParams, setSearchParams] = useSearchParams();
 
   const goalFilter = searchParams.get("goalId") ?? "ALL";
+  const viewParam = searchParams.get("view");
+  const pageView: PageView =
+    viewParam === "calendar"
+      ? "calendar"
+      : viewParam === "recurring"
+        ? "recurring"
+        : "tasks";
+  const setPageView = (next: PageView) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === "tasks") {
+      nextParams.delete("view");
+    } else {
+      nextParams.set("view", next);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [anchorDate, setAnchorDate] = useState(() => todayDateOnly());
   const tzOffsetMinutes = useMemo(() => new Date().getTimezoneOffset(), []);
 
@@ -566,67 +588,105 @@ export default function TasksPage({
       : (deletingTask.subtasks?.length ?? deletingTask._count?.subtasks ?? 0)
     : 0;
 
+  const pageTitle =
+    pageView === "calendar"
+      ? "Calendar"
+      : pageView === "recurring"
+        ? "Recurring Tasks"
+        : periodTitle(period);
+  const pageDescription =
+    pageView === "calendar"
+      ? "Plan time blocks, track task and milestone due dates, and reschedule by dragging. All changes persist to the API."
+      : pageView === "recurring"
+        ? "Create repeating task templates, pause or resume them, and generate independent task occurrences for any date range. Re-running generation never duplicates existing dates."
+        : periodDescription(period);
+
+  const viewButtonClass = (active: boolean) =>
+    `inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+      active
+        ? "bg-brand text-on-brand"
+        : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+    }`;
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t(periodTitle(period))}
-        description={t(periodDescription(period))}
+        title={t(pageTitle)}
+        description={t(pageDescription)}
         actions={
           <>
-            <Link
-              to="/recurring-tasks"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-xs font-semibold text-text-secondary shadow-sm transition hover:bg-surface-hover hover:text-text-primary"
-            >
-              <Repeat2 size={15} />
-              {t("Recurring Tasks")}
-            </Link>
-            <Link
-              to="/calendar"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-2 text-xs font-semibold text-text-secondary shadow-sm transition hover:bg-surface-hover hover:text-text-primary"
-            >
-              <CalendarDays size={15} />
-              {t("Calendar")}
-            </Link>
             <div
               role="group"
               aria-label={t("Task view")}
-              className="inline-flex rounded-lg border border-border-strong bg-surface p-0.5 shadow-sm"
+              className="inline-flex flex-wrap rounded-lg border border-border-strong bg-surface p-0.5 shadow-sm"
             >
               <button
                 type="button"
-                onClick={() => setViewMode("kanban")}
-                aria-pressed={viewMode === "kanban"}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
-                  viewMode === "kanban"
-                    ? "bg-brand text-on-brand"
-                    : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
-                }`}
+                onClick={() => {
+                  setPageView("tasks");
+                  setViewMode("kanban");
+                }}
+                aria-pressed={pageView === "tasks" && viewMode === "kanban"}
+                className={viewButtonClass(
+                  pageView === "tasks" && viewMode === "kanban",
+                )}
               >
                 <Columns3 size={15} />
                 {t("Board")}
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode("list")}
-                aria-pressed={viewMode === "list"}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
-                  viewMode === "list"
-                    ? "bg-brand text-on-brand"
-                    : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
-                }`}
+                onClick={() => {
+                  setPageView("tasks");
+                  setViewMode("list");
+                }}
+                aria-pressed={pageView === "tasks" && viewMode === "list"}
+                className={viewButtonClass(
+                  pageView === "tasks" && viewMode === "list",
+                )}
               >
                 <Rows3 size={15} />
                 {t("List")}
               </button>
+              <button
+                type="button"
+                onClick={() => setPageView("calendar")}
+                aria-pressed={pageView === "calendar"}
+                className={viewButtonClass(pageView === "calendar")}
+              >
+                <CalendarDays size={15} />
+                {t("Calendar")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPageView("recurring")}
+                aria-pressed={pageView === "recurring"}
+                className={viewButtonClass(pageView === "recurring")}
+              >
+                <Repeat2 size={15} />
+                {t("Recurring Tasks")}
+              </button>
             </div>
-            <Button onClick={openCreateTask}>
-              <Plus size={16} />
-              {t("Add task")}
-            </Button>
+            {pageView === "tasks" ? (
+              <Button onClick={openCreateTask}>
+                <Plus size={16} />
+                {t("Add task")}
+              </Button>
+            ) : null}
           </>
         }
       />
 
+      {pageView === "calendar" ? (
+        <Suspense fallback={<LoadingState label={t("Loading calendar events...")} />}>
+          <CalendarView embedded />
+        </Suspense>
+      ) : pageView === "recurring" ? (
+        <Suspense fallback={<LoadingState label={t("Loading recurring templates...")} />}>
+          <RecurringTasksView embedded />
+        </Suspense>
+      ) : (
+      <>
       <section
         aria-label={t("Period navigation")}
         className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
@@ -837,6 +897,8 @@ export default function TasksPage({
             ) : null}
           </DragOverlay>
         </DndContext>
+      )}
+      </>
       )}
 
       <TaskFormDialog

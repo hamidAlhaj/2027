@@ -460,7 +460,11 @@ function DashboardLoading() {
   );
 }
 
-export default function DashboardPage() {
+export function DashboardContent({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
@@ -475,17 +479,21 @@ export default function DashboardPage() {
   if (isError) {
     return (
       <div className="space-y-6">
-        <Link
-          to="/settings"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
-        >
-          <ArrowLeft size={16} className="rtl:rotate-180" />
-          {t("Back to Settings")}
-        </Link>
-        <PageHeader
-          title={t("Dashboard")}
-          description={t("Live summary of your productivity plan.")}
-        />
+        {!embedded ? (
+          <Link
+            to="/settings"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-text-secondary hover:text-text-primary"
+          >
+            <ArrowLeft size={16} className="rtl:rotate-180" />
+            {t("Back to Settings")}
+          </Link>
+        ) : null}
+        {!embedded ? (
+          <PageHeader
+            title={t("Dashboard")}
+            description={t("Live summary of your productivity plan.")}
+          />
+        ) : null}
         <ErrorState
           title={t("Unable to load dashboard")}
           message={getApiErrorMessage(error)}
@@ -497,6 +505,69 @@ export default function DashboardPage() {
   }
 
   const isEmpty = isEmptyDashboard(data);
+
+  const refreshButton = (
+    <Button
+      variant="secondary"
+      onClick={() => void refetch()}
+      disabled={isFetching}
+    >
+      <RefreshCw size={16} className={isFetching ? "animate-spin" : ""} />
+      {isFetching ? t("Refreshing...") : t("Refresh")}
+    </Button>
+  );
+
+  const body = isEmpty ? (
+    <EmptyState
+      icon={ListChecks}
+      title={t("Your planner is ready")}
+      description={t("No goals, tasks, milestones or time entries yet. Start by creating a goal or a task, and this dashboard will show your real progress.")}
+      action={
+        <>
+          <Button onClick={() => navigate("/goals")}>
+            {t("Go to Goals")}
+            <ArrowRight size={16} className="rtl:rotate-180" />
+          </Button>
+          <Button variant="secondary" onClick={() => navigate("/tasks/daily")}>
+            {t("Go to Tasks")}
+          </Button>
+        </>
+      }
+    />
+  ) : (
+    <>
+      <OverviewCards data={data} />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <UpcomingTasksCard tasks={data.upcomingTasks} />
+          <UpcomingMilestonesCard milestones={data.upcomingMilestones} />
+        </div>
+
+        <div className="space-y-6">
+          <TaskStatusCard
+            totalTasks={data.overview.totalTasks}
+            tasksByStatus={data.tasksByStatus}
+          />
+          <TimeTrackingCard timeTracking={data.timeTracking} />
+        </div>
+      </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-text-secondary">
+            {t("Live summary of your productivity plan.")}
+          </p>
+          {refreshButton}
+        </div>
+        {body}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -510,58 +581,13 @@ export default function DashboardPage() {
       <PageHeader
         title={t("Dashboard")}
         description={t("Live summary of your productivity plan.")}
-        actions={
-          <Button
-            variant="secondary"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-          >
-            <RefreshCw
-              size={16}
-              className={isFetching ? "animate-spin" : ""}
-            />
-            {isFetching ? t("Refreshing...") : t("Refresh")}
-          </Button>
-        }
+        actions={refreshButton}
       />
-
-      {isEmpty ? (
-        <EmptyState
-          icon={ListChecks}
-          title={t("Your planner is ready")}
-          description={t("No goals, tasks, milestones or time entries yet. Start by creating a goal or a task, and this dashboard will show your real progress.")}
-          action={
-            <>
-              <Button onClick={() => navigate("/goals")}>
-                {t("Go to Goals")}
-                <ArrowRight size={16} className="rtl:rotate-180" />
-              </Button>
-              <Button variant="secondary" onClick={() => navigate("/tasks/daily")}>
-                {t("Go to Tasks")}
-              </Button>
-            </>
-          }
-        />
-      ) : (
-        <>
-          <OverviewCards data={data} />
-
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
-              <UpcomingTasksCard tasks={data.upcomingTasks} />
-              <UpcomingMilestonesCard milestones={data.upcomingMilestones} />
-            </div>
-
-            <div className="space-y-6">
-              <TaskStatusCard
-                totalTasks={data.overview.totalTasks}
-                tasksByStatus={data.tasksByStatus}
-              />
-              <TimeTrackingCard timeTracking={data.timeTracking} />
-            </div>
-          </div>
-        </>
-      )}
+      {body}
     </div>
   );
+}
+
+export default function DashboardPage() {
+  return <DashboardContent />;
 }

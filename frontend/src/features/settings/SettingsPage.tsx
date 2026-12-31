@@ -1,8 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight,
   Check,
   Download,
   Globe,
@@ -19,6 +18,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { ErrorState, LoadingState } from "../../components/ui/States";
 import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
+import { DashboardContent } from "../dashboard/DashboardPage";
 import { applyTheme } from "../../lib/theme";
 import { exportBackup, restoreBackup } from "../../services/api/backup";
 import { getApiErrorMessage } from "../../services/api/client";
@@ -101,6 +101,24 @@ export default function SettingsPage() {
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<PendingRestore | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  type SettingsTab = "dashboard" | "appearance" | "language" | "data";
+  const activeTab: SettingsTab =
+    requestedTab === "appearance" ||
+    requestedTab === "language" ||
+    requestedTab === "data"
+      ? requestedTab
+      : "dashboard";
+  const setActiveTab = (tab: SettingsTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "dashboard") {
+      next.delete("tab");
+    } else {
+      next.set("tab", tab);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
@@ -219,62 +237,33 @@ export default function SettingsPage() {
     />
   );
 
-  if (settingsQuery.isPending) {
-    return (
-      <div className="space-y-6">
-        {header}
-        <LoadingState label={t("Loading settings...")} />
-      </div>
-    );
-  }
-
-  if (settingsQuery.isError) {
-    return (
-      <div className="space-y-6">
-        {header}
-        <ErrorState
-          title={t("Unable to load settings")}
-          message={getApiErrorMessage(settingsQuery.error)}
-          onRetry={() => void settingsQuery.refetch()}
-          isRetrying={settingsQuery.isFetching}
-        />
-      </div>
-    );
-  }
-
   const settings = settingsQuery.data;
   const isSaving = themeMutation.isPending;
   const isSavingLanguage = languageMutation.isPending;
 
-  return (
-    <div className="space-y-6">
-      {header}
+  const tabs: Array<{
+    id: SettingsTab;
+    label: string;
+    icon: typeof LayoutDashboard;
+  }> = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "appearance", label: "Appearance", icon: Sun },
+    { id: "language", label: "Language", icon: Globe },
+    { id: "data", label: "Data backup", icon: Download },
+  ];
 
-      <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
-              <LayoutDashboard size={19} />
-            </span>
-            <div>
-              <h3 className="text-base font-semibold text-text-primary">
-                {t("Dashboard")}
-              </h3>
-              <p className="mt-1 text-sm text-text-secondary">
-                {t("View your overview summary of goals, tasks, tracked time and upcoming milestones.")}
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/settings/dashboard"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover"
-          >
-            {t("Open Dashboard")}
-            <ArrowRight size={15} className="rtl:rotate-180" />
-          </Link>
-        </div>
-      </section>
-
+  const settingsBody = settingsQuery.isPending ? (
+    <LoadingState label={t("Loading settings...")} />
+  ) : settingsQuery.isError ? (
+    <ErrorState
+      title={t("Unable to load settings")}
+      message={getApiErrorMessage(settingsQuery.error)}
+      onRetry={() => void settingsQuery.refetch()}
+      isRetrying={settingsQuery.isFetching}
+    />
+  ) : settings ? (
+    <>
+      {activeTab === "appearance" ? (
       <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -371,8 +360,9 @@ export default function SettingsPage() {
           {t("The preference is persisted via")} <code>PATCH /api/settings</code> {t("and restored from")} <code>GET /api/settings</code> {t("on load.")}
         </p>
       </section>
+      ) : null}
 
-
+      {activeTab === "language" ? (
       <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-text-secondary">
@@ -418,8 +408,10 @@ export default function SettingsPage() {
           <p role="status" className="mt-3 text-xs text-text-secondary">{t("Saving language...")}</p>
         ) : null}
       </section>
+      ) : null}
 
-
+      {activeTab === "data" ? (
+      <>
       <section className="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div>
           <h3 className="text-base font-semibold text-text-primary">{t("Data backup")}</h3>
@@ -521,6 +513,67 @@ export default function SettingsPage() {
           </span>
         </div>
       </section>
+      </>
+      ) : null}
+    </>
+  ) : null;
+
+  return (
+    <div className="space-y-6">
+      {header}
+
+      <nav
+        role="tablist"
+        aria-label={t("Settings sections")}
+        className="flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-2 shadow-sm"
+      >
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const selected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                selected
+                  ? "bg-brand text-on-brand shadow-sm"
+                  : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+              }`}
+            >
+              <Icon size={16} />
+              {t(tab.label)}
+            </button>
+          );
+        })}
+      </nav>
+
+      {activeTab === "dashboard" ? (
+        <section
+          role="tabpanel"
+          aria-label={t("Dashboard")}
+          className="rounded-xl border border-border bg-surface p-5 shadow-sm"
+        >
+          <div className="mb-4 flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+              <LayoutDashboard size={19} />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-text-primary">
+                {t("Dashboard")}
+              </h2>
+              <p className="mt-1 text-sm text-text-secondary">
+                {t("View your overview summary of goals, tasks, tracked time and upcoming milestones.")}
+              </p>
+            </div>
+          </div>
+          <DashboardContent embedded />
+        </section>
+      ) : (
+        <div role="tabpanel">{settingsBody}</div>
+      )}
     </div>
   );
 }

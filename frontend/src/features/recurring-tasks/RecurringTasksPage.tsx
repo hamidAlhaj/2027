@@ -196,7 +196,11 @@ function RecurringTemplateCard({
   );
 }
 
-export default function RecurringTasksPage() {
+export default function RecurringTasksPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const { t } = useI18n();
@@ -263,16 +267,25 @@ export default function RecurringTasksPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t("Recurring Tasks")}
-        description={t("Create repeating task templates, pause or resume them, and generate independent task occurrences for any date range. Re-running generation never duplicates existing dates.")}
-        actions={
+      {embedded ? (
+        <div className="flex justify-end">
           <Button onClick={openCreate}>
             <Plus size={16} />
             {t("Add template")}
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title={t("Recurring Tasks")}
+          description={t("Create repeating task templates, pause or resume them, and generate independent task occurrences for any date range. Re-running generation never duplicates existing dates.")}
+          actions={
+            <Button onClick={openCreate}>
+              <Plus size={16} />
+              {t("Add template")}
+            </Button>
+          }
+        />
+      )}
 
       {templatesQuery.isPending ? (
         <LoadingState label={t("Loading recurring templates...")} />

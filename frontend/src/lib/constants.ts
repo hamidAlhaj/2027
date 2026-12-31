@@ -71,22 +71,23 @@ export const TIME_ENTRY_SOURCE_LABELS: Record<TimeEntrySource, string> = {
   POMODORO: "Pomodoro",
 };
 
+// User-facing task states are strictly binary (completed / not completed).
+// Legacy IN_PROGRESS / CANCELLED records remain readable for API compatibility
+// and are displayed as "Not completed".
 export const TASK_STATUS_OPTIONS: Array<{
   value: TaskStatus;
   label: string;
   tone: BadgeTone;
 }> = [
-  { value: "TODO", label: "To do", tone: "neutral" },
-  { value: "IN_PROGRESS", label: "In progress", tone: "info" },
-  { value: "DONE", label: "Done", tone: "success" },
-  { value: "CANCELLED", label: "Cancelled", tone: "neutral" },
+  { value: "TODO", label: "Not completed", tone: "neutral" },
+  { value: "DONE", label: "Completed", tone: "success" },
 ];
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  TODO: "To do",
-  IN_PROGRESS: "In progress",
-  DONE: "Done",
-  CANCELLED: "Cancelled",
+  TODO: "Not completed",
+  IN_PROGRESS: "Not completed",
+  DONE: "Completed",
+  CANCELLED: "Not completed",
 };
 
 export const TASK_PRIORITY_OPTIONS: Array<{

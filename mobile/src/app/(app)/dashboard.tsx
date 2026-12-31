@@ -136,7 +136,11 @@ function SectionTitle({
   );
 }
 
-export default function DashboardScreen() {
+export function DashboardContent({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { t } = useI18n();
@@ -473,6 +477,10 @@ export default function DashboardScreen() {
     );
   };
 
+  if (embedded) {
+    return <View style={styles.embeddedContent}>{renderBody()}</View>;
+  }
+
   return (
     <ScreenContainer>
       <StackHeader
@@ -497,10 +505,17 @@ export default function DashboardScreen() {
   );
 }
 
+export default function DashboardScreen() {
+  return <DashboardContent />;
+}
+
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingBottom: 32,
+    gap: 18,
+  },
+  embeddedContent: {
     gap: 18,
   },
   statsGrid: {

@@ -7,6 +7,7 @@ export const queryKeys = {
   goal: (id: string) => ["goals", id] as const,
   milestones: (goalId: string) => ["goals", goalId, "milestones"] as const,
   tasks: ["tasks"] as const,
+  recurringTasks: ["recurring-tasks"] as const,
   tasksList: (status?: string) => ["tasks", status ?? "ALL"] as const,
   tasksPeriod: (period: TaskPeriod, date: string) =>
     ["tasks", period, date] as const,

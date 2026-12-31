@@ -130,7 +130,11 @@ function eventDate(event: CalendarEvent): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export default function CalendarScreen() {
+export default function CalendarScreen({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { t, language, isRTL } = useI18n();
@@ -516,20 +520,8 @@ export default function CalendarScreen() {
   const isBusy =
     saveScheduleMutation.isPending || deleteScheduleMutation.isPending;
 
-  return (
-    <ScreenContainer>
-      <ScreenHeader
-        title={t("Calendar")}
-        subtitle={t("Deadlines, milestones and schedules")}
-        right={
-          <IconButton
-            icon="today-outline"
-            accessibilityLabel={t("Go to today")}
-            onPress={goToToday}
-          />
-        }
-      />
-
+  const calendarContent = (
+    <>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -886,11 +878,35 @@ export default function CalendarScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+    </>
+  );
+
+  if (embedded) {
+    return <View style={styles.flex}>{calendarContent}</View>;
+  }
+
+  return (
+    <ScreenContainer>
+      <ScreenHeader
+        title={t("Calendar")}
+        subtitle={t("Deadlines, milestones and schedules")}
+        right={
+          <IconButton
+            icon="today-outline"
+            accessibilityLabel={t("Go to today")}
+            onPress={goToToday}
+          />
+        }
+      />
+      {calendarContent}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: 16,
     paddingBottom: 32,

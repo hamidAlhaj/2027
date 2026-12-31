@@ -50,13 +50,13 @@ function formatClock(totalSeconds: number): string {
 }
 
 /**
- * Actual hourglass animation integrated from the supplied Tomato.jsx / Tomato.css assets.
- *
- * Uses the EXACT supplied SVG bulb paths, rim lines, shine highlights, sand palette,
- * fillContainer / buildConePile distribution, and gravity-compression fall trajectory,
- * rendered on a clipped high-DPI canvas for smooth 60fps performance across desktop and mobile.
- *
- * Strictly driven by props from the single TimeTracking timer state (zero internal timer).
+ * Premium 3D emerald hourglass driven strictly by the single TimeTracking
+ * timer state (zero internal clock):
+ * - Particle physics are rendered on a clipped high-DPI canvas.
+ * - Sand level and falling grains are pure functions of `progress`, so pause
+ *   freezes every grain and resume continues from the exact same fraction.
+ * - The glass, dark metallic frames, neon-green ring, reflections and flowing
+ *   stream are layered SVG/CSS on top of the existing particle engine.
  */
 export function HourglassSlot({
   state,
@@ -80,10 +80,9 @@ export function HourglassSlot({
         : clampedProgress;
   const percent = Math.round(effectiveProgress * 100);
   const remainingPercent = Math.round(clampedRemaining * 100);
+  const isBreak = state === "break";
 
   // Draw the sand grains strictly from `effectiveProgress`.
-  // Because no internal timer or GSAP clock runs here, pausing automatically freezes
-  // every grain in place and resuming continues seamlessly from the exact same fraction.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -102,14 +101,30 @@ export function HourglassSlot({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, HOURGLASS_VIEW_WIDTH, HOURGLASS_VIEW_HEIGHT);
 
-    // Clip to the exact supplied glass interior silhouette (top bulb + neck + bottom bulb).
+    // Clip to the exact glass interior silhouette (top bulb + neck + bottom bulb).
     const clipRegion = new Path2D();
     clipRegion.addPath(new Path2D(TOP_BULB_PATH));
     clipRegion.rect(80, 148, 40, 4);
     clipRegion.addPath(new Path2D(BOTTOM_BULB_PATH));
     ctx.clip(clipRegion);
 
-    const palette = state === "break" ? BREAK_GRAIN_COLORS : FOCUS_GRAIN_COLORS;
+    // Soft inner sand glow so the pile reads as luminous in both themes.
+    const glowColor = isBreak
+      ? "rgba(70, 230, 205, 0.22)"
+      : "rgba(62, 255, 145, 0.24)";
+    const topGlow = ctx.createRadialGradient(100, 108, 4, 100, 108, 84);
+    topGlow.addColorStop(0, glowColor);
+    topGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, HOURGLASS_VIEW_WIDTH, 152);
+
+    const bottomGlow = ctx.createRadialGradient(100, 238, 6, 100, 238, 88);
+    bottomGlow.addColorStop(0, glowColor);
+    bottomGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bottomGlow;
+    ctx.fillRect(0, 148, HOURGLASS_VIEW_WIDTH, 152);
+
+    const palette = isBreak ? BREAK_GRAIN_COLORS : FOCUS_GRAIN_COLORS;
 
     // Batch draw by color for fast 60fps mobile & desktop painting.
     for (let colorIdx = 0; colorIdx < palette.length; colorIdx++) {
@@ -125,7 +140,7 @@ export function HourglassSlot({
     }
 
     ctx.restore();
-  }, [grains, effectiveProgress, state]);
+  }, [grains, effectiveProgress, isBreak]);
 
   const tone =
     state === "break"
@@ -151,21 +166,20 @@ export function HourglassSlot({
 
   const modeLabel =
     mode === "pomodoro"
-      ? state === "break"
+      ? isBreak
         ? t("5 min break")
         : t("25 min focus")
       : mode === "countdown"
         ? `${Math.max(1, Math.round(totalSeconds / 60))}m ${t("countdown")}`
         : t("Elapsed timer");
 
-  const ariaLabel = `${stateLabel} ${modeLabel} — ${formatClock(remainingSeconds)}${
+  const ariaLabel = `${stateLabel} ${modeLabel} - ${formatClock(remainingSeconds)}${
     mode !== "elapsed" ? ` (${remainingPercent}% ${t("remaining")})` : ""
   }`;
 
-  const glassTint =
-    state === "break"
-      ? "rgba(120, 195, 255, 0.14)"
-      : "rgba(180, 220, 255, 0.10)";
+  const streamStart = isBreak ? "#9ffceb" : "#c8ffdc";
+  const streamMid = isBreak ? "#3fe6c8" : "#39ff8f";
+  const streamEnd = isBreak ? "#0c8f7b" : "#0f9b52";
 
   return (
     <div
@@ -175,95 +189,328 @@ export function HourglassSlot({
       data-mode={mode}
       data-progress={effectiveProgress.toFixed(4)}
       data-remaining-ratio={clampedRemaining.toFixed(4)}
-      className="tomato-wrapper rounded-xl border border-border bg-surface/80 p-4 sm:p-5"
+      className="hourglass-card"
       role="img"
       aria-label={ariaLabel}
     >
-      <div className="tomato-stage">
-        <canvas
-          ref={canvasRef}
-          className="tomato-canvas"
-          aria-hidden="true"
-        />
+      <div className="hourglass-stage" data-state={state} data-mode={mode}>
+        <div className="hourglass-aura" aria-hidden="true" />
+        <div className="hourglass-orbit hourglass-orbit-one" aria-hidden="true" />
+        <div className="hourglass-orbit hourglass-orbit-two" aria-hidden="true" />
+
+        <div className="hourglass-glass-shell">
+          <canvas
+            ref={canvasRef}
+            className={`hourglass-canvas ${isBreak ? "is-break" : "is-focus"}`}
+            aria-hidden="true"
+          />
+        </div>
+
         <svg
-          className="tomato-svg"
+          className="hourglass-stream"
           viewBox="0 0 200 300"
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
           <defs>
-            <clipPath id="glass-interior-clip">
-              <path d={TOP_BULB_PATH} />
-              <rect x="80" y="148" width="40" height="4" />
-              <path d={BOTTOM_BULB_PATH} />
-            </clipPath>
+            <linearGradient id="hg-stream-gradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={streamStart} stopOpacity="0" />
+              <stop offset="12%" stopColor={streamStart} stopOpacity="0.95" />
+              <stop offset="55%" stopColor={streamMid} stopOpacity="0.95" />
+              <stop offset="88%" stopColor={streamMid} stopOpacity="0.75" />
+              <stop offset="100%" stopColor={streamEnd} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <line
+            className="hourglass-stream-glow"
+            x1="100"
+            y1="150"
+            x2="100"
+            y2="264"
+            stroke="url(#hg-stream-gradient)"
+          />
+          <line
+            className="hourglass-stream-core"
+            x1="100"
+            y1="150"
+            x2="100"
+            y2="264"
+            stroke="url(#hg-stream-gradient)"
+          />
+          <circle
+            className="hourglass-stream-spark"
+            cx="100"
+            cy="152"
+            r="2.6"
+            fill={streamStart}
+          />
+        </svg>
+
+        <svg
+          className="hourglass-frame-svg"
+          viewBox="0 0 200 320"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="hg-glass-fill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#dcffe9" stopOpacity="0.10" />
+              <stop offset="45%" stopColor="#0e2419" stopOpacity="0.04" />
+              <stop offset="100%" stopColor="#b8ffd6" stopOpacity="0.08" />
+            </linearGradient>
+            <linearGradient id="hg-glass-stroke" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#9fe6bd" stopOpacity="0.55" />
+              <stop offset="22%" stopColor="#e9fff2" stopOpacity="0.32" />
+              <stop offset="52%" stopColor="#3f7359" stopOpacity="0.45" />
+              <stop offset="78%" stopColor="#d6ffe6" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#79bd97" stopOpacity="0.5" />
+            </linearGradient>
+            <linearGradient id="hg-metal-body" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#050b08" />
+              <stop offset="16%" stopColor="#2f3d35" />
+              <stop offset="34%" stopColor="#7f948a" />
+              <stop offset="50%" stopColor="#1b2822" />
+              <stop offset="72%" stopColor="#3a4a41" />
+              <stop offset="100%" stopColor="#050b08" />
+            </linearGradient>
+            <linearGradient id="hg-metal-cap" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#1d2822" />
+              <stop offset="28%" stopColor="#6c8076" />
+              <stop offset="52%" stopColor="#2b3831" />
+              <stop offset="78%" stopColor="#93a89e" />
+              <stop offset="100%" stopColor="#101813" />
+            </linearGradient>
+            <linearGradient id="hg-metal-edge" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#40534a" />
+              <stop offset="50%" stopColor="#a4b8ae" />
+              <stop offset="100%" stopColor="#2f3d35" />
+            </linearGradient>
+            <linearGradient id="hg-green-ring" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#0c8a4b" />
+              <stop offset="30%" stopColor="#4dff9b" />
+              <stop offset="55%" stopColor="#d6ffe8" />
+              <stop offset="80%" stopColor="#3cf58c" />
+              <stop offset="100%" stopColor="#0a6f3d" />
+            </linearGradient>
+            <radialGradient id="hg-sand-aura" cx="50%" cy="60%" r="60%">
+              <stop offset="0%" stopColor="#4dff9b" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#4dff9b" stopOpacity="0" />
+            </radialGradient>
+            <filter id="hg-glow-sm" x="-40%" y="-120%" width="180%" height="340%">
+              <feGaussianBlur stdDeviation="1.6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="hg-glow-md" x="-60%" y="-120%" width="220%" height="340%">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+            <filter id="hg-glow-lg" x="-60%" y="-160%" width="220%" height="420%">
+              <feGaussianBlur stdDeviation="6" />
+            </filter>
           </defs>
 
-          {/* Top glass bulb (exact supplied path) */}
-          <path
-            d={TOP_BULB_PATH}
-            fill={glassTint}
-            stroke="#888"
-            strokeWidth="2.5"
+          {/* Ground shadow + emerald floor glow */}
+          <ellipse
+            cx="100"
+            cy="310"
+            rx="72"
+            ry="8"
+            fill="#020604"
+            opacity="0.72"
+            filter="url(#hg-glow-md)"
+          />
+          <ellipse
+            cx="100"
+            cy="306"
+            rx="62"
+            ry="6.5"
+            fill="#2fe27f"
+            opacity="0.32"
+            filter="url(#hg-glow-md)"
           />
 
-          {/* Bottom glass bulb (exact supplied path) */}
-          <path
-            d={BOTTOM_BULB_PATH}
-            fill={glassTint}
-            stroke="#888"
-            strokeWidth="2.5"
-          />
+          {/* Transparent glass bulbs aligned 1:1 with the canvas physics */}
+          <g transform="translate(0 10)">
+            <ellipse
+              cx="100"
+              cy="250"
+              rx="46"
+              ry="26"
+              fill="url(#hg-sand-aura)"
+              className="hourglass-inner-aura"
+            />
+            <path
+              d={TOP_BULB_PATH}
+              fill="url(#hg-glass-fill)"
+              stroke="url(#hg-glass-stroke)"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            <path
+              d={BOTTOM_BULB_PATH}
+              fill="url(#hg-glass-fill)"
+              stroke="url(#hg-glass-stroke)"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
 
-          {/* Rim lines */}
-          <line
-            x1="60"
-            y1="20"
-            x2="140"
-            y2="20"
-            stroke="#888"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <line
-            x1="60"
-            y1="280"
-            x2="140"
-            y2="280"
-            stroke="#888"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
+            {/* Curved specular reflections */}
+            <path
+              d="M 55 38 Q 28 72 24 104 Q 21 128 42 145"
+              fill="none"
+              stroke="rgba(225,255,238,0.52)"
+              strokeWidth="4.6"
+              strokeLinecap="round"
+              opacity="0.55"
+            />
+            <path
+              d="M 50 164 Q 26 192 22 222 Q 19 250 44 270"
+              fill="none"
+              stroke="rgba(215,255,233,0.44)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              opacity="0.42"
+            />
+            <path
+              d="M 146 40 Q 174 66 177 98"
+              fill="none"
+              stroke="rgba(190,255,222,0.26)"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 150 170 Q 173 196 175 226"
+              fill="none"
+              stroke="rgba(190,255,222,0.2)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+            <ellipse
+              cx="51"
+              cy="62"
+              rx="6.5"
+              ry="15"
+              transform="rotate(24 51 62)"
+              fill="rgba(220,255,238,0.16)"
+            />
+            <ellipse
+              cx="48"
+              cy="196"
+              rx="5.5"
+              ry="13"
+              transform="rotate(18 48 196)"
+              fill="rgba(220,255,238,0.12)"
+            />
+            <ellipse
+              cx="100"
+              cy="150.5"
+              rx="5"
+              ry="1.8"
+              fill="#e2ffef"
+              opacity="0.55"
+            />
+          </g>
 
-          {/* Glass shine highlights */}
-          <path
-            d="M 52 36 Q 24 72 20 108 Q 17 132 38 147"
-            fill="none"
-            stroke="rgba(255,255,255,0.35)"
-            strokeWidth="9"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 48 158 Q 22 190 18 222 Q 15 252 42 272"
-            fill="none"
-            stroke="rgba(255,255,255,0.28)"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
+          {/* Bottom dark metallic frame with neon green ring */}
+          <g>
+            <path
+              d="M 38 292 Q 38 286 100 286 Q 162 286 162 292 L 162 308 Q 162 316 100 316 Q 38 316 38 308 Z"
+              fill="url(#hg-metal-body)"
+              stroke="url(#hg-metal-edge)"
+              strokeWidth="1"
+            />
+            <ellipse
+              cx="100"
+              cy="291"
+              rx="62"
+              ry="8.5"
+              fill="url(#hg-metal-cap)"
+            />
+            <ellipse cx="100" cy="291" rx="50" ry="5.6" fill="#07100c" opacity="0.82" />
+            <ellipse
+              cx="100"
+              cy="300"
+              rx="61"
+              ry="6.2"
+              fill="none"
+              stroke="url(#hg-green-ring)"
+              strokeWidth="2.2"
+              filter="url(#hg-glow-sm)"
+            />
+            <path
+              d="M 39 307 Q 100 316 161 307"
+              fill="none"
+              stroke="url(#hg-green-ring)"
+              strokeWidth="1.4"
+              opacity="0.72"
+              filter="url(#hg-glow-sm)"
+            />
+            <path
+              d="M 46 294 Q 70 288 100 287"
+              fill="none"
+              stroke="rgba(255,255,255,0.34)"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+          </g>
+
+          {/* Top dark metallic frame with neon green ring */}
+          <g>
+            <ellipse cx="100" cy="29" rx="48" ry="6" fill="#030705" opacity="0.88" />
+            <path
+              d="M 38 8 Q 38 2 100 2 Q 162 2 162 8 L 162 23 Q 162 31 100 31 Q 38 31 38 23 Z"
+              fill="url(#hg-metal-body)"
+              stroke="url(#hg-metal-edge)"
+              strokeWidth="1"
+            />
+            <ellipse
+              cx="100"
+              cy="8"
+              rx="62"
+              ry="8"
+              fill="url(#hg-metal-cap)"
+            />
+            <ellipse cx="100" cy="8" rx="49" ry="5.2" fill="#0b1410" opacity="0.78" />
+            <ellipse
+              cx="100"
+              cy="17"
+              rx="61"
+              ry="6.4"
+              fill="none"
+              stroke="url(#hg-green-ring)"
+              strokeWidth="2.2"
+              filter="url(#hg-glow-sm)"
+            />
+            <path
+              d="M 39 23 Q 100 32 161 23"
+              fill="none"
+              stroke="url(#hg-green-ring)"
+              strokeWidth="1.5"
+              opacity="0.86"
+              filter="url(#hg-glow-sm)"
+            />
+            <path
+              d="M 45 12 Q 68 5 100 4"
+              fill="none"
+              stroke="rgba(255,255,255,0.4)"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </g>
         </svg>
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Badge tone={tone}>{stateLabel}</Badge>
-        <span className="text-xs font-medium text-text-muted">{modeLabel}</span>
+        <span className="hourglass-caption text-xs font-medium">{modeLabel}</span>
       </div>
 
-      <p className="tomato-timer-label text-text-primary">
-        {formatClock(remainingSeconds)}
-      </p>
+      <p className="hourglass-timer-label">{formatClock(remainingSeconds)}</p>
 
       {mode !== "elapsed" ? (
-        <p className="text-[11px] font-medium text-text-muted tabular-nums">
+        <p className="hourglass-caption text-[11px] font-medium tabular-nums">
           {remainingPercent}% {t("remaining")} · {percent}% {t("elapsed")}
         </p>
       ) : null}

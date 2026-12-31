@@ -8,13 +8,13 @@ import {
   View,
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { ScreenContainer } from "../../../components/layout/Screen";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { useAuth } from "../../../features/auth/AuthContext";
+import { DashboardContent } from "../dashboard";
 import { useI18n } from "../../../features/i18n/I18nContext";
 import { formatDateOnly } from "../../../lib/dates";
 import {
@@ -65,10 +65,9 @@ const LANGUAGE_OPTIONS: Array<{
 ];
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const { user, logout } = useAuth();
   const { theme, colors, setTheme } = useAppTheme();
-  const { language, setLanguage, t, isRTL } = useI18n();
+  const { language, setLanguage, t } = useI18n();
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
 
@@ -170,48 +169,12 @@ export default function SettingsScreen() {
 
         <View>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            {t("Overview")}
+            {t("Dashboard")}
           </Text>
-          <Card style={styles.navCard}>
-            <Pressable
-              onPress={() => router.push("/dashboard")}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.navRow,
-                pressed && { backgroundColor: colors.surfaceHover },
-              ]}
-            >
-              <View
-                style={[styles.themeIcon, { backgroundColor: colors.brandSoft }]}
-              >
-                <Ionicons
-                  name="grid-outline"
-                  size={20}
-                  color={colors.brand}
-                />
-              </View>
-              <View style={styles.themeText}>
-                <Text
-                  style={[styles.themeLabel, { color: colors.textPrimary }]}
-                >
-                  {t("Dashboard")}
-                </Text>
-                <Text
-                  style={[
-                    styles.themeDescription,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  {t("Summary of goals, tasks, milestones, and time")}
-                </Text>
-              </View>
-              <Ionicons
-                name={isRTL ? "chevron-back" : "chevron-forward"}
-                size={18}
-                color={colors.textMuted}
-              />
-            </Pressable>
-          </Card>
+          <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+            {t("Summary of goals, tasks, milestones, and time")}
+          </Text>
+          <DashboardContent embedded />
         </View>
 
         <View>

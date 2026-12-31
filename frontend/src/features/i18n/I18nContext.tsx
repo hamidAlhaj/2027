@@ -895,6 +895,9 @@ const AR: Record<string, string> = {
   "View your overview summary of goals, tasks, tracked time and upcoming milestones.":
     "اعرض ملخصاً شاملاً لأهدافك ومهامك ووقتك المسجل ومراحلك القادمة.",
   "Back to Settings": "العودة إلى الإعدادات",
+  "Settings sections": "أقسام الإعدادات",
+  "Linked tasks are kept and stay linked to this goal, but they will no longer be linked to this milestone.":
+    "يتم الاحتفاظ بالمهام المرتبطة وتبقى مرتبطة بهذا الهدف، لكنها لن تكون مرتبطة بهذه المرحلة بعد الآن.",
 };
 
 interface I18nContextValue {

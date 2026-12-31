@@ -369,6 +369,44 @@ export interface TaskPayload {
   sortOrder?: number;
 }
 
+export interface RecurringTask {
+  id: string;
+  title: string;
+  description: string | null;
+  priority: TaskPriority;
+  frequency: RecurrenceFrequency;
+  interval: number;
+  weekdays: number[];
+  startDate: string;
+  endDate: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    tasks: number;
+  };
+  tasks?: Task[];
+}
+
+export interface GenerateRecurringResult {
+  created: number;
+  requested: number;
+  skipped: number;
+  message?: string;
+}
+
+export interface RecurringTaskPayload {
+  title?: string;
+  description?: string | null;
+  priority?: TaskPriority;
+  frequency?: RecurrenceFrequency;
+  interval?: number;
+  weekdays?: number[];
+  startDate?: string;
+  endDate?: string | null;
+  isActive?: boolean;
+}
+
 export interface CreateTimeEntryPayload {
   startAt?: string;
   endAt?: string | null;
