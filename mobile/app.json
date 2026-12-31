@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "2027 Map",
@@ -32,6 +33,17 @@
         }
       ],
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "227d51af-283a-412d-a050-0cfe8b7b375e"
+      }
+    },
+    "owner": "hamidalhajs-team"
   }
 }
