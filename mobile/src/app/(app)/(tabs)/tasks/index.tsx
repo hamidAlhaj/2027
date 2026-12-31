@@ -25,6 +25,7 @@ import { ScreenContainer, ScreenHeader } from "../../../../components/layout/Scr
 import { RecurringTasksView } from "../../../../features/recurring/RecurringTasksView";
 import CalendarScreen from "../calendar";
 import {
+  SimplePill,
   TaskPriorityBadge,
   TaskStatusBadge,
 } from "../../../../components/ui/Badges";
@@ -222,6 +223,104 @@ function TaskCard({
   );
 }
 
+function TaskListRow({
+  task,
+  onPress,
+  onToggle,
+  toggling,
+}: {
+  task: Task;
+  onPress: () => void;
+  onToggle: () => void;
+  toggling: boolean;
+}) {
+  const { colors } = useAppTheme();
+  const { t, isRTL } = useI18n();
+  const completed = isTaskCompleted(task.status);
+
+  return (
+    <Card style={styles.listRow}>
+      <Pressable
+        onPress={onToggle}
+        disabled={toggling}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: completed }}
+        accessibilityLabel={
+          completed ? t("Reopen task") : t("Mark as completed")
+        }
+        hitSlop={8}
+        style={styles.checkHit}
+      >
+        <Ionicons
+          name={completed ? "checkmark-circle" : "ellipse-outline"}
+          size={22}
+          color={completed ? colors.brand : colors.textMuted}
+        />
+      </Pressable>
+
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${t("Open task")} ${task.title}`}
+        style={({ pressed }) => [
+          styles.listContent,
+          { opacity: pressed ? 0.75 : 1 },
+        ]}
+      >
+        <Text
+          style={[
+            styles.listTitle,
+            {
+              color: completed ? colors.textMuted : colors.textPrimary,
+              textDecorationLine: completed ? "line-through" : "none",
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {task.title}
+        </Text>
+        <View style={styles.listMetaRow}>
+          <TaskPriorityBadge priority={task.priority} />
+          <View style={styles.metaItem}>
+            <Ionicons
+              name="calendar-outline"
+              size={12}
+              color={colors.textSecondary}
+            />
+            <Text
+              style={[styles.metaText, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {formatDateOnly(task.dueDate, t("No due date"))}
+            </Text>
+          </View>
+          {task.goal ? (
+            <View style={[styles.metaItem, styles.metaGrow]}>
+              <Ionicons
+                name="flag-outline"
+                size={12}
+                color={colors.textSecondary}
+              />
+              <Text
+                style={[styles.metaText, { color: colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                {task.goal.title}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </Pressable>
+
+      <Ionicons
+        name={isRTL ? "chevron-back" : "chevron-forward"}
+        size={16}
+        color={colors.textMuted}
+      />
+    </Card>
+  );
+}
+
 export default function TasksScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
@@ -240,6 +339,7 @@ export default function TasksScreen() {
 
   const [period, setPeriod] = useState<TaskPeriod>("daily");
   const [anchorDate, setAnchorDate] = useState<string>(() => todayDateOnly());
+  const [viewMode, setViewMode] = useState<"board" | "list">("board");
   const [completionFilter, setCompletionFilter] =
     useState<CompletionFilter>("ALL");
 
@@ -388,6 +488,24 @@ export default function TasksScreen() {
       );
     }
 
+    const buckets: Array<{
+      key: "ACTIVE" | "COMPLETED";
+      tasks: Task[];
+    }> = [
+      {
+        key: "ACTIVE",
+        tasks: filteredTasks.filter(
+          (task) => !isTaskCompleted(task.status),
+        ),
+      },
+      {
+        key: "COMPLETED",
+        tasks: filteredTasks.filter((task) =>
+          isTaskCompleted(task.status),
+        ),
+      },
+    ];
+
     return (
       <ScrollView
         contentContainerStyle={styles.content}
@@ -400,18 +518,84 @@ export default function TasksScreen() {
           />
         }
       >
-        {filteredTasks.map((task) => (
-          <TaskCard
-            key={task.id}
-            task={task}
-            onPress={() => router.push(`/tasks/${task.id}`)}
-            onToggle={() => toggleMutation.mutate(task)}
-            toggling={
-              toggleMutation.isPending &&
-              toggleMutation.variables?.id === task.id
-            }
-          />
-        ))}
+        {buckets.map((bucket) => {
+          const isCompletedBucket = bucket.key === "COMPLETED";
+          const bucketLabel = isCompletedBucket
+            ? t("Completed")
+            : t("Not completed");
+          return (
+            <View
+              key={bucket.key}
+              accessibilityLabel={`${bucketLabel} ${t("tasks")}`}
+              style={[
+                styles.bucket,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View style={styles.bucketHeader}>
+                <SimplePill
+                  label={isCompletedBucket ? "Completed" : "Not completed"}
+                  tone={isCompletedBucket ? "brand" : "neutral"}
+                />
+                <Text
+                  style={[styles.bucketCount, { color: colors.textMuted }]}
+                >
+                  {bucket.tasks.length}
+                </Text>
+              </View>
+
+              {bucket.tasks.length === 0 ? (
+                <Text
+                  style={[
+                    styles.bucketEmpty,
+                    {
+                      color: colors.textMuted,
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  {t(
+                    viewMode === "board"
+                      ? "No tasks here. Drop a task or toggle completion."
+                      : "No tasks in this status.",
+                  )}
+                </Text>
+              ) : (
+                <View style={styles.bucketTasks}>
+                  {bucket.tasks.map((task) =>
+                    viewMode === "board" ? (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        onPress={() => router.push(`/tasks/${task.id}`)}
+                        onToggle={() => toggleMutation.mutate(task)}
+                        toggling={
+                          toggleMutation.isPending &&
+                          toggleMutation.variables?.id === task.id
+                        }
+                      />
+                    ) : (
+                      <TaskListRow
+                        key={task.id}
+                        task={task}
+                        onPress={() => router.push(`/tasks/${task.id}`)}
+                        onToggle={() => toggleMutation.mutate(task)}
+                        toggling={
+                          toggleMutation.isPending &&
+                          toggleMutation.variables?.id === task.id
+                        }
+                      />
+                    ),
+                  )}
+                </View>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
     );
   };
@@ -520,6 +704,49 @@ export default function TasksScreen() {
       ) : null}
 
       <View style={styles.controls}>
+        <View
+          accessibilityLabel={t("Task view")}
+          style={[
+            styles.segmented,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+          ]}
+        >
+          {(
+            [
+              { value: "board", label: "Board", icon: "grid-outline" },
+              { value: "list", label: "List", icon: "list-outline" },
+            ] as const
+          ).map((option) => {
+            const active = viewMode === option.value;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => setViewMode(option.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.segmentButton,
+                  active && { backgroundColor: colors.surface },
+                ]}
+              >
+                <Ionicons
+                  name={option.icon}
+                  size={14}
+                  color={active ? colors.brand : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    { color: active ? colors.brand : colors.textSecondary },
+                  ]}
+                >
+                  {t(option.label)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <View
           style={[
             styles.segmented,
@@ -683,7 +910,10 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 9,
     paddingVertical: 7,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
   },
   segmentLabel: {
     fontSize: 13,
@@ -732,7 +962,58 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingBottom: 32,
+    gap: 12,
+  },
+  bucket: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
     gap: 10,
+  },
+  bucketHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  bucketCount: {
+    fontSize: 12,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  bucketTasks: {
+    gap: 8,
+  },
+  bucketEmpty: {
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 16,
+    textAlign: "center",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  listRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 11,
+  },
+  listContent: {
+    flex: 1,
+    gap: 6,
+  },
+  listTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  listMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
   },
   taskCard: {
     padding: 13,

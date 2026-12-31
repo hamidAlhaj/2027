@@ -27,6 +27,11 @@ import { ErrorView, LoadingView } from "../../../components/ui/States";
 import { TextField } from "../../../components/ui/TextField";
 import { useI18n } from "../../../features/i18n/I18nContext";
 import {
+  Hourglass,
+  type HourglassTimerMode,
+  type HourglassTimerState,
+} from "../../../features/time-tracking/Hourglass";
+import {
   formatCountdownSeconds,
   formatDateOnly,
   formatDurationSeconds,
@@ -151,6 +156,7 @@ export default function TimeTrackingScreen() {
     String(DEFAULT_COUNTDOWN_MINUTES),
   );
   const [breakEndsAt, setBreakEndsAt] = useState<number | null>(null);
+  const [completedBanner, setCompletedBanner] = useState(false);
   const clientSessionRef = useRef<string | null>(null);
   const autoCompletedRef = useRef<string | null>(null);
   const appliedParamsRef = useRef<string>("");
@@ -182,8 +188,9 @@ export default function TimeTrackingScreen() {
   }, [breakEndsAt, nowMs]);
 
   const inBreak = breakEndsAt !== null && breakEndsAt > nowMs;
+  const breakRemainingExact = inBreak ? (breakEndsAt - nowMs) / 1000 : 0;
   const breakRemainingSeconds = inBreak
-    ? Math.ceil((breakEndsAt - nowMs) / 1000)
+    ? Math.ceil(breakRemainingExact)
     : 0;
 
   // Timer setup
@@ -259,6 +266,7 @@ export default function TimeTrackingScreen() {
       }),
     onSuccess: async () => {
       setTimerError(null);
+      setCompletedBanner(false);
       setBreakEndsAt(null);
       setNowMs(Date.now());
       clientSessionRef.current = null;
@@ -306,6 +314,9 @@ export default function TimeTrackingScreen() {
       setTimerError(null);
       autoCompletedRef.current = null;
       setNowMs(Date.now());
+      setCompletedBanner(
+        Boolean(variables.completedPomodoro || variables.completedCountdown),
+      );
 
       if (variables.completedPomodoro) {
         setBreakEndsAt(Date.now() + POMODORO_BREAK_SECONDS * 1000);
@@ -325,6 +336,56 @@ export default function TimeTrackingScreen() {
   const activeSnapshot = activeEntry
     ? computeActiveTimerSnapshot(activeEntry, nowMs)
     : null;
+
+  const parsedCountdownMinutes = useMemo(() => {
+    const value = Number(countdownMinutesText.trim());
+    if (!Number.isFinite(value) || value < 1) return DEFAULT_COUNTDOWN_MINUTES;
+    return Math.max(1, Math.min(1440, Math.floor(value)));
+  }, [countdownMinutesText]);
+
+  // Hourglass props are derived strictly from the server-authoritative timer
+  // snapshot (or the local-only Pomodoro break), never from a second clock.
+  let hourglassState: HourglassTimerState = "idle";
+  let hourglassMode: HourglassTimerMode = timerMode;
+  let hourglassTotalSeconds =
+    timerMode === "pomodoro"
+      ? POMODORO_FOCUS_SECONDS
+      : timerMode === "countdown"
+        ? parsedCountdownMinutes * 60
+        : 0;
+  let hourglassRemainingSeconds = hourglassTotalSeconds;
+  let hourglassProgress = 0;
+
+  if (activeEntry && activeSnapshot) {
+    hourglassMode = activeSnapshot.mode;
+    hourglassTotalSeconds = activeSnapshot.totalSeconds;
+    hourglassState = activeSnapshot.isPaused ? "paused" : "running";
+    hourglassRemainingSeconds = activeSnapshot.remainingSeconds;
+    hourglassProgress = activeSnapshot.progress;
+  } else if (inBreak) {
+    hourglassMode = "pomodoro";
+    hourglassState = "break";
+    hourglassTotalSeconds = POMODORO_BREAK_SECONDS;
+    hourglassRemainingSeconds = breakRemainingSeconds;
+    hourglassProgress = Math.min(
+      1,
+      Math.max(
+        0,
+        (POMODORO_BREAK_SECONDS - breakRemainingExact) / POMODORO_BREAK_SECONDS,
+      ),
+    );
+  } else if (completedBanner) {
+    hourglassState = "completed";
+    hourglassRemainingSeconds = 0;
+    hourglassProgress = 1;
+  }
+
+  const hourglassRemainingRatio = Math.max(
+    0,
+    Math.min(1, 1 - hourglassProgress),
+  );
+  const hourglassSessionKind: "focus" | "break" =
+    hourglassState === "break" ? "break" : "focus";
 
   // Auto-stop Pomodoro focus or countdown exactly once when remaining reaches 0.
   useEffect(() => {
@@ -795,7 +856,10 @@ export default function TimeTrackingScreen() {
           <Button
             label={t("Skip break")}
             variant="secondary"
-            onPress={() => setBreakEndsAt(null)}
+            onPress={() => {
+              setBreakEndsAt(null);
+              setCompletedBanner(false);
+            }}
           />
         </Card>
       );
@@ -834,6 +898,7 @@ export default function TimeTrackingScreen() {
                 key={item.value}
                 onPress={() => {
                   setTimerMode(item.value);
+                  setCompletedBanner(false);
                   setTimerError(null);
                   clientSessionRef.current = null;
                 }}
@@ -982,6 +1047,16 @@ export default function TimeTrackingScreen() {
   const renderTrackTab = () => {
     return (
       <>
+        <Hourglass
+          state={hourglassState}
+          progress={hourglassProgress}
+          remainingRatio={hourglassRemainingRatio}
+          remainingSeconds={hourglassRemainingSeconds}
+          totalSeconds={hourglassTotalSeconds}
+          mode={hourglassMode}
+          sessionKind={hourglassSessionKind}
+        />
+
         {goals.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Ionicons

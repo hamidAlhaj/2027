@@ -655,4 +655,17 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
   "Generate a maximum of 366 days per request.":
     "يمكن إنشاء 366 يوماً كحد أقصى لكل طلب.",
   "e.g. Weekly review": "مثال: مراجعة أسبوعية",
+  // Mobile hourglass & Task Board/List views
+  Ready: "جاهز",
+  "5 min break": "استراحة 5 دقائق",
+  "25 min focus": "تركيز 25 دقيقة",
+  countdown: "عد تنازلي",
+  "Elapsed timer": "مؤقت الوقت المنقضي",
+  elapsed: "منقضٍ",
+  Board: "لوحة",
+  List: "قائمة",
+  "No tasks here. Drop a task or toggle completion.":
+    "لا توجد مهام هنا. غيّر حالة الإكمال لنقل المهمة.",
+  "No tasks in this status.": "لا توجد مهام بهذه الحالة.",
+  "Task view": "عرض المهام",
 };
