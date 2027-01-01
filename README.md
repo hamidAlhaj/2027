@@ -11,6 +11,7 @@ The product has three parts that share one secure API and one data model:
 | `backend/` | REST API | NestJS 11, Prisma 6, PostgreSQL, Swagger |
 | `frontend/` | Responsive web app | React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, React Router |
 | `mobile/` | Native iOS/Android app | React Native, Expo SDK 58, Expo Router, TypeScript, TanStack Query, Axios, Expo SecureStore |
+| `desktop/` | Native Windows desktop app | Electron, Electron Forge, Vite, React 19, TypeScript |
 
 Every account has an isolated workspace. Data created on the website is
 immediately visible in the mobile app (and vice versa) because both clients use
@@ -368,6 +369,134 @@ npm run export:android    # bundles the app with Metro to verify imports/routes
 
 ---
 
+## 4. Windows desktop app (`desktop/`)
+
+`desktop/` packages the existing React frontend as a native Windows app using
+Electron and Electron Forge. The renderer is built locally from `frontend/`
+with `frontend/vite.desktop.config.ts` and served from the packaged app through
+the custom `app://bundle` protocol. It is **not** a wrapper around the deployed
+website.
+
+The desktop app talks to the same production API, PostgreSQL/Neon database, and
+authentication system as the web and mobile apps:
+`https://2027-six-cyan.vercel.app/api`. There is no second backend or local
+database, and an internet connection is required.
+
+### Prerequisites and development
+
+- Node.js 22.13+ and npm (required by the desktop toolchain)
+- Windows to package the Windows installer and portable build
+- An internet connection for the first dependency/tooling download and for the
+  running app
+
+```bash
+cd desktop
+npm install
+npm run dev            # Vite dev server on 127.0.0.1:5174 + Electron
+npm run typecheck
+```
+
+`npm run dev` starts the dedicated desktop Vite configuration and then launches
+Electron with `DESKTOP_DEV_SERVER_URL` pointing at the local dev server. The
+normal web Vite configuration, Web build commands, and Expo mobile app are
+unchanged. From the repository root, the convenience scripts
+`npm run desktop:dev`, `npm run desktop:package`, `npm run desktop:build`, and
+`npm run desktop:smoke` delegate to the same `desktop/` scripts.
+
+### Production packaging
+
+```bash
+cd desktop
+npm run package        # unpackaged app in desktop/out/2027 Map-win32-x64/
+npm run build          # package + installer + portable ZIP
+npm run smoke          # run the packaged smoke test
+```
+
+`npm run build` produces:
+
+| Output | Purpose |
+| --- | --- |
+| `desktop/out/make/2027-Map-Setup-1.0.0.exe` | NSIS Windows installer (per-user, selectable install folder, desktop/start menu shortcuts, uninstaller) |
+| `desktop/out/make/zip/win32/x64/2027 Map-win32-x64-1.0.0.zip` | Portable build; unzip and run `2027Map.exe` |
+
+`desktop/out/` and `desktop/dist/` are generated and ignored by git. The first
+production build may download Electron/NSIS tooling into the local cache;
+subsequent builds reuse it.
+
+The installer and executable are currently **unsigned** (no code-signing
+certificate is configured). Windows SmartScreen may show a warning such as
+"Windows protected your PC"; choose **More info -> Run anyway** for local
+testing, and sign the artifacts before public distribution.
+
+### API configuration
+
+The default API URL is baked into the desktop renderer at build time:
+
+```text
+https://2027-six-cyan.vercel.app/api
+```
+
+To build against a different API, set `DESKTOP_API_URL` (including `/api`) when
+building the renderer and use the same value when launching the app so the main
+process CORS bridge targets the same API origin:
+
+```powershell
+$env:DESKTOP_API_URL = "https://example.com/api"
+npm run build
+# run the app with DESKTOP_API_URL still set if it differs from the default
+```
+
+Keep `frontend/vite.desktop.config.ts` and `desktop/src/config.ts` in sync when
+changing the default API URL.
+
+### Security and architecture
+
+- The renderer loads only local packaged files via the privileged, secure
+  `app://bundle` protocol (with SPA fallback and path-traversal protection), so
+  React Router routes keep working.
+- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`,
+  `webSecurity: true`, and `webviewTag: false`; all permission requests/checks
+  are denied.
+- The preload exposes only a frozen `window.plannerDesktop = { isDesktop,
+  platform }` bridge; no Node.js APIs or IPC handlers are exposed to the page.
+- Navigation inside the app is restricted to the local renderer origin.
+  External links (`https:`, `http:`, `mailto:`) open in the system browser; new
+  windows and webviews are blocked.
+- A Content Security Policy is injected only into the desktop renderer build,
+  including a SHA-256 hash for the existing inline theme script. The web Vite
+  configuration and `frontend/index.html` are untouched.
+- The deployed API allowlists browser website origins, so the Electron session
+  reflects only the trusted local renderer origin on responses from the
+  configured API origin. No other hosts or origins are modified, and
+  `Access-Control-Allow-Credentials` is preserved for the existing
+  `withCredentials` refresh-cookie flow.
+- The window remembers its bounds across launches (validated against connected
+  displays), enforces a 1024x700 minimum, starts at 1280x820, hides the menu
+  bar, runs single-instance, and uses a custom icon from `desktop/assets/`.
+- Electron fuses are hardened with `RunAsNode` disabled, cookie encryption
+  enabled, `NODE_OPTIONS` and CLI inspect arguments disabled, ASAR-only
+  loading + integrity validation enabled, and `GrantFileProtocolExtraPrivileges`
+  disabled.
+
+### Packaged smoke test
+
+After `npm run build` (or `npm run package`), run:
+
+```bash
+cd desktop
+npm run smoke
+```
+
+The smoke test launches the packaged executable hidden with `--smoke-test` and
+verifies the local `app://bundle` origin, local assets, title, rendered UI,
+CSP presence and absence of CSP violations, preload bridge, Node isolation,
+API `/health` reachability, and CORS-readable `/auth/refresh` response. It
+writes a JSON report and exits non-zero if any check fails. To test a specific
+executable or build output, pass `--exe <path>` (for example an installed
+`2027Map.exe`).
+
+---
+
 ## Verification summary
 
 | Check | Command | Result |
@@ -376,9 +505,13 @@ npm run export:android    # bundles the app with Metro to verify imports/routes
 | Backend tests | `cd backend && npm test -- --runInBand` | 7 suites / 28 tests pass |
 | Frontend lint | `cd frontend && npm run lint` | passes |
 | Frontend build | `cd frontend && npm run build` | passes |
-| Frontend tests | `cd frontend && npm test` | 2 files / 11 tests pass |
+| Frontend tests | `cd frontend && npm test` | 3 files / 22 tests pass |
 | Mobile typecheck | `cd mobile && npm run typecheck` | passes |
 | Mobile bundle | `cd mobile && npm run export:android` | Android bundle exports successfully |
+| Desktop typecheck | `cd desktop && npm run typecheck` | passes |
+| Desktop renderer build | `cd desktop && npm run build:renderer` | passes |
+| Desktop production build | `cd desktop && npm run build` | NSIS installer `.exe` + portable ZIP built |
+| Desktop packaged smoke test | `cd desktop && npm run smoke` | packaged and installed apps pass all 9 checks |
 
 Backend integration tests cover web cookie sessions, hashed passwords, refresh
 rotation and reuse detection, mobile refresh tokens in the body, cross-user
