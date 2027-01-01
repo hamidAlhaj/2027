@@ -1,0 +1,40 @@
+{
+  "name": "planner-2027-desktop",
+  "productName": "2027 Map",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native Windows desktop client for the 2027 Map planner",
+  "author": {
+    "name": "Hamid Alhaj",
+    "email": "hamid2alden2alhaj@gmail.com"
+  },
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.planner2027.desktop"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "main": "dist/main.js",
+  "scripts": {
+    "build:renderer": "npm --prefix .. run build:desktop --workspace=frontend",
+    "build:main": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prestart": "npm run build:main",
+    "start": "electron-forge start",
+    "dev": "node scripts/dev.mjs",
+    "package": "npm run build:renderer && npm run build:main && electron-forge package",
+    "build": "npm run build:renderer && npm run build:main && electron-forge make",
+    "smoke": "node scripts/smoke-test.mjs"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^8.1.2",
+    "@electron-forge/maker-zip": "^8.1.2",
+    "@electron-forge/plugin-fuses": "^8.1.2",
+    "@electron/fuses": "^2.0.0",
+    "@types/node": "^26.6.12",
+    "electron": "45.8.3",
+    "electron-forge-maker-nsis": "^26.18.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -13,7 +13,11 @@
     "build": "npm run build:frontend && npm run build:backend",
     "dev": "npm run build && node backend/dist/main.js",
     "start": "node backend/dist/main.js",
-    "lint": "npm run lint --workspace=frontend"
+    "lint": "npm run lint --workspace=frontend",
+    "desktop:dev": "npm --prefix desktop run dev",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:package": "npm --prefix desktop run package",
+    "desktop:smoke": "npm --prefix desktop run smoke"
   },
   "engines": {
     "node": ">=20"
