@@ -507,6 +507,17 @@ export default function LandingPage() {
                   {t("Download Android APK")}
                 </a>
               ) : null}
+              {desktopDownloads.installer ? (
+                <a
+                  href={desktopDownloads.installer.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 font-semibold text-text-primary transition hover:bg-surface-hover"
+                >
+                  <Monitor size={14} aria-hidden="true" />
+                  {t("Download Windows (.exe)")}
+                </a>
+              ) : null}
             </div>
           </div>
         </div>

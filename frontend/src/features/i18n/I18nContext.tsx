@@ -446,6 +446,9 @@ const AR: Record<string, string> = {
   "Loading goal...": "جارٍ تحميل الهدف...",
   "Based on actual tracked time entries only":
     "يعتمد على سجلات الوقت الفعلية فقط",
+  "Tracked time plus completed task credits (no double counting)":
+    "الوقت الفعلي المسجّل مع أرصدة المهام المكتملة (دون احتساب مزدوج)",
+  "Completed tasks": "المهام المكتملة",
   Target: "الهدف",
   Logged: "المنجز",
   "Exceeded by": "تجاوز الهدف بمقدار",
@@ -595,9 +598,7 @@ const AR: Record<string, string> = {
   "iPhone & iPad": "آيفون وآيباد",
   "Download Android APK": "تنزيل ملف Android APK",
   "Download Windows (.exe)": "تنزيل نسخة ويندوز (.exe)",
-  "Download portable ZIP": "تنزيل النسخة المحمولة (ZIP)",
   "Apps & downloads": "التطبيقات والتنزيلات",
-  "Version": "الإصدار",
   "Install the latest 2027 Map on Android or Windows.":
     "ثبّت أحدث نسخة من خريطة 2027 على أندرويد أو ويندوز.",
   "Same account, backend and PostgreSQL data across web, mobile and desktop.":

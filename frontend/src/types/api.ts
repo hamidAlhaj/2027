@@ -107,6 +107,16 @@ export interface DashboardSummary {
   overview: DashboardOverview;
   tasksByStatus: TaskStatusCount[];
   timeTracking: DashboardTimeTracking;
+  completionCredits?: {
+    totalMinutes: number;
+    totalHours: number;
+  };
+  goalProgress?: {
+    actualTrackedMinutes: number;
+    completionCreditMinutes: number;
+    totalMinutes: number;
+    totalHours: number;
+  };
   upcomingTasks: UpcomingTask[];
   upcomingMilestones: UpcomingMilestone[];
 }
@@ -142,6 +152,8 @@ export interface Goal {
   createdAt: string;
   updatedAt: string;
   loggedMinutes: number;
+  actualMinutes?: number;
+  completionCreditMinutes?: number;
   manualMinutes?: number;
   timerMinutes?: number;
   pomodoroMinutes?: number;
@@ -149,6 +161,8 @@ export interface Goal {
   progressPercent: number | null;
   targetHours?: number | null;
   loggedHours?: number;
+  actualHours?: number;
+  completionCreditHours?: number;
   remainingHours?: number | null;
   _count: {
     tasks: number;

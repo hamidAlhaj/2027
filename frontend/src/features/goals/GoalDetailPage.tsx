@@ -32,6 +32,7 @@ import { useI18n } from "../i18n/I18nContext";
 import {
   formatDateOnly,
   formatHours,
+  formatMinutes,
   isPastDateOnly,
 } from "../../lib/dates";
 import { getApiErrorMessage } from "../../services/api/client";
@@ -277,7 +278,7 @@ export default function GoalDetailPage() {
             {t("Time budget")}
           </h3>
           <span className="text-xs text-text-muted">
-            {t("Based on actual tracked time entries only")}
+            {t("Tracked time plus completed task credits (no double counting)")}
           </span>
         </div>
 
@@ -335,7 +336,7 @@ export default function GoalDetailPage() {
           </div>
         )}
 
-        <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg bg-surface-muted px-3 py-2.5">
             <p className="text-xs text-text-muted">{t("Timer")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
@@ -352,6 +353,12 @@ export default function GoalDetailPage() {
             <p className="text-xs text-text-muted">{t("Manual adjustment")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
               {formatHours(goal.manualMinutes ?? 0)}
+            </p>
+          </div>
+          <div className="rounded-lg bg-surface-muted px-3 py-2.5">
+            <p className="text-xs text-text-muted">{t("Completed tasks")}</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
+              {formatHours(goal.completionCreditMinutes ?? 0)}
             </p>
           </div>
         </div>
@@ -543,6 +550,14 @@ export default function GoalDetailPage() {
                     </span>
                     {task.milestone ? (
                       <span>{t("Milestone:")} {task.milestone.title}</span>
+                    ) : null}
+                    {task.estimatedMinutes !== null &&
+                    task.estimatedMinutes !== undefined &&
+                    task.estimatedMinutes > 0 ? (
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Clock3 size={12} />
+                        {formatMinutes(task.estimatedMinutes)} {t("estimate")}
+                      </span>
                     ) : null}
                   </p>
                 </div>

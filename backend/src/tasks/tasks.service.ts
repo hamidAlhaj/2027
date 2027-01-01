@@ -22,13 +22,6 @@ const ORDER_TRANSACTION_OPTIONS = {
   timeout: 30_000,
 } as const;
 
-// Advisory-lock serialization can queue several interactive transactions for
-// the same user; give them enough budget so queued requests never expire.
-const ORDER_TRANSACTION_OPTIONS = {
-  maxWait: 15_000,
-  timeout: 30_000,
-} as const;
-
 const TASK_SUMMARY_INCLUDE = {
   goal: { select: { id: true, title: true } },
   milestone: { select: { id: true, title: true } },

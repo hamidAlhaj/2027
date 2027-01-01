@@ -742,22 +742,36 @@ export default function SettingsPage() {
         >
           {t("Contact on WhatsApp")}
         </a>
-        {downloads.android ? (
+        {downloads.android || desktopDownloads.installer ? (
           <div className="mt-5 border-t border-border pt-4">
             <h4 className="text-sm font-semibold text-text-primary">
-              {t("Android app")}
+              {t("Apps & downloads")}
             </h4>
             <p className="mt-1 text-sm text-text-secondary">
-              {t("Install the latest 2027 Planner Android app.")}
+              {t("Install the latest 2027 Map on Android or Windows.")}
             </p>
-            <a
-              href={downloads.android.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-hover"
-            >
-              <Download size={16} /> {t("Download Android APK")}
-            </a>
+            <div className="mt-3 flex flex-wrap gap-3">
+              {downloads.android ? (
+                <a
+                  href={downloads.android.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand-hover"
+                >
+                  <Download size={16} aria-hidden="true" /> {t("Download Android APK")}
+                </a>
+              ) : null}
+              {desktopDownloads.installer ? (
+                <a
+                  href={desktopDownloads.installer.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary transition hover:bg-surface-hover"
+                >
+                  <Monitor size={16} aria-hidden="true" /> {t("Download Windows (.exe)")}
+                </a>
+              ) : null}
+            </div>
           </div>
         ) : (
           <p className="mt-4 text-xs text-text-muted">
