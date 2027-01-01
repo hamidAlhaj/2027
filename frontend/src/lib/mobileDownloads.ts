@@ -1,3 +1,6 @@
+export const PERMANENT_ANDROID_APK_URL =
+  "https://github.com/hamidAlhaj/2027/releases/download/mobile-v1.0.0/planner-2027.apk";
+
 export interface MobileDownloadEnv {
   VITE_ANDROID_APK_URL?: string;
   VITE_IOS_APP_URL?: string;
@@ -45,12 +48,15 @@ function parseConfiguredUrl(raw: string | undefined): URL | null {
 
 /**
  * Resolves store/download links from build-time environment configuration.
- * Unavailable or malformed links are omitted so the website never renders a
+ * The published GitHub Releases APK is used by default so the download button
+ * works without extra deployment configuration; VITE_ANDROID_APK_URL can still
+ * override it. Malformed links are omitted so the website never renders a
  * placeholder or fake download option.
  */
 export function resolveMobileDownloads(
   env: MobileDownloadEnv = {
-    VITE_ANDROID_APK_URL: import.meta.env.VITE_ANDROID_APK_URL,
+    VITE_ANDROID_APK_URL:
+      import.meta.env.VITE_ANDROID_APK_URL || PERMANENT_ANDROID_APK_URL,
     VITE_IOS_APP_URL: import.meta.env.VITE_IOS_APP_URL,
   },
 ): MobileDownloads {

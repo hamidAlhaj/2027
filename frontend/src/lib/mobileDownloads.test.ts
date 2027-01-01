@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveMobileDownloads } from "./mobileDownloads";
+import {
+  PERMANENT_ANDROID_APK_URL,
+  resolveMobileDownloads,
+} from "./mobileDownloads";
 
 describe("resolveMobileDownloads", () => {
+  it("uses the permanent GitHub Releases APK URL by default", () => {
+    expect(PERMANENT_ANDROID_APK_URL).toBe(
+      "https://github.com/hamidAlhaj/2027/releases/download/mobile-v1.0.0/planner-2027.apk",
+    );
+    expect(resolveMobileDownloads().android?.url).toBe(
+      PERMANENT_ANDROID_APK_URL,
+    );
+  });
+
   it("omits both platforms when nothing is configured", () => {
     expect(resolveMobileDownloads({})).toEqual({});
     expect(

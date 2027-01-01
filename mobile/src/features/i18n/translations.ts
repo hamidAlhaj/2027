@@ -674,4 +674,15 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
     "نزّل تطبيق أندرويد (ملف APK) وثبّته على جهازك.",
   "Download APK": "تحميل APK",
   "Unable to open download link": "تعذر فتح رابط التحميل",
+  // Developer contact
+  "Developer & Contact": "المطور ووسائل التواصل",
+  "Hamid Alhaj": "حميد الحاج",
+  "Full-Stack Developer": "مطور متكامل",
+  "Phone / WhatsApp": "الهاتف / واتساب",
+  Portfolio: "المعرض الشخصي",
+  "LinkedIn profile": "ملف LinkedIn",
+  "Contact on WhatsApp": "تواصل عبر واتساب",
+  GitHub: "GitHub",
+  LinkedIn: "LinkedIn",
+  X: "X",
 };
