@@ -27,13 +27,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            package-lock.json
+            frontend/package-lock.json
             desktop/package-lock.json
 
       - name: Install dependencies
         run: |
-          npm ci
-          npm --prefix desktop ci
+          npm ci --prefix frontend
+          npm ci --prefix desktop
 
       - name: Verify requested version matches desktop package
         shell: pwsh
@@ -54,12 +54,20 @@ jobs:
           $zipTarget = "desktop/out/2027-Map-Portable-$version.zip"
           Copy-Item -LiteralPath $zipSource -Destination $zipTarget
 
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          Get-FileHash -Algorithm SHA256 -LiteralPath "desktop/out/make/2027-Map-Setup-$version.exe", "desktop/out/2027-Map-Portable-$version.zip" |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" }
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: desktop-v${{ inputs.version }}
           name: 2027 Map Desktop v${{ inputs.version }}
           generate_release_notes: true
+          overwrite_files: true
           files: |
             desktop/out/make/2027-Map-Setup-${{ inputs.version }}.exe
             desktop/out/2027-Map-Portable-${{ inputs.version }}.zip
