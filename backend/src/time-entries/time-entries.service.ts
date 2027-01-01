@@ -6,6 +6,10 @@ import {
 import { Prisma, TimeEntrySource } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  acquireCompletionCreditLock,
+  reconcileTaskCompletionCredit,
+} from "../tasks/task-completion-credit";
 import { CreateTimeEntryDto } from "./dto/create-time-entry.dto";
 import { UpdateTimeEntryDto } from "./dto/update-time-entry.dto";
 import {
@@ -305,25 +309,34 @@ export class TimeEntriesService {
       isActive && dto.plannedSeconds ? dto.plannedSeconds : null;
 
     try {
-      return await this.prisma.timeEntry.create({
-        data: {
-          userId,
-          goalId,
-          taskId,
-          startAt,
-          endAt,
-          durationMinutes,
-          accumulatedSeconds,
-          runningSince,
-          pausedAt,
-          plannedSeconds,
-          source,
-          activityDate,
-          clientSessionId,
-          note: dto.note ?? null,
-        },
-        include: ENTRY_INCLUDE,
-      });
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.timeEntry.create({
+          data: {
+            userId,
+            goalId,
+            taskId,
+            startAt,
+            endAt,
+            durationMinutes,
+            accumulatedSeconds,
+            runningSince,
+            pausedAt,
+            plannedSeconds,
+            source,
+            activityDate,
+            clientSessionId,
+            note: dto.note ?? null,
+          },
+          include: ENTRY_INCLUDE,
+        });
+
+        if (created.taskId && created.endAt !== null) {
+          await acquireCompletionCreditLock(tx, userId);
+          await reconcileTaskCompletionCredit(tx, userId, created.taskId);
+        }
+
+        return created;
+      }, TRANSITION_TRANSACTION_OPTIONS);
     } catch (error) {
       if (clientSessionId) {
         const existing = await this.findExistingSession(
@@ -700,25 +713,44 @@ export class TimeEntriesService {
       runningSince = startAt;
     }
 
+    const affectedTaskIds = Array.from(
+      new Set(
+        [existing.taskId, taskId].filter(
+          (value): value is string => Boolean(value),
+        ),
+      ),
+    );
+
     try {
-      return await this.prisma.timeEntry.update({
-        where: { id, userId },
-        data: {
-          startAt,
-          endAt,
-          durationMinutes,
-          accumulatedSeconds,
-          runningSince,
-          pausedAt,
-          plannedSeconds,
-          activityDate,
-          goalId,
-          taskId,
-          source,
-          ...(dto.note !== undefined && { note: dto.note }),
-        },
-        include: ENTRY_INCLUDE,
-      });
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.timeEntry.update({
+          where: { id, userId },
+          data: {
+            startAt,
+            endAt,
+            durationMinutes,
+            accumulatedSeconds,
+            runningSince,
+            pausedAt,
+            plannedSeconds,
+            activityDate,
+            goalId,
+            taskId,
+            source,
+            ...(dto.note !== undefined && { note: dto.note }),
+          },
+          include: ENTRY_INCLUDE,
+        });
+
+        if (affectedTaskIds.length > 0) {
+          await acquireCompletionCreditLock(tx, userId);
+          for (const affectedTaskId of affectedTaskIds) {
+            await reconcileTaskCompletionCredit(tx, userId, affectedTaskId);
+          }
+        }
+
+        return updated;
+      }, TRANSITION_TRANSACTION_OPTIONS);
     } catch (error) {
       if (endAt === null && this.isUniqueConstraintError(error)) {
         throw this.activeTimerConflictError();
@@ -793,7 +825,7 @@ export class TimeEntriesService {
 
       const next = computeStoppedTransition(existing, new Date());
 
-      return tx.timeEntry.update({
+      const stopped = await tx.timeEntry.update({
         where: { id, userId },
         data: {
           endAt: next.endAt,
@@ -804,24 +836,38 @@ export class TimeEntriesService {
         },
         include: ENTRY_INCLUDE,
       });
+
+      if (stopped.taskId) {
+        await acquireCompletionCreditLock(tx, userId);
+        await reconcileTaskCompletionCredit(tx, userId, stopped.taskId);
+      }
+
+      return stopped;
     }, TRANSITION_TRANSACTION_OPTIONS);
   }
 
   async remove(userId: string, id: string) {
-    const entry = await this.prisma.timeEntry.findFirst({
-      where: { id, userId },
-      select: { id: true },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const entry = await tx.timeEntry.findFirst({
+        where: { id, userId },
+        select: { id: true, taskId: true },
+      });
 
-    if (!entry) {
-      throw new NotFoundException("Time entry not found");
-    }
+      if (!entry) {
+        throw new NotFoundException("Time entry not found");
+      }
 
-    await this.prisma.timeEntry.delete({ where: { id, userId } });
+      await tx.timeEntry.delete({ where: { id, userId } });
 
-    return {
-      message: "Time entry deleted successfully",
-      id,
-    };
+      if (entry.taskId) {
+        await acquireCompletionCreditLock(tx, userId);
+        await reconcileTaskCompletionCredit(tx, userId, entry.taskId);
+      }
+
+      return {
+        message: "Time entry deleted successfully",
+        id,
+      };
+    }, TRANSITION_TRANSACTION_OPTIONS);
   }
 }

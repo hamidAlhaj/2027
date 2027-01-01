@@ -201,6 +201,9 @@ describe("Server-authoritative timer accounting (unit)", () => {
         findFirst: jest.fn().mockResolvedValue(pausedEntry),
         findMany: jest.fn().mockResolvedValue([pausedEntry]),
       },
+      taskCompletionCredit: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
     fakePrisma.milestone.findMany = jest.fn().mockResolvedValue([]);
 
@@ -238,6 +241,9 @@ describe("Server-authoritative timer accounting (unit)", () => {
         groupBy: jest.fn().mockResolvedValue([
           { source: TimeEntrySource.MANUAL, _sum: { durationMinutes: 30 } },
         ]),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      taskCompletionCredit: {
         findMany: jest.fn().mockResolvedValue([]),
       },
     };
@@ -285,9 +291,13 @@ describe("Server-authoritative timer accounting (unit)", () => {
       clientSessionId: "pomo-abc",
     };
 
+    const findFirstOrThrow = jest.fn().mockResolvedValue(existingEntry);
     const fakePrisma: any = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: "entry-1" }]),
+      $transaction: jest.fn().mockImplementation(async (fn: any) => fn(fakePrisma)),
       timeEntry: {
         findFirst: jest.fn().mockResolvedValue(existingEntry),
+        findFirstOrThrow,
         create: jest.fn(),
         update: jest.fn(),
       },
@@ -310,7 +320,7 @@ describe("Server-authoritative timer accounting (unit)", () => {
     expect(fakePrisma.timeEntry.update).not.toHaveBeenCalled();
 
     // Stopping an already completed entry returns it without duplicating or updating
-    fakePrisma.timeEntry.findFirst.mockResolvedValue({
+    findFirstOrThrow.mockResolvedValue({
       ...existingEntry,
       endAt: at(1500),
       durationMinutes: 25,

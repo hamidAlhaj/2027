@@ -1,6 +1,11 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { sumLiveCompletionCreditMinutes } from "../tasks/task-completion-credit";
 import { getEntryEffectiveMinutes } from "../time-entries/time-accounting";
+
+function roundHours(minutes: number): number {
+  return Math.round((minutes / 60) * 100) / 100;
+}
 
 @Injectable()
 export class DashboardService {
@@ -45,6 +50,7 @@ export class DashboardService {
       todayEntries,
       upcomingTasks,
       upcomingMilestones,
+      completionCredits,
     ] = await Promise.all([
       this.prisma.goal.count({ where: { userId } }),
 
@@ -151,6 +157,14 @@ export class DashboardService {
           },
         },
       }),
+
+      this.prisma.taskCompletionCredit.findMany({
+        where: { userId },
+        select: {
+          taskId: true,
+          creditedMinutes: true,
+        },
+      }),
     ]);
 
     const completedTasks =
@@ -167,6 +181,19 @@ export class DashboardService {
       (total, entry) => total + getEntryEffectiveMinutes(entry, nowMs),
       0,
     );
+
+    const activeMinutesByTaskId = new Map<string, number>();
+    if (activeEntry?.task?.id && activeMinutes > 0) {
+      activeMinutesByTaskId.set(activeEntry.task.id, activeMinutes);
+    }
+
+    const actualTrackedMinutes = loggedMinutes + activeMinutes;
+    const completionCreditMinutes = sumLiveCompletionCreditMinutes(
+      completionCredits,
+      activeMinutesByTaskId,
+    );
+    const totalGoalProgressMinutes =
+      actualTrackedMinutes + completionCreditMinutes;
 
     return {
       year: 2027,
@@ -185,9 +212,19 @@ export class DashboardService {
       timeTracking: {
         loggedMinutes,
         activeMinutes,
-        totalMinutes: loggedMinutes + activeMinutes,
+        totalMinutes: actualTrackedMinutes,
         todayMinutes,
         activeEntry,
+      },
+      completionCredits: {
+        totalMinutes: completionCreditMinutes,
+        totalHours: roundHours(completionCreditMinutes),
+      },
+      goalProgress: {
+        actualTrackedMinutes,
+        completionCreditMinutes,
+        totalMinutes: totalGoalProgressMinutes,
+        totalHours: roundHours(totalGoalProgressMinutes),
       },
       upcomingTasks,
       upcomingMilestones,

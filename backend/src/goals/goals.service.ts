@@ -6,6 +6,7 @@ import {
 import { GoalPeriod, TaskStatus, TimeEntrySource } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
+import { sumLiveCompletionCreditMinutes } from "../tasks/task-completion-credit";
 import { getEntryEffectiveMinutes } from "../time-entries/time-accounting";
 import { CreateGoalDto } from "./dto/create-goal.dto";
 import { UpdateGoalDto } from "./dto/update-goal.dto";
@@ -53,34 +54,46 @@ export class GoalsService {
       ],
     };
 
-    const [completedBySource, activeEntries] = await Promise.all([
-      this.prisma.timeEntry.groupBy({
-        by: ["source"],
-        where: {
-          userId,
-          durationMinutes: { not: null },
-          ...goalMatch,
-        },
-        _sum: { durationMinutes: true },
-      }),
-      this.prisma.timeEntry.findMany({
-        where: {
-          userId,
-          endAt: null,
-          ...goalMatch,
-        },
-        select: {
-          startAt: true,
-          endAt: true,
-          durationMinutes: true,
-          accumulatedSeconds: true,
-          runningSince: true,
-          pausedAt: true,
-          plannedSeconds: true,
-          source: true,
-        },
-      }),
-    ]);
+    const [completedBySource, activeEntries, completionCredits] =
+      await Promise.all([
+        this.prisma.timeEntry.groupBy({
+          by: ["source"],
+          where: {
+            userId,
+            durationMinutes: { not: null },
+            ...goalMatch,
+          },
+          _sum: { durationMinutes: true },
+        }),
+        this.prisma.timeEntry.findMany({
+          where: {
+            userId,
+            endAt: null,
+            ...goalMatch,
+          },
+          select: {
+            taskId: true,
+            startAt: true,
+            endAt: true,
+            durationMinutes: true,
+            accumulatedSeconds: true,
+            runningSince: true,
+            pausedAt: true,
+            plannedSeconds: true,
+            source: true,
+          },
+        }),
+        this.prisma.taskCompletionCredit.findMany({
+          where: {
+            userId,
+            goalId,
+          },
+          select: {
+            taskId: true,
+            creditedMinutes: true,
+          },
+        }),
+      ]);
 
     const sourceTotals: Record<TimeEntrySource, number> = {
       [TimeEntrySource.MANUAL]: 0,
@@ -93,14 +106,27 @@ export class GoalsService {
     }
 
     const nowMs = now.getTime();
+    const activeMinutesByTaskId = new Map<string, number>();
     for (const entry of activeEntries) {
-      sourceTotals[entry.source] += getEntryEffectiveMinutes(entry, nowMs);
+      const effective = getEntryEffectiveMinutes(entry, nowMs);
+      sourceTotals[entry.source] += effective;
+      if (entry.taskId) {
+        activeMinutesByTaskId.set(
+          entry.taskId,
+          (activeMinutesByTaskId.get(entry.taskId) ?? 0) + effective,
+        );
+      }
     }
 
     const manualMinutes = sourceTotals[TimeEntrySource.MANUAL];
     const timerMinutes = sourceTotals[TimeEntrySource.TIMER];
     const pomodoroMinutes = sourceTotals[TimeEntrySource.POMODORO];
-    const loggedMinutes = manualMinutes + timerMinutes + pomodoroMinutes;
+    const actualMinutes = manualMinutes + timerMinutes + pomodoroMinutes;
+    const completionCreditMinutes = sumLiveCompletionCreditMinutes(
+      completionCredits,
+      activeMinutesByTaskId,
+    );
+    const loggedMinutes = actualMinutes + completionCreditMinutes;
     const remainingMinutes =
       targetMinutes === null
         ? null
@@ -112,6 +138,8 @@ export class GoalsService {
 
     return {
       loggedMinutes,
+      actualMinutes,
+      completionCreditMinutes,
       manualMinutes,
       timerMinutes,
       pomodoroMinutes,
@@ -119,6 +147,8 @@ export class GoalsService {
       progressPercent,
       targetHours: targetMinutes === null ? null : roundHours(targetMinutes),
       loggedHours: roundHours(loggedMinutes),
+      actualHours: roundHours(actualMinutes),
+      completionCreditHours: roundHours(completionCreditMinutes),
       remainingHours:
         remainingMinutes === null ? null : roundHours(remainingMinutes),
     };

@@ -127,7 +127,7 @@ describe("GoalsService and DashboardService time accounting (integration)", () =
     expect(detail.remainingMinutes).toBe(399 * 60 + 30);
     expect(detail.progressPercent).toBeCloseTo(0.125, 6);
 
-    // Completing a task never adds progress; only recorded time does.
+    // Completing a task without estimatedMinutes adds 0 completion credit.
     const task = await tasksService.create(userId, {
       title: "Unrelated completion",
       goalId: goal.id,

@@ -15,6 +15,7 @@ import {
 } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service";
+import { reconcileAllUserCompletionCredits } from "../tasks/task-completion-credit";
 
 const BACKUP_APP = "2027 Productivity Planner";
 const BACKUP_SCHEMA_VERSION = 1;
@@ -1237,6 +1238,8 @@ export class BackupService {
               },
             });
           }
+
+          await reconcileAllUserCompletionCredits(tx, userId);
 
           const summary = {
             goals: countChanges(data.goals, existing.goalIds),

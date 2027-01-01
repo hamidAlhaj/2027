@@ -9,6 +9,18 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CreateTaskDto } from "./dto/create-task.dto";
 import { UpdateTaskDto } from "./dto/update-task.dto";
 import { ReorderTasksDto } from "./dto/reorder-tasks.dto";
+import {
+  acquireCompletionCreditLock,
+  deleteTaskCompletionCredit,
+  reconcileTaskCompletionCredit,
+} from "./task-completion-credit";
+
+// Advisory-lock serialization can queue several interactive transactions for
+// the same user; give them enough budget so queued requests never expire.
+const ORDER_TRANSACTION_OPTIONS = {
+  maxWait: 15_000,
+  timeout: 30_000,
+} as const;
 
 // Advisory-lock serialization can queue several interactive transactions for
 // the same user; give them enough budget so queued requests never expire.
@@ -191,6 +203,11 @@ export class TasksService {
           subtasks: true,
         },
       });
+
+      if (status === TaskStatus.DONE && effectiveGoalId) {
+        await acquireCompletionCreditLock(tx, userId);
+        await reconcileTaskCompletionCredit(tx, userId, created.id);
+      }
 
       if (dto.sortOrder !== undefined) {
         await this.normalizeOrder(tx, userId, status, dto.parentId ?? null);
@@ -480,6 +497,9 @@ export class TasksService {
         },
       });
 
+      await acquireCompletionCreditLock(tx, userId);
+      await reconcileTaskCompletionCredit(tx, userId, id);
+
       if (scopeChanged) {
         await this.normalizeOrder(tx, userId, existing.status, oldParentId);
         await this.normalizeOrder(tx, userId, targetStatus, targetParentId);
@@ -513,6 +533,8 @@ export class TasksService {
         throw new NotFoundException("Task not found");
       }
 
+      await acquireCompletionCreditLock(tx, userId);
+      await deleteTaskCompletionCredit(tx, userId, id);
       await tx.task.delete({ where: { id, userId } });
       await this.normalizeOrder(tx, userId, task.status, task.parentId);
 

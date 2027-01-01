@@ -594,6 +594,14 @@ const AR: Record<string, string> = {
   Android: "أندرويد",
   "iPhone & iPad": "آيفون وآيباد",
   "Download Android APK": "تنزيل ملف Android APK",
+  "Download Windows (.exe)": "تنزيل نسخة ويندوز (.exe)",
+  "Download portable ZIP": "تنزيل النسخة المحمولة (ZIP)",
+  "Apps & downloads": "التطبيقات والتنزيلات",
+  "Version": "الإصدار",
+  "Install the latest 2027 Map on Android or Windows.":
+    "ثبّت أحدث نسخة من خريطة 2027 على أندرويد أو ويندوز.",
+  "Same account, backend and PostgreSQL data across web, mobile and desktop.":
+    "نفس الحساب والخادم وقاعدة بيانات PostgreSQL عبر الويب والموبايل وسطح المكتب.",
   "Install the 2027 Map directly on your Android device.":
     "ثبّت خريطة 2027 مباشرة على جهاز Android.",
   "View on the App Store": "عرض في App Store",
