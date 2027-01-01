@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LoaderCircle,
   Mail,
+  Monitor,
   Moon,
   Phone,
   Sun,
@@ -24,6 +25,7 @@ import { useToast } from "../../components/ui/Toast";
 import { useI18n } from "../i18n/I18nContext";
 import { DashboardContent } from "../dashboard/DashboardPage";
 import { applyTheme } from "../../lib/theme";
+import { resolveDesktopDownloads } from "../../lib/desktopDownloads";
 import { resolveMobileDownloads } from "../../lib/mobileDownloads";
 import { exportBackup, restoreBackup } from "../../services/api/backup";
 import { getApiErrorMessage } from "../../services/api/client";
@@ -108,11 +110,12 @@ export default function SettingsPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  type SettingsTab = "dashboard" | "appearance" | "language" | "data";
+  type SettingsTab = "dashboard" | "appearance" | "language" | "data" | "desktop";
   const activeTab: SettingsTab =
     requestedTab === "appearance" ||
     requestedTab === "language" ||
-    requestedTab === "data"
+    requestedTab === "data" ||
+    requestedTab === "desktop"
       ? requestedTab
       : "dashboard";
   const setActiveTab = (tab: SettingsTab) => {
@@ -244,6 +247,7 @@ export default function SettingsPage() {
 
   const settings = settingsQuery.data;
   const downloads = resolveMobileDownloads();
+  const desktopDownloads = resolveDesktopDownloads();
   const isSaving = themeMutation.isPending;
   const isSavingLanguage = languageMutation.isPending;
 
@@ -256,6 +260,7 @@ export default function SettingsPage() {
     { id: "appearance", label: "Appearance", icon: Sun },
     { id: "language", label: "Language", icon: Globe },
     { id: "data", label: "Data backup", icon: Download },
+    { id: "desktop", label: "Desktop app", icon: Monitor },
   ];
 
   const settingsBody = settingsQuery.isPending ? (
@@ -413,6 +418,99 @@ export default function SettingsPage() {
         {isSavingLanguage ? (
           <p role="status" className="mt-3 text-xs text-text-secondary">{t("Saving language...")}</p>
         ) : null}
+      </section>
+      ) : null}
+
+      {activeTab === "desktop" ? (
+      <section
+        aria-label={t("Windows desktop app")}
+        className="rounded-xl border border-border bg-surface p-5 shadow-sm"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+              <Monitor size={19} />
+            </span>
+            <div>
+              <h3 className="text-base font-semibold text-text-primary">
+                {t("Windows desktop app")}
+              </h3>
+              <p className="mt-1 max-w-2xl text-sm text-text-secondary">
+                {t("Download the Windows installer for the full desktop experience, or use the portable ZIP without installation.")}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-semibold text-text-secondary tabular-nums">
+            {t("Version")} {desktopDownloads.version}
+          </span>
+        </div>
+
+        {desktopDownloads.installer ? (
+          <div className="mt-5 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="rounded-xl border border-border bg-surface-muted p-4">
+              <p className="text-sm font-semibold text-text-primary">
+                {t("Windows installer")}
+              </p>
+              <p className="mt-1 text-sm text-text-secondary">
+                {t("Includes desktop and Start menu shortcuts plus an uninstaller.")}
+              </p>
+              <p className="mt-3 text-xs font-medium text-text-muted">
+                {t("Windows 10/11 (64-bit)")}
+                {desktopDownloads.installerSizeLabel
+                  ? ` · ${desktopDownloads.installerSizeLabel}`
+                  : ""}
+              </p>
+              <a
+                href={desktopDownloads.installer.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-hover"
+              >
+                <Download size={16} />
+                {t("Download for Windows")}
+              </a>
+              <p className="mt-3 text-xs text-text-muted">
+                {t("Direct link to the public GitHub Release installer.")}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-border p-4">
+              <p className="text-sm font-semibold text-text-primary">
+                {t("Portable ZIP")}
+              </p>
+              <p className="mt-1 text-sm text-text-secondary">
+                {t("Unzip and run 2027Map.exe without installing.")}
+              </p>
+              {desktopDownloads.portable ? (
+                <a
+                  href={desktopDownloads.portable.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover"
+                >
+                  <Download size={16} />
+                  {t("Download portable ZIP")}
+                </a>
+              ) : null}
+              <p className="mt-3 text-xs text-text-muted">
+                {t("Same account, backend and PostgreSQL data as the website and mobile app.")}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <p className="mt-4 text-xs text-text-muted">
+          <a
+            href={desktopDownloads.releaseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-brand underline-offset-2 hover:underline"
+          >
+            {t("View release notes on GitHub")}
+          </a>
+          {" · "}
+          {t("Windows may show a SmartScreen prompt because the installer is not code-signed; choose More info → Run anyway.")}
+        </p>
       </section>
       ) : null}
 

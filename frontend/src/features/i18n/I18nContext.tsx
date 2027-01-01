@@ -916,6 +916,33 @@ const AR: Record<string, string> = {
   "Settings sections": "أقسام الإعدادات",
   "Linked tasks are kept and stay linked to this goal, but they will no longer be linked to this milestone.":
     "يتم الاحتفاظ بالمهام المرتبطة وتبقى مرتبطة بهذا الهدف، لكنها لن تكون مرتبطة بهذه المرحلة بعد الآن.",
+  // Windows desktop release
+  "Desktop app": "تطبيق سطح المكتب",
+  "Windows desktop app": "تطبيق سطح المكتب لنظام Windows",
+  "Download for Windows": "تنزيل لنظام Windows",
+  "Download portable ZIP": "تنزيل النسخة المحمولة ZIP",
+  "Version": "الإصدار",
+  "Windows installer": "مثبّت Windows",
+  "Portable ZIP": "نسخة ZIP محمولة",
+  "Installer": "المثبّت",
+  "Plan on your Windows desktop": "خطط على سطح مكتب Windows",
+  "2027 Map for Windows": "تطبيق 2027 Map لنظام Windows",
+  "Native Windows app connected to the same account, backend and PostgreSQL data as the website and mobile app.":
+    "تطبيق Windows أصلي متصل بنفس الحساب والخادم وبيانات PostgreSQL المستخدمة في الموقع وتطبيق الهاتف.",
+  "Download the Windows installer for the full desktop experience, or use the portable ZIP without installation.":
+    "نزّل مثبّت Windows للحصول على تجربة سطح المكتب الكاملة، أو استخدم نسخة ZIP المحمولة دون تثبيت.",
+  "Includes desktop and Start menu shortcuts plus an uninstaller.":
+    "يتضمن اختصارات على سطح المكتب وفي قائمة ابدأ بالإضافة إلى أداة إزالة التثبيت.",
+  "Unzip and run 2027Map.exe without installing.":
+    "فك ضغط الملف وشغّل 2027Map.exe دون تثبيت.",
+  "Direct link to the public GitHub Release installer.":
+    "رابط مباشر لمثبّت الإصدار العام على GitHub.",
+  "Same account, backend and PostgreSQL data as the website and mobile app.":
+    "نفس الحساب والخادم وبيانات PostgreSQL المستخدمة في الموقع وتطبيق الهاتف.",
+  "Windows 10/11 (64-bit)": "Windows 10/11 (64 بت)",
+  "View release notes on GitHub": "عرض ملاحظات الإصدار على GitHub",
+  "Windows may show a SmartScreen prompt because the installer is not code-signed; choose More info → Run anyway.":
+    "قد يعرض Windows تنبيهاً من SmartScreen لأن المثبّت غير موقّع رقمياً؛ اختر مزيد من المعلومات ← التشغيل على أي حال.",
 };
 
 interface I18nContextValue {

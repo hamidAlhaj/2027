@@ -177,6 +177,34 @@ npm run dev          # http://localhost:5173
 | `VITE_ANDROID_APK_URL` | Optional public HTTPS URL ending in `.apk` for the Android download section |
 | `VITE_IOS_APP_URL` | Optional App Store URL on `apps.apple.com` or `itunes.apple.com` |
 
+### Windows desktop download on the website
+
+The landing page and Settings (`Desktop app` tab) show a **Download for
+Windows** button linked to the public GitHub Release installer, plus a secondary
+portable ZIP download, the app version, and the installer size. Defaults are
+the permanent release URLs for `desktop-v1.0.0`; override them with
+`VITE_DESKTOP_VERSION`, `VITE_DESKTOP_INSTALLER_URL`,
+`VITE_DESKTOP_PORTABLE_URL`, and `VITE_DESKTOP_INSTALLER_SIZE` if needed.
+Malformed or non-HTTPS overrides are hidden instead of rendering broken
+buttons.
+
+### Cross-platform synchronization
+
+The web, desktop, and mobile clients all use the same NestJS API and
+PostgreSQL database. Goals, tasks, recurring occurrences, and time entries are
+shared server-side; open clients refresh active queries every 10 seconds (and
+when the window regains focus or the mobile app returns to the foreground), so
+changes made on one platform appear on the others without a manual refresh.
+Time tracking polls the active timer and daily totals every 4 seconds.
+
+Timer state is stored only on the server as the active `TimeEntry` record
+(`runningSince`, `pausedAt`, `accumulatedSeconds`, `plannedSeconds`), and each
+client derives elapsed time from that record rather than device-local storage.
+Start requests are idempotent per `clientSessionId` and limited to one active
+timer per user. Pause, resume, and stop acquire a row lock inside a transaction
+so concurrent actions from different devices apply once, in order, and stop
+exactly one completed entry with no duplicate time.
+
 ### Web changes
 
 - The logo from the supplied artwork is used in the sidebar, the mobile
@@ -419,9 +447,20 @@ npm run smoke          # run the packaged smoke test
 | `desktop/out/make/2027-Map-Setup-1.0.0.exe` | NSIS Windows installer (per-user, selectable install folder, desktop/start menu shortcuts, uninstaller) |
 | `desktop/out/make/zip/win32/x64/2027 Map-win32-x64-1.0.0.zip` | Portable build; unzip and run `2027Map.exe` |
 
+The current public release is
+[`desktop-v1.0.0`](https://github.com/hamidAlhaj/2027/releases/tag/desktop-v1.0.0):
+
+- Windows installer:
+  <https://github.com/hamidAlhaj/2027/releases/download/desktop-v1.0.0/2027-Map-Setup-1.0.0.exe>
+- Portable ZIP (release asset renamed from the Forge output):
+  <https://github.com/hamidAlhaj/2027/releases/download/desktop-v1.0.0/2027-Map-Portable-1.0.0.zip>
+
 `desktop/out/` and `desktop/dist/` are generated and ignored by git. The first
 production build may download Electron/NSIS tooling into the local cache;
-subsequent builds reuse it.
+subsequent builds reuse it. The `Desktop Windows Release` GitHub Actions
+workflow is manual (`workflow_dispatch`) and uses only the repository
+`GITHUB_TOKEN` (`contents: write`) to rebuild and attach the same artifacts for
+future versions; it requires no extra secrets.
 
 The installer and executable are currently **unsigned** (no code-signing
 certificate is configured). Windows SmartScreen may show a warning such as
@@ -502,10 +541,10 @@ executable or build output, pass `--exe <path>` (for example an installed
 | Check | Command | Result |
 | --- | --- | --- |
 | Backend build | `cd backend && npm run build` | passes |
-| Backend tests | `cd backend && npm test -- --runInBand` | 7 suites / 28 tests pass |
+| Backend tests | `cd backend && npm test -- --runInBand` | 9 suites / 51 tests pass |
 | Frontend lint | `cd frontend && npm run lint` | passes |
 | Frontend build | `cd frontend && npm run build` | passes |
-| Frontend tests | `cd frontend && npm test` | 3 files / 22 tests pass |
+| Frontend tests | `cd frontend && npm test` | 4 files / 27 tests pass |
 | Mobile typecheck | `cd mobile && npm run typecheck` | passes |
 | Mobile bundle | `cd mobile && npm run export:android` | Android bundle exports successfully |
 | Desktop typecheck | `cd desktop && npm run typecheck` | passes |
@@ -524,9 +563,14 @@ tracking, tasks, calendar/recurring tasks.
 - The mobile app has been typechecked and Metro-bundled; no Android/iOS
   simulator, physical device, EAS build, store submission, or App Store/Play
   publication was performed in this environment.
-- No download URLs are configured in source; both mobile download options stay
-  hidden on the public landing page until real URLs are provided via
-  environment variables.
+- Android defaults to the permanent `mobile-v1.0.0` GitHub Release APK link;
+  iOS stays hidden until a real App Store URL is configured. Windows download
+  links default to the public `desktop-v1.0.0` GitHub Release assets.
+- Cross-device sync is server-backed polling (4 seconds on timer screens, 10
+  seconds for other active queries, plus focus/foreground refresh) rather than
+  WebSocket push, so remote changes can take a few seconds to appear.
+- The Windows installer and portable build are unsigned, so SmartScreen may
+  prompt before running them.
 - Existing pre-authentication data remains attached to the disabled placeholder
   until an operator runs `npm run db:bootstrap-owner` with real owner
   credentials. Back up the database before running production migrations.

@@ -39,9 +39,37 @@ const ENTRY_INCLUDE = {
 
 const MAX_MANUAL_MINUTES = 24 * 60;
 
+// Timer state transitions lock the row so concurrent pause/resume/stop calls
+// from different devices apply exactly once in a deterministic order.
+const TRANSITION_TRANSACTION_OPTIONS = {
+  maxWait: 15_000,
+  timeout: 30_000,
+} as const;
+
 @Injectable()
 export class TimeEntriesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async lockEntryForTransition(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    id: string,
+  ) {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "TimeEntry"
+      WHERE "id" = ${id} AND "userId" = ${userId}
+      FOR UPDATE
+    `;
+
+    if (rows.length === 0) {
+      throw new NotFoundException("Time entry not found");
+    }
+
+    return tx.timeEntry.findFirstOrThrow({
+      where: { id, userId },
+      include: ENTRY_INCLUDE,
+    });
+  }
 
   private calculateDuration(startAt: Date, endAt: Date): number {
     const difference = endAt.getTime() - startAt.getTime();
@@ -701,97 +729,82 @@ export class TimeEntriesService {
   }
 
   async pause(userId: string, id: string) {
-    const existing = await this.prisma.timeEntry.findFirst({
-      where: { id, userId },
-      include: ENTRY_INCLUDE,
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockEntryForTransition(tx, userId, id);
 
-    if (!existing) {
-      throw new NotFoundException("Time entry not found");
-    }
+      if (existing.endAt !== null) {
+        throw new BadRequestException("Cannot pause a completed time entry");
+      }
 
-    if (existing.endAt !== null) {
-      throw new BadRequestException("Cannot pause a completed time entry");
-    }
+      // Idempotent: if already paused, return current frozen entry without double counting.
+      if (isEntryPaused(existing)) {
+        return existing;
+      }
 
-    // Idempotent: if already paused, return current frozen entry without double counting.
-    if (isEntryPaused(existing)) {
-      return existing;
-    }
+      const next = computePausedTransition(existing, new Date());
 
-    const next = computePausedTransition(existing, new Date());
-
-    return this.prisma.timeEntry.update({
-      where: { id, userId },
-      data: {
-        accumulatedSeconds: next.accumulatedSeconds,
-        pausedAt: next.pausedAt,
-        runningSince: next.runningSince,
-      },
-      include: ENTRY_INCLUDE,
-    });
+      return tx.timeEntry.update({
+        where: { id, userId },
+        data: {
+          accumulatedSeconds: next.accumulatedSeconds,
+          pausedAt: next.pausedAt,
+          runningSince: next.runningSince,
+        },
+        include: ENTRY_INCLUDE,
+      });
+    }, TRANSITION_TRANSACTION_OPTIONS);
   }
 
   async resume(userId: string, id: string) {
-    const existing = await this.prisma.timeEntry.findFirst({
-      where: { id, userId },
-      include: ENTRY_INCLUDE,
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockEntryForTransition(tx, userId, id);
 
-    if (!existing) {
-      throw new NotFoundException("Time entry not found");
-    }
+      if (existing.endAt !== null) {
+        throw new BadRequestException("Cannot resume a completed time entry");
+      }
 
-    if (existing.endAt !== null) {
-      throw new BadRequestException("Cannot resume a completed time entry");
-    }
+      // Idempotent: if already running, keep the active segment untouched.
+      if (!isEntryPaused(existing)) {
+        return existing;
+      }
 
-    // Idempotent: if already running, keep the active segment untouched.
-    if (!isEntryPaused(existing)) {
-      return existing;
-    }
+      const next = computeResumedTransition(existing, new Date());
 
-    const next = computeResumedTransition(existing, new Date());
-
-    return this.prisma.timeEntry.update({
-      where: { id, userId },
-      data: {
-        accumulatedSeconds: next.accumulatedSeconds,
-        pausedAt: next.pausedAt,
-        runningSince: next.runningSince,
-      },
-      include: ENTRY_INCLUDE,
-    });
+      return tx.timeEntry.update({
+        where: { id, userId },
+        data: {
+          accumulatedSeconds: next.accumulatedSeconds,
+          pausedAt: next.pausedAt,
+          runningSince: next.runningSince,
+        },
+        include: ENTRY_INCLUDE,
+      });
+    }, TRANSITION_TRANSACTION_OPTIONS);
   }
 
   async stop(userId: string, id: string) {
-    const existing = await this.prisma.timeEntry.findFirst({
-      where: { id, userId },
-      include: ENTRY_INCLUDE,
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockEntryForTransition(tx, userId, id);
 
-    if (!existing) {
-      throw new NotFoundException("Time entry not found");
-    }
+      // Idempotent: stopping an already completed entry returns it without creating duplicates.
+      if (existing.endAt !== null) {
+        return existing;
+      }
 
-    // Idempotent: stopping an already completed entry returns it without creating duplicates.
-    if (existing.endAt !== null) {
-      return existing;
-    }
+      const next = computeStoppedTransition(existing, new Date());
 
-    const next = computeStoppedTransition(existing, new Date());
-
-    return this.prisma.timeEntry.update({
-      where: { id, userId },
-      data: {
-        endAt: next.endAt,
-        durationMinutes: next.durationMinutes,
-        accumulatedSeconds: next.accumulatedSeconds,
-        pausedAt: next.pausedAt,
-        runningSince: next.runningSince,
-      },
-      include: ENTRY_INCLUDE,
-    });
+      return tx.timeEntry.update({
+        where: { id, userId },
+        data: {
+          endAt: next.endAt,
+          durationMinutes: next.durationMinutes,
+          accumulatedSeconds: next.accumulatedSeconds,
+          pausedAt: next.pausedAt,
+          runningSince: next.runningSince,
+        },
+        include: ENTRY_INCLUDE,
+      });
+    }, TRANSITION_TRANSACTION_OPTIONS);
   }
 
   async remove(userId: string, id: string) {

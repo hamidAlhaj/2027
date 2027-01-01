@@ -128,17 +128,24 @@ export default function TimeTrackingScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ goalId?: string; taskId?: string }>();
 
+  // Poll the shared server timer state so start/pause/resume/stop actions made
+  // on another device appear here within a few seconds.
+  const TIMER_SYNC_INTERVAL_MS = 4_000;
+
   const entriesQuery = useQuery({
     queryKey: queryKeys.timeEntries,
     queryFn: () => getTimeEntries(),
+    refetchInterval: TIMER_SYNC_INTERVAL_MS,
   });
   const goalsQuery = useQuery({
     queryKey: queryKeys.goals,
     queryFn: getGoals,
+    refetchInterval: TIMER_SYNC_INTERVAL_MS,
   });
   const tasksQuery = useQuery({
     queryKey: queryKeys.tasks,
     queryFn: () => getTasks(),
+    refetchInterval: 10_000,
   });
 
   const entries = useMemo(() => entriesQuery.data ?? [], [entriesQuery.data]);
@@ -246,6 +253,7 @@ export default function TimeTrackingScreen() {
     queryKey: queryKeys.dailyActivity(dailyDate),
     queryFn: () => getDailyActivity(dailyDate),
     enabled: tab === "daily",
+    refetchInterval: TIMER_SYNC_INTERVAL_MS,
   });
 
   const startTimerMutation = useMutation({
