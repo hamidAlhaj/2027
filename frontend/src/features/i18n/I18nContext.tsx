@@ -15,6 +15,24 @@ import { queryKeys } from "../../services/api/queryKeys";
 import type { Language } from "../../types/api";
 
 const AR: Record<string, string> = {
+  // Developer contact & Android release
+  "Developer & Contact": "المطور ووسائل التواصل",
+  "Hamid Alhaj": "حميد الحاج",
+  "Full-Stack Developer": "مطور متكامل",
+  "Salamiyah, Syria": "سلمية، سوريا",
+  "Phone / WhatsApp": "الهاتف / واتساب",
+  Portfolio: "المعرض الشخصي",
+  "LinkedIn profile": "ملف LinkedIn",
+  "Contact on WhatsApp": "تواصل عبر واتساب",
+  WhatsApp: "واتساب",
+  GitHub: "GitHub",
+  LinkedIn: "LinkedIn",
+  X: "X",
+  "Android app": "تطبيق أندرويد",
+  "Install the latest 2027 Planner Android app.":
+    "ثبّت أحدث نسخة من تطبيق مخطط 2027 على أندرويد.",
+  "Android download will appear here when the APK release is available.":
+    "سيظهر رابط التحميل هنا عند توفر إصدار APK.",
   Dashboard: "لوحة التحكم",
   Goals: "الأهداف",
   Tasks: "المهام",

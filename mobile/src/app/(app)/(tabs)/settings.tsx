@@ -28,9 +28,24 @@ import { getSettings, updateSettings } from "../../../services/api/settings";
 import { useAppTheme } from "../../../theme/ThemeContext";
 import type { Language, ThemePreference } from "../../../types/api";
 
-// Stable link to the latest published Android build asset on GitHub Releases.
-const APK_DOWNLOAD_URL =
+// Permanent GitHub Releases APK URL, with an optional validated env override.
+const PERMANENT_APK_DOWNLOAD_URL =
   "https://github.com/hamidAlhaj/2027/releases/download/mobile-v1.0.0/planner-2027.apk";
+
+function getAndroidApkUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_ANDROID_APK_URL?.trim();
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      if (url.protocol === "https:" && url.pathname.toLowerCase().endsWith(".apk")) {
+        return url.toString();
+      }
+    } catch {
+      // Fall back to the permanent GitHub Releases URL below.
+    }
+  }
+  return PERMANENT_APK_DOWNLOAD_URL;
+}
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -121,9 +136,11 @@ export default function SettingsScreen() {
     languageMutation.mutate(nextLanguage);
   };
 
+  const androidApkUrl = getAndroidApkUrl();
+
   const handleDownloadApk = () => {
-    void Linking.openURL(APK_DOWNLOAD_URL).catch(() => {
-      Alert.alert(t("Unable to open download link"), APK_DOWNLOAD_URL);
+    void Linking.openURL(androidApkUrl).catch(() => {
+      Alert.alert(t("Unable to open download link"), androidApkUrl);
     });
   };
 
@@ -412,6 +429,85 @@ export default function SettingsScreen() {
 
         <View>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {t("Developer & Contact")}
+          </Text>
+          <Card style={styles.card}>
+            <Text style={[styles.accountEmail, { color: colors.textPrimary }]}>
+              {t("Hamid Alhaj")}
+            </Text>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              {t("Full-Stack Developer")}
+            </Text>
+            {[
+              {
+                label: "Email",
+                value: "hamid2alden2alhaj@gmail.com",
+                url: "mailto:hamid2alden2alhaj@gmail.com",
+                icon: "mail-outline" as const,
+              },
+              {
+                label: "Phone / WhatsApp",
+                value: "+963 937 990 517",
+                url: "https://wa.me/963937990517",
+                icon: "logo-whatsapp" as const,
+              },
+              {
+                label: "GitHub",
+                value: "github.com/hamidAlhaj",
+                url: "https://github.com/hamidAlhaj",
+                icon: "logo-github" as const,
+              },
+              {
+                label: "LinkedIn",
+                value: "LinkedIn profile",
+                url: "https://www.linkedin.com/in/hamid-al-haj-63437b410/",
+                icon: "logo-linkedin" as const,
+              },
+              {
+                label: "X",
+                value: "@HamidAlhaj_JS",
+                url: "https://x.com/HamidAlhaj_JS",
+                icon: "at-outline" as const,
+              },
+              {
+                label: "Portfolio",
+                value: "hamid-portfolio-11.onrender.com",
+                url: "https://hamid-portfolio-11.onrender.com",
+                icon: "globe-outline" as const,
+              },
+            ].map((item) => (
+              <Pressable
+                key={item.label}
+                onPress={() => void Linking.openURL(item.url)}
+                accessibilityRole="link"
+                style={styles.contactRow}
+              >
+                <Ionicons name={item.icon} size={18} color={colors.brand} />
+                <View style={styles.themeText}>
+                  <Text style={[styles.themeLabel, { color: colors.textPrimary }]}>
+                    {t(item.label)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.themeDescription,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {t(item.value)}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="open-outline"
+                  size={16}
+                  color={colors.textMuted}
+                />
+              </Pressable>
+            ))}
+          </Card>
+        </View>
+
+        <View>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
             {t("Android app")}
           </Text>
           <Card style={styles.card}>
@@ -608,6 +704,12 @@ const styles = StyleSheet.create({
   },
   aboutLabel: {
     fontSize: 13,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
   },
   aboutValue: {
     fontSize: 13,

@@ -369,25 +369,69 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-border bg-surface py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-text-muted sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/logo-icon.png"
-              alt=""
-              className="h-7 w-7 rounded-lg border border-border object-cover"
-            />
-            <span className="font-semibold text-text-secondary">
-              {t("2027 Map")}
-            </span>
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 text-sm text-text-muted sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo-icon.png"
+                alt=""
+                className="h-7 w-7 rounded-lg border border-border object-cover"
+              />
+              <span className="font-semibold text-text-secondary">
+                {t("2027 Map")}
+              </span>
+            </div>
+            <p>{t("Focused planning for 2027. Your data belongs to you.")}</p>
+            <div className="flex items-center gap-4">
+              <Link to="/login" className="transition hover:text-text-primary">
+                {t("Sign in")}
+              </Link>
+              <Link to="/register" className="transition hover:text-text-primary">
+                {t("Create account")}
+              </Link>
+            </div>
           </div>
-          <p>{t("Focused planning for 2027. Your data belongs to you.")}</p>
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="transition hover:text-text-primary">
-              {t("Sign in")}
-            </Link>
-            <Link to="/register" className="transition hover:text-text-primary">
-              {t("Create account")}
-            </Link>
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+            <div className="text-center sm:text-start">
+              <p className="font-semibold text-text-primary">{t("Hamid Alhaj")}</p>
+              <p className="mt-0.5 text-xs text-text-muted">
+                {t("Full-Stack Developer")} · {t("Salamiyah, Syria")}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <a href="mailto:hamid2alden2alhaj@gmail.com" className="hover:text-text-primary">
+                {t("Email")}
+              </a>
+              <a href="https://wa.me/963937990517" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">
+                {t("WhatsApp")}
+              </a>
+              <a href="tel:+963937990517" className="hover:text-text-primary">
+                +963 937 990 517
+              </a>
+              <a href="https://github.com/hamidAlhaj" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">
+                {t("GitHub")}
+              </a>
+              <a href="https://www.linkedin.com/in/hamid-al-haj-63437b410/" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">
+                {t("LinkedIn")}
+              </a>
+              <a href="https://x.com/HamidAlhaj_JS" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">
+                {t("X")}
+              </a>
+              <a href="https://hamid-portfolio-11.onrender.com" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">
+                {t("Portfolio")}
+              </a>
+              {downloads.android ? (
+                <a
+                  href={downloads.android.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-2 font-semibold text-on-brand transition hover:bg-brand-hover"
+                >
+                  <Download size={14} aria-hidden="true" />
+                  {t("Download Android APK")}
+                </a>
+              ) : null}
+            </div>
           </div>
         </div>
       </footer>
