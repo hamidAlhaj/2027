@@ -1,5 +1,6 @@
 import { Redirect, Stack } from "expo-router";
 
+import { ServerSync } from "../../components/layout/ServerSync";
 import { ServerThemeSync } from "../../components/layout/ServerThemeSync";
 import { useAuth } from "../../features/auth/AuthContext";
 import { useAppTheme } from "../../theme/ThemeContext";
@@ -19,6 +20,7 @@ export default function AppLayout() {
   return (
     <>
       <ServerThemeSync />
+      <ServerSync />
       <Stack
         screenOptions={{
           headerShown: false,

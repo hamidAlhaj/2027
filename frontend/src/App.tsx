@@ -9,6 +9,7 @@ import {
 
 import { AppLayout } from "./components/layout/AppLayout";
 import { AuthLoadingScreen } from "./components/layout/AuthLoadingScreen";
+import { ServerSync } from "./components/layout/ServerSync";
 import { ThemeSync } from "./components/layout/ThemeSync";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { AuthProvider } from "./features/auth/AuthProvider";
@@ -70,6 +71,7 @@ function ProtectedLayout() {
   return (
     <>
       <ThemeSync />
+      <ServerSync />
       <AppLayout>
         <RouteSuspense>
           <Outlet />

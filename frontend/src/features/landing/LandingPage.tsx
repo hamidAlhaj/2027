@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Clock3,
   Download,
+  Monitor,
   Repeat2,
   ShieldCheck,
   Smartphone,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { resolveDesktopDownloads } from "../../lib/desktopDownloads";
 import { resolveMobileDownloads } from "../../lib/mobileDownloads";
 import { useI18n } from "../i18n/I18nContext";
 
@@ -68,6 +70,7 @@ const HERO_HIGHLIGHTS = [
 export default function LandingPage() {
   const { t, language, setLanguage, isRTL } = useI18n();
   const downloads = resolveMobileDownloads();
+  const desktopDownloads = resolveDesktopDownloads();
   const hasDownloads = Boolean(downloads.android || downloads.ios);
 
   return (
@@ -94,6 +97,9 @@ export default function LandingPage() {
           >
             <a href="#features" className="transition hover:text-text-primary">
               {t("Features")}
+            </a>
+            <a href="#desktop" className="transition hover:text-text-primary">
+              {t("Desktop app")}
             </a>
             {hasDownloads ? (
               <a href="#mobile" className="transition hover:text-text-primary">
@@ -262,6 +268,76 @@ export default function LandingPage() {
                   </p>
                 </article>
               ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="desktop"
+          className="border-t border-border bg-surface-muted/60 py-16 sm:py-20"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
+                  <Monitor size={14} aria-hidden="true" />
+                  {t("Windows desktop app")}
+                </span>
+                <h2 className="mt-3 text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">
+                  {t("Plan on your Windows desktop")}
+                </h2>
+                <p className="mt-3 max-w-xl text-base text-text-secondary">
+                  {t("Native Windows app connected to the same account, backend and PostgreSQL data as the website and mobile app.")}
+                </p>
+                <p className="mt-2 text-sm text-text-muted">
+                  {t("Version")} {desktopDownloads.version}
+                  {desktopDownloads.installerSizeLabel
+                    ? ` · ${desktopDownloads.installerSizeLabel}`
+                    : ""}
+                </p>
+              </div>
+
+              <div className="flex flex-col rounded-2xl border border-border bg-surface p-5 shadow-sm">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                  <Monitor size={19} aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-base font-semibold text-text-primary">
+                  {t("2027 Map for Windows")}
+                </h3>
+                <p className="mt-1 flex-1 text-sm text-text-secondary">
+                  {t("Download the Windows installer for the full desktop experience, or use the portable ZIP without installation.")}
+                </p>
+                <p className="mt-3 text-xs font-medium text-text-muted">
+                  {t("Windows 10/11 (64-bit)")}
+                  {desktopDownloads.installerSizeLabel
+                    ? ` · ${t("Installer")} · ${desktopDownloads.installerSizeLabel}`
+                    : ""}
+                </p>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  {desktopDownloads.installer ? (
+                    <a
+                      href={desktopDownloads.installer.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-on-brand shadow-sm transition hover:bg-brand-hover"
+                    >
+                      <Download size={16} aria-hidden="true" />
+                      {t("Download for Windows")}
+                    </a>
+                  ) : null}
+                  {desktopDownloads.portable ? (
+                    <a
+                      href={desktopDownloads.portable.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-surface-hover"
+                    >
+                      <Download size={16} aria-hidden="true" />
+                      {t("Download portable ZIP")}
+                    </a>
+                  ) : null}
+                </div>
+              </div>
             </div>
           </div>
         </section>

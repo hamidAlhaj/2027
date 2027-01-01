@@ -348,4 +348,59 @@ describe("TimeEntriesService (integration)", () => {
     expect(stoppedAgain.id).toBe(stopped.id);
     expect(stoppedAgain.durationMinutes).toBe(10);
   });
+
+  it("serializes concurrent stop requests from multiple devices into one completed entry", async () => {
+    const start = new Date(Date.now() - 5 * 60 * 1000);
+    const created = await service.create(userId, {
+      startAt: start.toISOString(),
+      source: "TIMER",
+      clientSessionId: "multi-device-stop-1",
+    });
+
+    const results = await Promise.all([
+      service.stop(userId, created.id),
+      service.stop(userId, created.id),
+      service.stop(userId, created.id),
+    ]);
+
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+      expect(result.id).toBe(created.id);
+      expect(result.endAt).not.toBeNull();
+      expect(result.endAt?.toISOString()).toBe(results[0].endAt?.toISOString());
+      expect(result.durationMinutes).toBe(results[0].durationMinutes);
+      expect(result.pausedAt).toBeNull();
+      expect(result.runningSince).toBeNull();
+    }
+
+    expect(results[0].durationMinutes).toBeGreaterThanOrEqual(5);
+    expect(await prisma.timeEntry.count({ where: { userId } })).toBe(1);
+    expect(await prisma.timeEntry.count({ where: { userId, endAt: null } })).toBe(0);
+  });
+
+  it("keeps pause/stop races consistent with exactly one active-to-completed transition", async () => {
+    const start = new Date(Date.now() - 8 * 60 * 1000);
+    const created = await service.create(userId, {
+      startAt: start.toISOString(),
+      source: "TIMER",
+      clientSessionId: "multi-device-race-1",
+    });
+
+    const results = await Promise.allSettled([
+      service.pause(userId, created.id),
+      service.stop(userId, created.id),
+    ]);
+
+    expect(results.some((result) => result.status === "fulfilled")).toBe(true);
+
+    const stored = await prisma.timeEntry.findFirstOrThrow({
+      where: { id: created.id, userId },
+    });
+    expect(stored.endAt).not.toBeNull();
+    expect(stored.pausedAt).toBeNull();
+    expect(stored.runningSince).toBeNull();
+    expect(stored.durationMinutes).toBeGreaterThanOrEqual(8);
+    expect(await prisma.timeEntry.count({ where: { userId } })).toBe(1);
+    expect(await prisma.timeEntry.count({ where: { userId, endAt: null } })).toBe(0);
+  });
 });

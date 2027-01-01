@@ -1,0 +1,65 @@
+name: Desktop Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Desktop version without leading v (must match desktop/package.json)"
+        required: true
+        default: "1.0.0"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix desktop ci
+
+      - name: Verify requested version matches desktop package
+        shell: pwsh
+        run: |
+          $pkg = Get-Content desktop/package.json -Raw | ConvertFrom-Json
+          if ($pkg.version -ne "${{ inputs.version }}") {
+            throw "Requested version ${{ inputs.version }} does not match desktop/package.json version $($pkg.version). Update the desktop version first."
+          }
+
+      - name: Build renderer, app, installer, and portable ZIP
+        run: npm --prefix desktop run build
+
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          $zipSource = "desktop/out/make/zip/win32/x64/2027 Map-win32-x64-$version.zip"
+          $zipTarget = "desktop/out/2027-Map-Portable-$version.zip"
+          Copy-Item -LiteralPath $zipSource -Destination $zipTarget
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v${{ inputs.version }}
+          name: 2027 Map Desktop v${{ inputs.version }}
+          generate_release_notes: true
+          files: |
+            desktop/out/make/2027-Map-Setup-${{ inputs.version }}.exe
+            desktop/out/2027-Map-Portable-${{ inputs.version }}.zip

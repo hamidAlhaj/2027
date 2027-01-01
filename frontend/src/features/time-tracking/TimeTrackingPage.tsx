@@ -123,17 +123,24 @@ export default function TimeTrackingPage() {
   const { notify } = useToast();
   const { t } = useI18n();
 
+  // Poll the shared server timer state so start/pause/resume/stop actions made
+  // on another device appear here within a few seconds.
+  const TIMER_SYNC_INTERVAL_MS = 4_000;
+
   const entriesQuery = useQuery({
     queryKey: queryKeys.timeEntries,
     queryFn: () => getTimeEntries(),
+    refetchInterval: TIMER_SYNC_INTERVAL_MS,
   });
   const tasksQuery = useQuery({
     queryKey: queryKeys.tasks,
     queryFn: () => getTasks(),
+    refetchInterval: 10_000,
   });
   const goalsQuery = useQuery({
     queryKey: queryKeys.goals,
     queryFn: getGoals,
+    refetchInterval: TIMER_SYNC_INTERVAL_MS,
   });
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -186,6 +193,7 @@ export default function TimeTrackingPage() {
   const dailyQuery = useQuery({
     queryKey: [...queryKeys.timeEntries, "daily", dailyDate],
     queryFn: () => getDailyActivity(dailyDate),
+    refetchInterval: TIMER_SYNC_INTERVAL_MS,
   });
 
   const activeEntry = entries.find((entry) => entry.endAt === null) ?? null;
