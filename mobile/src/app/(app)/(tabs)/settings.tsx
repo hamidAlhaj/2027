@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Alert,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +27,10 @@ import { queryKeys } from "../../../services/api/queryKeys";
 import { getSettings, updateSettings } from "../../../services/api/settings";
 import { useAppTheme } from "../../../theme/ThemeContext";
 import type { Language, ThemePreference } from "../../../types/api";
+
+// Stable link to the latest published Android build asset on GitHub Releases.
+const APK_DOWNLOAD_URL =
+  "https://github.com/hamidAlhaj/2027/releases/download/mobile-v1.0.0/planner-2027.apk";
 
 const THEME_OPTIONS: Array<{
   value: ThemePreference;
@@ -114,6 +119,12 @@ export default function SettingsScreen() {
     if (nextLanguage === language || languageMutation.isPending) return;
 
     languageMutation.mutate(nextLanguage);
+  };
+
+  const handleDownloadApk = () => {
+    void Linking.openURL(APK_DOWNLOAD_URL).catch(() => {
+      Alert.alert(t("Unable to open download link"), APK_DOWNLOAD_URL);
+    });
   };
 
   const handleSignOut = () => {
@@ -396,6 +407,30 @@ export default function SettingsScreen() {
                 {t("Saving language preference...")}
               </Text>
             ) : null}
+          </Card>
+        </View>
+
+        <View>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {t("Android app")}
+          </Text>
+          <Card style={styles.card}>
+            <Text style={[styles.helperText, { color: colors.textSecondary }]}>
+              {t(
+                "Download the Android app (APK) and install it on your device.",
+              )}
+            </Text>
+            <Button
+              label="Download APK"
+              onPress={handleDownloadApk}
+              icon={
+                <Ionicons
+                  name="download-outline"
+                  size={18}
+                  color={colors.onBrand}
+                />
+              }
+            />
           </Card>
         </View>
 

@@ -668,4 +668,10 @@ export const ARABIC_TRANSLATIONS: Record<string, string> = {
     "لا توجد مهام هنا. غيّر حالة الإكمال لنقل المهمة.",
   "No tasks in this status.": "لا توجد مهام بهذه الحالة.",
   "Task view": "عرض المهام",
+  // Mobile Android APK download
+  "Android app": "تطبيق أندرويد",
+  "Download the Android app (APK) and install it on your device.":
+    "نزّل تطبيق أندرويد (ملف APK) وثبّته على جهازك.",
+  "Download APK": "تحميل APK",
+  "Unable to open download link": "تعذر فتح رابط التحميل",
 };
