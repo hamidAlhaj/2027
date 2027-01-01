@@ -17,7 +17,7 @@
   },
   "main": "dist/main.js",
   "scripts": {
-    "build:renderer": "npm --prefix .. run build:desktop --workspace=frontend",
+    "build:renderer": "npm --prefix ../frontend run build:desktop",
     "build:main": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prestart": "npm run build:main",
